@@ -3,9 +3,9 @@
 Swift and Kotlin call encode, send with their own HTTP or socket stack, then decode.
 
 1. Build a command value in the generated bindings.
-2. `encode_couple_command(command, format)` → `Data` / `ByteArray`.
+2. `encode_peer_command(command, format)` → `Data` / `ByteArray`.
 3. Send on `URLSession`, `OkHttp`, or the app's WebSocket client.
-4. On the response bytes, `decode_emoji_ack(bytes, format)` (or the reply type named in the catalog).
+4. On the response bytes, `decode_message_ack(bytes, format)` (or the reply type named in the catalog).
 5. Update UI from the typed value.
 
 Pin `uniffi = "=0.32.1"` and generate with the workspace `uniffi-bindgen` / `uniffi-bindgen-swift` binaries so scaffolding and bindgen never skew.

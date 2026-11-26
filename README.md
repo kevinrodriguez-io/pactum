@@ -21,12 +21,12 @@ use wire::{export, WireModel, WireFormat, encode, decode};
 #[derive(Debug, Clone, WireModel, Serialize, Deserialize)]
 #[export]
 #[serde(tag = "command", rename_all = "camelCase")]
-pub enum CoupleCommand {
-    #[reply(EmojiAck)]
-    SendSomeEmoji {
+pub enum PeerCommand {
+    #[reply(MessageAck)]
+    SendMessage {
         #[norm(trim)]
-        #[check(string(min = 1, max = 32))]
-        emoji: String,
+        #[check(string(min = 1, max = 2000))]
+        body: String,
         #[check(string(min = 1, max = 64))]
         client_id: String,
     },
@@ -36,7 +36,7 @@ pub enum CoupleCommand {
 
 #[derive(Debug, Clone, WireModel, Serialize, Deserialize)]
 #[export]
-pub struct EmojiAck { pub ok: bool }
+pub struct MessageAck { pub ok: bool }
 
 #[derive(Debug, Clone, WireModel, Serialize, Deserialize)]
 #[export]
@@ -46,13 +46,22 @@ pub struct OkView { pub ok: bool }
 Host loop:
 
 ```text
-for spec in couple_command_catalog():
+for spec in peer_command_catalog():
     register(spec.name, spec.reply)
 
-command = decode_couple_command(body, WireFormat::Json)
+command = decode_peer_command(body, WireFormat::Json)
 reply   = host_process(command)
-bytes   = encode_emoji_ack(reply, WireFormat::Json)
+bytes   = encode_message_ack(reply, WireFormat::Json)
 ```
+
+## Examples
+
+| Example | Transport | Backend | Clients |
+|---|---|---|---|
+| `examples/peer-chat` | WebSocket | Node.js + SQLite | Android Compose, iOS SwiftUI |
+| `examples/todos` | HTTP | Python FastAPI + SQLite | React |
+| `examples/group-chat` | HTTP + WebSocket | Rust Axum + SQLite | React, Kotlin, SwiftUI |
+| `examples/bookmarks` | HTTP | Go + SQLite | React |
 
 ## Crates
 

@@ -1,0 +1,7 @@
+rust:
+  directory: ../../..
+  manifestPath: examples/bookmarks/contract/Cargo.toml
+wasm2:
+  features:
+    - uniffi
+  ts: src/generated

@@ -2,7 +2,7 @@
 name: wire
 description: Author transport-free Rust wire contracts — annotated models, command invariants, encode/decode, and a discoverable command catalog. Hosts own routing, controllers, and databases. Use when defining backend-client message contracts, MessagePack/JSON codecs, UniFFI-facing types, or validation shared by clients and servers.
 license: Apache-2.0
-compatibility: Requires Rust 1.90+ and cargo. Optional UniFFI bindgen uses the in-workspace uniffi =0.32.1 binaries.
+compatibility: Requires Rust 1.90+ and cargo. Optional UniFFI bindgen uses the in-workspace uniffi =0.31.2 binaries.
 metadata:
   version: "0.1.0"
   verified-on: "2026-11-25"
@@ -37,10 +37,10 @@ use wire::{export, WireModel};
 #[export]
 #[derive(Debug, Clone, Serialize, Deserialize, WireModel)]
 #[serde(tag = "command", rename_all = "camelCase")]
-pub enum CoupleCommand {
+pub enum PeerCommand {
     #[reply(EmojiAck)]
     #[serde(rename_all = "camelCase")]
-    SendSomeEmoji {
+    SendMessage {
         #[norm(trim)]
         #[check(string(min = 1, max = 32))]
         emoji: String,
@@ -60,7 +60,7 @@ pub struct EmojiAck { pub ok: bool }
 pub struct OkView { pub ok: bool }
 ```
 
-Generated surface: `decode_couple_command`, `encode_couple_command`, `couple_command_catalog`, plus the same pair for each exported type. No dispatch.
+Generated surface: `decode_peer_command`, `encode_peer_command`, `peer_command_catalog`, plus the same pair for each exported type. No dispatch.
 
 ## Reference map
 
@@ -76,6 +76,6 @@ Generated surface: `decode_couple_command`, `encode_couple_command`, `couple_com
 
 - `cargo tree` on the contract crate shows no HTTP, WebSocket, database, or tokio.
 - Grep the contract crate for `Controller`, `dispatch`, and `ws_channel` — expect zero hits.
-- `couple_command_catalog()` (or the crate's catalog) lists every command, each invariant, and the reply type.
+- `peer_command_catalog()` (or the crate's catalog) lists every command, each invariant, and the reply type.
 - A body that breaks an invariant fails in `decode` with that invariant's code.
 - Round-trip tests cover `WireFormat::Binary` (MessagePack named maps) and `WireFormat::Json`.

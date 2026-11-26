@@ -41,7 +41,9 @@ fn expand_struct(item: ItemStruct) -> Result<TokenStream> {
     let snake = name.to_string().to_snake_case();
     let decode_fn = format_ident!("decode_{snake}");
     let encode_fn = format_ident!("encode_{snake}");
+    let host = host_fns(name, &decode_fn, &encode_fn);
     Ok(quote! {
+        #[cfg_attr(feature = "uniffi", derive(::uniffi::Record))]
         #item
 
         pub fn #decode_fn(
@@ -57,6 +59,8 @@ fn expand_struct(item: ItemStruct) -> Result<TokenStream> {
         ) -> ::core::result::Result<::std::vec::Vec<u8>, ::wire::WireError> {
             ::wire::encode(value, format, 512_000)
         }
+
+        #host
     })
 }
 
@@ -103,6 +107,7 @@ fn expand_enum(item: ItemEnum) -> Result<TokenStream> {
         });
     }
 
+    let host = host_fns(name, &decode_fn, &encode_fn);
     let catalog = if commands.is_empty() {
         quote! {}
     } else {
@@ -122,6 +127,7 @@ fn expand_enum(item: ItemEnum) -> Result<TokenStream> {
     };
 
     Ok(quote! {
+        #[cfg_attr(feature = "uniffi", derive(::uniffi::Enum))]
         #item
 
         pub fn #decode_fn(
@@ -138,8 +144,33 @@ fn expand_enum(item: ItemEnum) -> Result<TokenStream> {
             ::wire::encode(value, format, 512_000)
         }
 
+        #host
         #catalog
     })
+}
+
+fn host_fns(name: &syn::Ident, decode_fn: &syn::Ident, encode_fn: &syn::Ident) -> TokenStream {
+    let decode_host = format_ident!("{decode_fn}_host");
+    let encode_host = format_ident!("{encode_fn}_host");
+    quote! {
+        #[cfg(feature = "uniffi")]
+        #[::uniffi::export]
+        pub fn #decode_host(
+            bytes: ::std::vec::Vec<u8>,
+            format: HostFormat,
+        ) -> ::core::result::Result<#name, WireBindError> {
+            Ok(#decode_fn(&bytes, format.into())?)
+        }
+
+        #[cfg(feature = "uniffi")]
+        #[::uniffi::export]
+        pub fn #encode_host(
+            value: #name,
+            format: HostFormat,
+        ) -> ::core::result::Result<::std::vec::Vec<u8>, WireBindError> {
+            Ok(#encode_fn(value, format.into())?)
+        }
+    }
 }
 
 fn parse_reply(attrs: &[syn::Attribute]) -> Result<Option<String>> {

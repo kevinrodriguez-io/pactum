@@ -1,0 +1,20 @@
+[package]
+name = "peer-chat-node"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { workspace = true }
+napi-derive = { workspace = true }
+peer-chat-contract = { path = "../contract" }
+serde_json = { workspace = true }
+wire = { workspace = true }
+
+[build-dependencies]
+napi-build = { workspace = true }

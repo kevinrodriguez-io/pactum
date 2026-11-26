@@ -26,4 +26,4 @@ wire::decode::<T>(bytes, WireFormat::Json, max_frame_bytes)?;
 
 ## IDL
 
-`ContractCatalog` + `render_idl_json` / `render_typescript` are renderings of the same catalog a host reads at runtime. `i64` / `u64` fields become `string` in the `.d.ts`.
+`ContractCatalog` and `render_idl_json` describe the contract for agents. TypeScript for browsers comes from `uniffi-bindgen-react-native` (`ubrn build wasm2`). TypeScript for Node comes from NAPI-RS.

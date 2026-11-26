@@ -682,6 +682,7 @@ fn normalize_fields(fields: &[FieldInfo]) -> TokenStream {
             quote! { self.#ident },
             &field.ty,
             &field.norms,
+            &field.checks,
             false,
         ));
     }
@@ -696,6 +697,7 @@ fn normalize_binding_fields(fields: &[FieldInfo], idents: &[Ident]) -> TokenStre
             quote! { #ident },
             &field.ty,
             &field.norms,
+            &field.checks,
             true,
         ));
     }
@@ -706,27 +708,9 @@ fn normalize_value(
     access: TokenStream,
     ty: &Type,
     norms: &[Norm],
+    checks: &[Check],
     already_mut_ref: bool,
 ) -> TokenStream {
-    if norms.is_empty() {
-        return if already_mut_ref {
-            quote! {
-                {
-                    #[allow(unused_imports)]
-                    use ::wire_annotations::Normalize as _;
-                    (*#access).normalize();
-                }
-            }
-        } else {
-            quote! {
-                {
-                    #[allow(unused_imports)]
-                    use ::wire_annotations::Normalize as _;
-                    (#access).normalize();
-                }
-            }
-        };
-    }
     let mut stmts = Vec::new();
     let is_opt = is_option(ty);
     let mut_place = if already_mut_ref {
@@ -734,6 +718,21 @@ fn normalize_value(
     } else {
         quote! { &mut #access }
     };
+    for check in checks {
+        if let Check::Rule(ident) = check {
+            if is_option(ty) {
+                stmts.push(quote! {
+                    if let Some(ref mut __rule) = #mut_place {
+                        let _ = #ident(__rule);
+                    }
+                });
+            } else {
+                stmts.push(quote! {
+                    let _ = #ident(#mut_place);
+                });
+            }
+        }
+    }
     for norm in norms {
         if matches!(norm, Norm::Clamp { .. }) {
             continue;
@@ -793,6 +792,25 @@ fn normalize_value(
             }
         }
     }
+    if stmts.is_empty() {
+        return if already_mut_ref {
+            quote! {
+                {
+                    #[allow(unused_imports)]
+                    use ::wire_annotations::Normalize as _;
+                    (*#access).normalize();
+                }
+            }
+        } else {
+            quote! {
+                {
+                    #[allow(unused_imports)]
+                    use ::wire_annotations::Normalize as _;
+                    (#access).normalize();
+                }
+            }
+        };
+    }
     quote! { #(#stmts)* }
 }
 
@@ -803,11 +821,11 @@ fn validate_fields(fields: &[FieldInfo], constraints: &[Constraint]) -> Result<T
         let name = ident.to_string();
         stmts.push(validate_value(
             quote! { self.#ident },
-            quote! { &self.#ident },
             &name,
             &field.ty,
             &field.checks,
             Some(quote! { self }),
+            false,
         )?);
     }
     let constraint_checks = constraint_tokens(constraints)?;
@@ -823,11 +841,11 @@ fn validate_binding_fields(fields: &[FieldInfo], idents: &[Ident]) -> Result<Tok
         let name = ident.to_string();
         stmts.push(validate_value(
             quote! { #ident },
-            quote! { #ident },
             &name,
             &field.ty,
             &field.checks,
             None,
+            true,
         )?);
     }
     Ok(quote! { #(#stmts)* })
@@ -835,23 +853,36 @@ fn validate_binding_fields(fields: &[FieldInfo], idents: &[Ident]) -> Result<Tok
 
 fn validate_value(
     owned_access: TokenStream,
-    _ref_access: TokenStream,
     field_name: &str,
     ty: &Type,
     checks: &[Check],
     self_access: Option<TokenStream>,
+    already_ref: bool,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     let is_opt = is_option(ty);
+    let place = if already_ref {
+        quote! { #owned_access }
+    } else {
+        quote! { &(#owned_access) }
+    };
     for check in checks {
         if is_opt && !matches!(check, Check::Nested) {
             let inner = quote! { __v };
             let check_stmt = check_tokens(check, field_name, &inner, self_access.as_ref())?;
-            stmts.push(quote! {
-                if let Some(ref __v) = #owned_access {
-                    #check_stmt
-                }
-            });
+            if already_ref {
+                stmts.push(quote! {
+                    if let Some(ref __v) = *#owned_access {
+                        #check_stmt
+                    }
+                });
+            } else {
+                stmts.push(quote! {
+                    if let Some(ref __v) = #owned_access {
+                        #check_stmt
+                    }
+                });
+            }
         } else if is_opt && matches!(check, Check::Nested) {
             let check_stmt = check_tokens(
                 check,
@@ -861,13 +892,7 @@ fn validate_value(
             )?;
             stmts.push(check_stmt);
         } else {
-            // Pass a shared reference so string checks see `&str` and numeric checks can deref.
-            let check_stmt = check_tokens(
-                check,
-                field_name,
-                &quote! { &(#owned_access) },
-                self_access.as_ref(),
-            )?;
+            let check_stmt = check_tokens(check, field_name, &place, self_access.as_ref())?;
             stmts.push(check_stmt);
         }
     }
@@ -971,16 +996,16 @@ fn check_tokens(
             let lt_t = opt_i64(lt.map(|v| v as i64));
             let mult = opt_i64(*multiple_of);
             quote! {
-                let __r = ::wire_annotations::number_i64(#field, *#access, #min_t, #max_t, #gt_t, #lt_t, #mult);
+                let __r = ::wire_annotations::number_i64(#field, (*#access) as i64, #min_t, #max_t, #gt_t, #lt_t, #mult);
                 #push
             }
         }
         Check::Positive => quote! {
-            let __r = ::wire_annotations::positive_i64(#field, *#access);
+            let __r = ::wire_annotations::positive_i64(#field, (*#access) as i64);
             #push
         },
         Check::NonNegative => quote! {
-            let __r = ::wire_annotations::non_negative_i64(#field, *#access);
+            let __r = ::wire_annotations::non_negative_i64(#field, (*#access) as i64);
             #push
         },
         Check::Finite => quote! {
@@ -1045,12 +1070,15 @@ fn check_tokens(
             quote! {
                 {
                     let mut __tmp = (#access).clone();
-                    if let ::core::result::Result::Err(__msg) = #ident(&mut __tmp) {
-                        __violations.push(::wire_annotations::FieldViolation::new(
-                            #field,
-                            #spec_fn().code,
-                            __msg,
-                        ));
+                    match #ident(&mut __tmp) {
+                        ::core::result::Result::Ok(()) => {}
+                        ::core::result::Result::Err(__msg) => {
+                            __violations.push(::wire_annotations::FieldViolation::new(
+                                #field,
+                                #spec_fn().code,
+                                __msg,
+                            ));
+                        }
                     }
                 }
             }

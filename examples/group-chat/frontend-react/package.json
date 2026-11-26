@@ -1,0 +1,30 @@
+{
+  "name": "group-chat-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kevinrodriguez-io/wire"
+  },
+  "scripts": {
+    "bindings": "bash ../../../scripts/wasm-bindings.sh dev",
+    "bindings:release": "bash ../../../scripts/wasm-bindings.sh build",
+    "dev": "bash ../../../scripts/wasm-bindings.sh dev && vite",
+    "build": "bash ../../../scripts/wasm-bindings.sh build && tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@ubjs/core": "^0.31.0-8",
+    "@ubjs/wasm": "^0.31.0-8",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "typescript": "^5.9.0",
+    "uniffi-bindgen-react-native": "^0.31.0-8",
+    "vite": "^7.2.0"
+  }
+}

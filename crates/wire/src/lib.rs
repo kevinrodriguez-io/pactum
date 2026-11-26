@@ -14,8 +14,53 @@ pub use wire_annotations::{
 };
 
 pub use wire_core::{
-    decode, encode, peek_string_field, render_idl_json, render_typescript, ContractCatalog,
-    OperationSpec, WireError, WireFormat,
+    decode, encode, peek_string_field, render_idl_json, ContractCatalog, OperationSpec, WireError,
+    WireFormat,
 };
 
 pub use wire_macros::{describe, export};
+
+/// Scaffold UniFFI once in a contract crate and pull in the wasm2 allocator on `wasm32`.
+///
+/// The calling crate must depend on `uniffi` (and `uniffi-runtime-wasm` for wasm32 targets).
+#[macro_export]
+macro_rules! setup_uniffi {
+    () => {
+        ::uniffi::setup_scaffolding!();
+
+        #[cfg(target_arch = "wasm32")]
+        extern crate uniffi_runtime_wasm as _;
+
+        /// Host-facing codec selector. Converts into [`wire::WireFormat`].
+        #[derive(Debug, Clone, Copy, ::uniffi::Enum)]
+        pub enum HostFormat {
+            Binary,
+            Json,
+        }
+
+        impl From<HostFormat> for $crate::WireFormat {
+            fn from(value: HostFormat) -> Self {
+                match value {
+                    HostFormat::Binary => $crate::WireFormat::Binary,
+                    HostFormat::Json => $crate::WireFormat::Json,
+                }
+            }
+        }
+
+        /// Flat error UniFFI can throw. Carries the Rust `WireError` display text.
+        #[derive(Debug, Clone, ::uniffi::Error, ::thiserror::Error)]
+        #[uniffi(flat_error)]
+        pub enum WireBindError {
+            #[error("{reason}")]
+            Failed { reason: String },
+        }
+
+        impl From<$crate::WireError> for WireBindError {
+            fn from(value: $crate::WireError) -> Self {
+                Self::Failed {
+                    reason: value.to_string(),
+                }
+            }
+        }
+    };
+}

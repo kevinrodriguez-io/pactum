@@ -1,8 +1,16 @@
 /target
 **/target
 .DS_Store
+**/.venv
+**/node_modules
+**/*.sqlite
+**/dist
 *.iml
 .idea/
+**/.gradle
+**/local.properties
+examples/peer-chat/client-android/app/build
+examples/peer-chat/client-android/app/src/main/jniLibs
 .vscode/
 *.swp
 *.swo

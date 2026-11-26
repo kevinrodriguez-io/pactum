@@ -4,8 +4,13 @@ Verified **2026-11-25**. Prefer exact `=` pins for contract and binding crates.
 
 | Component | Pin | Notes |
 |---|---|---|
-| Rust MSRV | `1.90` | UniFFI 0.32.x floor |
-| `uniffi` | `=0.32.1` | In-workspace bindgen must match |
+| Rust MSRV | `1.90` | Floor for this workspace |
+| `uniffi` | `=0.31.2` | Shared by Swift, Kotlin, Python, Go, and wasm2 |
+| `uniffi-bindgen-go` | `v0.7.1+v0.31.0` | NordSecurity, built in `uniffi-bindgen` |
+| `uniffi-bindgen-react-native` | `0.31.0-8` | npm CLI `ubrn`; wasm2 flavor |
+| `@ubjs/core` / `@ubjs/wasm` | `0.31.0-8` | Browser player |
+| `uniffi-runtime-wasm` | `=0.31.0-8` | wasm32 allocator, via `setup_uniffi!` |
+| `napi` / `napi-derive` | `=3.16.3` / `=3.7.2` | Node addon |
 | `serde` | `=1.0.229` | |
 | `serde_json` | `=1.0.154` | |
 | `rmp-serde` | `=1.3.1` | MessagePack named maps |
