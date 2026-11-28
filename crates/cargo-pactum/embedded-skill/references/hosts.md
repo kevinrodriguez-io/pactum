@@ -110,4 +110,4 @@ const command = contract.decodePeerCommand(payload, "json");
 const outBytes = contract.encodePeerServerFrame(frame, "json");
 ```
 
-Do not reimplement field checks or domain rules in the host. Discover contract fields from `*_catalog()` / OpenAPI / JSON Schema, enforce wire invariants in Rust decode, and call shared `#[export] pub fn` domain functions (see [business-logic.md](business-logic.md)) for workflow transitions, limits, or scoring.
+Do not reimplement business logic or field checks in the host. Discover contract fields from `*_catalog()` / OpenAPI / JSON Schema, enforce wire invariants in Rust decode, and call shared `#[export] pub fn` domain functions (see [business-logic.md](business-logic.md)) for calculations, state transitions, permissions, limits, scoring, derived state, and validation so all surfaces agree.

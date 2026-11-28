@@ -10,4 +10,4 @@ Swift, Kotlin, and browser WASM2 clients call `*_host` encode, send over their o
 
 Pin `uniffi = "=0.31.2"` and generate bindings with `cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs>` so scaffolding and bindgen never skew.
 
-Contract crates shipping mobile/WASM bindings use `crate-type = ["cdylib", "staticlib", "rlib"]`. Clients validate on encode before bytes leave the device — or run live form validation and UI state helpers via `#[pactum::export] pub fn` or `#[uniffi::export]` (see [business-logic.md](business-logic.md)) — while the server validates again on decode with the exact same normalizers, business rules, and error codes.
+Contract crates shipping mobile/WASM bindings use `crate-type = ["cdylib", "staticlib", "rlib"]`. Clients validate on encode before bytes leave the device — and run any shared business logic (calculations, state transitions, permission/eligibility checks, derived UI state, parsers, and live form validation) via `#[pactum::export] pub fn` or `#[uniffi::export]` (see [business-logic.md](business-logic.md)) — so every client surface stays consistent with the server.

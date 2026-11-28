@@ -1,7 +1,8 @@
-//! Transport-free contract primitives: annotate, validate, encode, decode.
+//! Transport-free Rust contract primitives & shared pure business logic: annotate, compute, validate, encode, decode.
 //!
-//! Rust owns annotated models, command invariants, pure domain logic, and encode/decode.
-//! The host owns routing, processing, the database, and tooling.
+//! Rust owns annotated models, command invariants, **any pure business logic** shared across
+//! surfaces (calculations, state machines, permissions, derived view state, parsers, and validation),
+//! and encode/decode. The host owns routing, processing, the database, and tooling.
 
 #[doc(hidden)]
 pub use pactum_annotations as __annotations;

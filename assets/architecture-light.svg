@@ -46,7 +46,7 @@
   <!-- Column 3: Clients -->
   <rect x="640" y="22" width="256" height="252" rx="12" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
   <text x="658" y="48" fill="#047857" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">3. CLIENTS</text>
-  <text x="658" y="68" fill="#475569" font-family="system-ui, -apple-system, sans-serif" font-size="11.5">Form checks · Shared logic · HTTP/WS</text>
+  <text x="658" y="68" fill="#475569" font-family="system-ui, -apple-system, sans-serif" font-size="11.5">Shared logic · State &amp; checks · HTTP/WS</text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">
     <rect x="656" y="84" width="224" height="36" rx="6" fill="#FFFFFF" stroke="#A7F3D0"/>
     <text x="668" y="107">React / TS (WASM2)</text>

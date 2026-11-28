@@ -137,7 +137,7 @@ fn print_add_help() {
          \toperation <op_name> --method <METHOD> --path <\"/path\"> [--body <Body>] [--response <View>] [--status <code>]\n\
          \tcommand <VariantName> --reply <ReplyType> [--enum <CmdEnum>] [--fields \"field:Type,...\"]\n\
          \trule <rule_name> [--type <Type>]\n\
-         \tlogic <fn_name>"
+         \tlogic <fn_name>   (shared pure business logic #[export] fn)"
     );
 }
 
@@ -315,7 +315,8 @@ fn add_logic(crate_dir: &Path, name: &str) -> Result<(), String> {
         logic_src.push('\n');
     }
     logic_src.push_str(&format!(
-        "\n#[export]\n\
+        "\n/// Shared pure business logic exported across surfaces (calculations, state transitions, derived views, or validation).\n\
+         #[export]\n\
          pub fn {fn_name}(input: &str) -> Result<String, Error> {{\n\
              let trimmed = input.trim();\n\
              if trimmed.is_empty() {{\n\

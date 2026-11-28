@@ -93,7 +93,7 @@ fn print_init_help() {
          \n\
          Options:\n\
          \t--dir <path>       Target directory (default: .)\n\
-         \t--with-logic       Also scaffold a pure FFI-free `*-logic` crate\n\
+         \t--with-logic       Also scaffold a pure FFI-free `*-logic` crate for shared business logic\n\\
          \t--targets <csv>    Extra target setup (e.g. wasm,node,python,swift,kotlin,go,cs)\n\
          \t--no-skill         Skip scaffolding `.agents/skills/pactum/`\n\
          \t--claude           Also create `.claude/skills -> ../.agents/skills` symlink"
@@ -370,7 +370,8 @@ fn write_logic_crate(dir: &Path, pkg_name: &str) -> Result<(), String> {
     fs::write(dir.join("Cargo.toml"), cargo_toml)
         .map_err(|e| format!("failed to write {pkg_name} Cargo.toml: {e}"))?;
 
-    let lib_rs = "//! Pure domain policies and rules. Keep free of IO, async runtimes, and FFI.\n\
+    let lib_rs = "//! Pure business logic shared across surfaces (calculations, state transitions, permissions, derived state, parsers, and validation).\n\
+         //! Keep free of IO, async runtimes, and FFI.\n\
          \n\
          use pactum::{define_rule, Error};\n\
          \n\
@@ -478,18 +479,22 @@ fn write_contract_crate(
         Some((lpkg, _, _)) => {
             let lident = lpkg.to_snake_case();
             format!(
-                "use pactum::{{export, Error}};\n\
+                "//! Shared pure business logic for `{slug}` (calculations, state transitions, permissions, derived state, and validation).\n\
                  \n\
-                 /// Pure domain rule forwarded from `{lpkg}`.\n\
+                 use pactum::{{export, Error}};\n\
+                 \n\
+                 /// Pure domain logic forwarded from `{lpkg}`.\n\
                  #[export]\n\
                  pub fn normalize_label(input: &str) -> Result<String, Error> {{\n\
                      {lident}::clean_label(input)\n\
                  }}\n"
             )
         }
-        None => "use pactum::{export, Error};\n\
+        None => "//! Shared pure business logic across surfaces (calculations, state transitions, permissions, derived state, and validation).\n\
              \n\
-             /// Pure domain rule shared identically across clients and servers.\n\
+             use pactum::{export, Error};\n\
+             \n\
+             /// Pure domain logic shared identically across clients and servers.\n\
              #[export]\n\
              pub fn normalize_label(input: &str) -> Result<String, Error> {\n\
                  crate::display_label::parse(input.to_string()).map_err(Error::from_issues)\n\

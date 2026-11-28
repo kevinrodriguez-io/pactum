@@ -1,13 +1,20 @@
 # Shared Business Logic (`#[export] pub fn` & `*-logic` Crates)
 
-Pure business rules belong in Rust alongside—or in a dedicated `*-logic` crate outside—the contract, never duplicated in TypeScript, Swift, Kotlin, Python, Go, or C#.
+Pure business logic belongs in Rust alongside—or in a dedicated `*-logic` crate outside—the contract, never duplicated in TypeScript, Swift, Kotlin, Python, Go, or C#. Sharing it guarantees calculations, state transitions, permissions, derived view state, and validation stay identical across every surface.
 
 ## Two complementary layers
 
 1. **Declarative contract annotations (`#[norm]`, `#[check]`, `define_rule!`, `#[constraint]`):** Shape, normalize, and validate individual wire payloads and emit JSON Schema / OpenAPI 3.1 metadata automatically.
-2. **Custom pure business logic (`#[pactum::export] pub fn` outside `pactum::contract!`):** State-machine transitions, pricing/scoring calculations, text/mention parsers, live in-memory form/draft validators (`pactum::validate_model`), and multi-input policy checks (e.g. WIP limits or self-DM guards).
+2. **Any pure business logic (`#[pactum::export] pub fn` outside `pactum::contract!`):** Not just validation — any deterministic rule, calculation, state transition, permission check, derived model, or parser that multiple surfaces must agree on.
 
-> **Keep custom logic pure & synchronous:** No HTTP clients, sockets, database handles, clocks (`std::time::SystemTime` without explicit input), or `async fn`. Pass state inputs (e.g. `doing_count: u32`, `today_ymd: &str`) as arguments so the exact same function runs identically in browser WASM2, mobile apps, and backend hosts.
+## What belongs in shared business logic (not just validation)
+
+1. **Calculations, pricing & quotas:** Quotes, tax/discount math, usage quotas (`wip_remaining`), ranking/urgency scores (`evaluate_todo_urgency` returning an `#[export]` struct).
+2. **State machines, workflow queries & permissions:** Valid next states (`allowed_next_columns` returning `Vec<String>`), feature/role eligibility checks, and multi-input transition guards (`validate_card_move`).
+3. **Derived state, parsers & formatters:** Extracting mentions (`extract_mentions`), canonical URL domain parsing (`bookmark_domain`), formatting labels or slugs.
+4. **Live in-memory model/draft validation:** Zero-serialization draft checks (`pactum::validate_model`) returning structured `FieldIssue` errors.
+
+> **Keep shared logic pure & synchronous:** No HTTP clients, sockets, database handles, clocks (`std::time::SystemTime` without explicit input), or `async fn`. Pass state inputs (e.g. `doing_count: u32`, `today_ymd: &str`, `role: &str`) as arguments so the exact same function runs identically in browser WASM2, mobile apps, and backend hosts.
 
 ## Choosing `#[pactum::export]` vs direct `#[uniffi::export]`
 
@@ -38,6 +45,25 @@ Pure business rules belong in Rust alongside—or in a dedicated `*-logic` crate
 ```rust
 use pactum::{export, validate_model, Error};
 
+/// Pure calculation / quota logic shared by UI badges and server enforcement.
+#[export]
+pub fn wip_remaining(doing_count: u32) -> u32 {
+    3u32.saturating_sub(doing_count)
+}
+
+/// State-machine query returning valid next states so UI controls and backend never disagree.
+#[export]
+pub fn allowed_next_columns(current: &str, has_assignee: bool, doing_count: u32) -> Vec<String> {
+    ["todo", "doing", "done"]
+        .into_iter()
+        .filter(|&target| target != current)
+        .filter(|&target| !(current == "todo" && target == "done"))
+        .filter(|&target| target != "doing" || (has_assignee && wip_remaining(doing_count) > 0))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Live in-memory model/draft validation returning the same `Error` as wire decode.
 #[export]
 pub fn validate_todo_draft(
     title: &str,
@@ -58,4 +84,4 @@ Use `Error::invalid(code, reason)` or `Error::field_invalid(field, code, reason)
 
 ## Why OpenAPI 3.1 is the only outlier
 
-`#[export] pub fn`, `#[norm]`, and `#[constraint]` compile to native/WASM code for **Rust, Browser WASM2, Swift, Kotlin, Python, Go, C#, and Node.js NAPI**. **OpenAPI 3.1** is a static JSON/YAML specification: it cannot run live client-side form validation, normalizers, or custom domain functions in the browser. Zero-WASM OpenAPI consumers rely on the server's Rust `decode_*` and `#[export]` logic functions to enforce rules and return structured `422` `{ code, reason, issues }` responses.
+`#[export] pub fn`, `#[norm]`, and `#[constraint]` compile to native/WASM code for **Rust, Browser WASM2, Swift, Kotlin, Python, Go, C#, and Node.js NAPI**. **OpenAPI 3.1** is a static JSON/YAML specification: it cannot run calculations, state transitions, derived UI helpers, live client-side form validation, or normalizers in the browser. Zero-WASM OpenAPI consumers rely on the server's Rust `decode_*` and `#[export]` business logic functions to execute rules and return structured `422` `{ code, reason, issues }` responses.

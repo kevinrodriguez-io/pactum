@@ -17,11 +17,11 @@
 
 </div>
 
-**pactum** lets you define wire models, normalization pipelines, validation rules, HTTP/WebSocket contracts, and **shared pure business logic** **once** in a pure Rust crate with zero IO, then share identical codecs, schemas, typed route metadata, and domain rules across **Rust, C#, Python, Go, Node.js, Swift, Kotlin, WebAssembly, and OpenAPI 3.1** clients.
+**pactum** lets you define wire models, normalization pipelines, validation rules, HTTP/WebSocket contracts, and **any shared pure business logic** **once** in a pure Rust crate with zero IO, then share identical codecs, schemas, typed route metadata, and domain logic across **Rust, C#, Python, Go, Node.js, Swift, Kotlin, WebAssembly, and OpenAPI 3.1** surfaces so calculations, rules, and behavior stay consistent everywhere.
 
-- **Rust contract & logic crates (`*-contract`, `*-logic`):** Own data shapes, composable Zod-style rules (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`), shared pure business logic (`#[pactum::export] pub fn` or direct `#[uniffi::export]`, plus `pactum::validate_model`), MessagePack/JSON codecs, typed `Endpoint` descriptors, IDL snapshots, JSON Schema (Draft 2020-12), OpenAPI 3.1, and RPC schema catalogs.
-- **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases.
-- **Client apps:** Validate inputs and run shared domain rules before leaving the device using UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
+- **Rust contract & logic crates (`*-contract`, `*-logic`):** Own data shapes, composable Zod-style rules (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`), shared pure business logic (`#[pactum::export] pub fn` or direct `#[uniffi::export]` for pricing/scoring calculations, state machines, permission checks, derived state, parsers, and `pactum::validate_model`), MessagePack/JSON codecs, typed `Endpoint` descriptors, IDL snapshots, JSON Schema (Draft 2020-12), OpenAPI 3.1, and RPC schema catalogs.
+- **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases, while running the exact same Rust contracts and business logic.
+- **Client apps:** Compute quotes/scores, query valid transitions and derived UI state, validate drafts before leaving the device, and encode/decode payloads via UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
 
 > **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `Controller` traits, or `dispatch` macros (enforced by `cargo pactum check`).
 
@@ -126,6 +126,7 @@ cargo pactum add rule handle
 cargo pactum add model BookingView --fields "id:i64,hostHandle:String"
 cargo pactum add operation create_booking --method POST --path "/api/bookings" --body CreateBookingBody --response BookingView --status 201
 cargo pactum add command SendPing --reply OkView
+cargo pactum add logic quote_booking_cents
 cargo pactum add logic validate_booking_draft
 
 # Run round-trip tests and enforce zero-IO contract boundaries
@@ -321,17 +322,50 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 
 ---
 
-## Shared Business Logic & Client/Server Form Validation
+## Shared Business Logic Across Surfaces
 
-Contracts define what crosses the wire; **business logic outside `pactum::contract!`** lets clients and servers share deterministic domain behavior without duplicating rules in TypeScript, Swift, Kotlin, Python, Go, or C#:
+Contracts define what crosses the wire; **business logic outside `pactum::contract!`** lets every surface (web, iOS, Android, desktop, CLI, and backend hosts) share **any pure, deterministic business logic** without duplicating and drifting logic in TypeScript, Swift, Kotlin, Python, Go, or C#:
 
+- **Not just validation:** Share pricing/fee/quota calculations (`wip_remaining`, `evaluate_todo_urgency`), state machines & workflow queries (`allowed_next_columns`), permission/eligibility checks, derived UI state, text/URL parsers (`extract_mentions`, `bookmark_domain`), multi-input policy guards (`validate_card_move`), and live in-memory form validation (`pactum::validate_model`).
 - **Module inside a contract crate (`src/logic.rs`):** Export `#[export] pub fn` helpers right next to your contract models (see [examples/todos/contract/src/logic.rs](examples/todos/contract/src/logic.rs) and [examples/peer-chat/contract/src/logic.rs](examples/peer-chat/contract/src/logic.rs)).
-- **Standalone `*-logic` crate:** Keep pure domain policies (`define_rule!`, state machines, pricing, WIP limits) in an FFI-free `*-logic` crate, then re-export them via `#[export] pub fn` wrappers in `*-contract` (see [examples/kanban/logic](examples/kanban/logic) -> [examples/kanban/contract/src/logic.rs](examples/kanban/contract/src/logic.rs)).
+- **Standalone `*-logic` crate:** Keep pure domain policies (`define_rule!`, pricing, state machines, WIP limits, eligibility checks) in an FFI-free `*-logic` crate, then re-export them via `#[export] pub fn` wrappers in `*-contract` (see [examples/kanban/logic](examples/kanban/logic) -> [examples/kanban/contract/src/logic.rs](examples/kanban/contract/src/logic.rs)).
 
 ```rust
 use pactum::{export, validate_model, Error};
 
-/// Live in-memory form validation (no byte serialization overhead).
+/// Deterministic urgency scoring returning a typed derived view (`TodoUrgency`).
+#[export]
+pub fn evaluate_todo_urgency(
+    priority: &str,
+    due_date: Option<String>,
+    today_ymd: &str,
+    completed: bool,
+) -> Result<TodoUrgency, Error> {
+    todos_logic::evaluate_todo_urgency(priority, due_date, today_ymd, completed)
+}
+
+/// Pure state-machine query: returns valid next columns for UI controls and menus.
+#[export]
+pub fn allowed_next_columns(
+    current_column: &str,
+    assignee: Option<String>,
+    doing_count: u32,
+) -> Vec<String> {
+    kanban_logic::allowed_next_columns(current_column, assignee, doing_count)
+}
+
+/// Multi-input workflow transition guard with structured field-level issues.
+#[export]
+pub fn validate_card_move(
+    from_column: &str,
+    to_column: &str,
+    assignee: Option<String>,
+    doing_count: u32,
+) -> Result<String, Error> {
+    kanban_logic::validate_card_move(from_column, to_column, assignee, doing_count)
+}
+
+/// Live in-memory form/draft validation (no byte serialization overhead).
 #[export]
 pub fn validate_todo_draft(
     title: &str,
@@ -346,21 +380,10 @@ pub fn validate_todo_draft(
         notes: notes.to_string(),
     })
 }
-
-/// Custom domain error with field-level issue metadata.
-#[export]
-pub fn validate_card_move(
-    from_column: &str,
-    to_column: &str,
-    assignee: Option<String>,
-    doing_count: u32,
-) -> Result<String, Error> {
-    kanban_logic::validate_card_move(from_column, to_column, assignee, doing_count)
-}
 ```
 
-- **Live form validation & UI state:** React WASM2, Swift, and Kotlin call `validateTodoDraft(...)`, `validateCardDraft(...)`, `wipRemaining(doingCount)`, `allowedNextColumns(...)`, `evaluateTodoUrgency(...)`, and `bookmarkDomain(...)` directly in the UI with zero HTTP round-trips.
-- **Identical server enforcement:** ASP.NET Core (`KanbanContractMethods.ValidateCardMove`), Python FastAPI (`contract.validate_todo_draft`), and Node.js NAPI (`contract.validateDirectMessage`) call the exact same Rust functions so client hints and server rejections never drift.
+- **Shared calculations, derived state & UI affordances:** React WASM2, Swift, and Kotlin call `evaluateTodoUrgency(...)`, `wipRemaining(doingCount)`, `allowedNextColumns(...)`, `extractMentions(...)`, `bookmarkDomain(...)`, and `validateTodoDraft(...)` directly in memory with zero HTTP round-trips so badges, disabled buttons, quotes, and parsed outputs always match the backend.
+- **Identical server execution:** ASP.NET Core (`KanbanContractMethods.ValidateCardMove`), Python FastAPI (`contract.evaluate_todo_urgency`), Go, and Node.js NAPI (`contract.extractMentions` / `contract.validateDirectMessage`) call the exact same Rust functions so client state, calculations, and server enforcement never diverge.
 - **`#[pactum::export]` vs direct `#[uniffi::export]`:**
   - **`#[pactum::export]` (Recommended — especially for Node.js NAPI, `Error`, and feature-gated builds):** Supports `&str`, `&[T]`, `&T`, owned values, `Option<T>`, `Vec<T>`, `#[export]` structs/enums, `FieldIssue` / `Vec<FieldIssue>`, and `Result<T, Error>`. Automatically generates UniFFI/WASM2 scaffolding (gated by `feature = "uniffi"`) **and** Node.js NAPI (`*_napi`) wrappers without manual NAPI struct mirroring.
   - **Direct `#[uniffi::export]` (or `#[cfg_attr(feature = "uniffi", ::uniffi::export)]`):** Works out of the box alongside `pactum::setup_uniffi!()` for UniFFI-only stacks (Swift, Kotlin, Python, Go, C#, Browser WASM2), including `#[derive(uniffi::Record, uniffi::Enum, uniffi::Error, uniffi::Object)]` (see `bookmark_domain` in [examples/bookmarks/contract/src/lib.rs](examples/bookmarks/contract/src/lib.rs)). Requires manual NAPI wrappers if a Node.js host also calls the function.
@@ -371,7 +394,7 @@ pub fn validate_card_move(
 
 > **Legend:** ✅ Supported natively · ⚠️ Partial / manual or server-side only · ❌ Unsupported (static schema outlier)
 
-| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(Logic &amp; Form Validation — recommended)* | Direct `#[uniffi::export] fn` |
+| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(Shared Business Logic — recommended)* | Direct `#[uniffi::export] fn` |
 |---|---|---|---|---|---|
 | **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native |
 | **Browser / React (`WASM2`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
@@ -383,7 +406,7 @@ pub fn validate_card_move(
 | **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ Native (`*_napi`) | ⚠️ Manual NAPI wrapper |
 | **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` + `operationId` | ⚠️ Server-side (`422` + `x-pactum-*`) | ❌ Not executable | ❌ Not executable |
 
-> **Why OpenAPI 3.1 is the only outlier:** OpenAPI 3.1 is a static JSON/YAML contract description rather than an executable runtime. Zero-WASM OpenAPI clients cannot run `#[norm]` normalizers, `#[constraint]` expressions, or `#[export] pub fn` custom business logic (such as live client-side form validation or workflow checks) in the browser — they rely on the server's Rust `decode_*` and logic pass, handling structured `422` `{ code, reason, issues }` responses (see [examples/contacts](examples/contacts)).
+> **Why OpenAPI 3.1 is the only outlier:** OpenAPI 3.1 is a static JSON/YAML contract description rather than an executable runtime. Zero-WASM OpenAPI clients cannot run `#[norm]` normalizers, `#[constraint]` expressions, or `#[export] pub fn` shared business logic (such as calculations, state transitions, permissions, derived UI state, or live form validation) in the browser — they rely on the server's Rust `decode_*` and logic pass, handling structured `422` `{ code, reason, issues }` responses (see [examples/contacts](examples/contacts)).
 
 ### Serde Wire-Key Fidelity
 
@@ -496,8 +519,8 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 
 ### Two Client Consumption Tracks
 
-1. **Shared Rust Codec & Logic (UniFFI, WASM2, NAPI):** Swift, Kotlin, and browser WASM2 apps build native types, run live client-side form validation and shared `#[export] pub fn` business rules, validate on `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `PactumBindError::Invalid { code, reason, issues }` directly without parsing JSON strings.
-2. **Zero-WASM OpenAPI 3.1 Consumers (the static-spec outlier):** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` and business-logic pass for normalization, custom rules, and structured `422` `{ code, reason, issues }` error responses — without client-side form validation or custom logic execution (see [examples/contacts](examples/contacts)).
+1. **Shared Rust Codec & Logic (UniFFI, WASM2, NAPI):** Swift, Kotlin, and browser WASM2 apps build native types, run shared `#[export] pub fn` business logic (calculations, state transitions, permissions, derived UI state, parsers, and live form validation), validate on `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `PactumBindError::Invalid { code, reason, issues }` directly without parsing JSON strings.
+2. **Zero-WASM OpenAPI 3.1 Consumers (the static-spec outlier):** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` and shared business-logic pass for calculations, domain rules, normalization, and structured `422` `{ code, reason, issues }` error responses — without client-side logic execution (see [examples/contacts](examples/contacts)).
 
 ---
 

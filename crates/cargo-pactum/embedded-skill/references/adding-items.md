@@ -9,6 +9,7 @@ cargo pactum add rule sku_code
 cargo pactum add model ProductView --fields "id:String,sku:String,priceCents:u64"
 cargo pactum add operation create_product --method POST --path "/api/products" --body CreateProductBody --response ProductView --status 201
 cargo pactum add command ArchiveProduct --reply OkView --fields "id:String"
+cargo pactum add logic quote_line_total
 cargo pactum add logic validate_product_draft
 ```
 
@@ -135,10 +136,18 @@ pub subtitle: Option<String>,
 
 ## Recipe 5: Add Shared Pure Business Logic (`#[export] pub fn`)
 
-Put live draft validation, state transitions, or calculations outside `contract!` (in `src/logic.rs` or a `*-logic` crate):
+Share **any** pure, deterministic business logic outside `contract!` (in `src/logic.rs` or a `*-logic` crate)—not just validation, including pricing calculations, state transitions, permission/eligibility checks, derived views, parsers, and draft validation—so all surfaces behave identically:
 
 ```rust
 use pactum::{export, validate_model, Error};
+
+/// Deterministic pricing helper shared identically across client UI and backend checkout.
+#[export]
+pub fn quote_line_cents(unit_price_cents: i64, qty: u32, discount_bps: u16) -> i64 {
+    let gross = unit_price_cents.saturating_mul(i64::from(qty));
+    let discount = gross.saturating_mul(i64::from(discount_bps.min(10_000))) / 10_000;
+    gross.saturating_sub(discount)
+}
 
 #[export]
 pub fn validate_product_draft(sku: &str, title: &str, price_cents: i64) -> Result<CreateProductBody, Error> {

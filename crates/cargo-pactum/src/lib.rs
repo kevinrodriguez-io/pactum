@@ -77,7 +77,7 @@ pub fn cli_main() -> ExitCode {
 
 fn print_usage() {
     eprintln!(
-        "cargo-pactum ({}): transport-free Rust contract scaffolding, bindgen, hygiene, and schema tools\n\
+        "cargo-pactum ({}): transport-free Rust contracts & shared business logic — scaffolding, bindgen, hygiene, and schema tools\n\
          \n\
          Usage (run as `cargo pactum <cmd>` or `pactum <cmd>`):\n\
          \tinit [name] [--dir <path>] [--with-logic] [--targets <csv>] [--no-skill] [--claude]\n\

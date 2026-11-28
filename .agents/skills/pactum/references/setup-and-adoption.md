@@ -26,7 +26,7 @@ cargo pactum init my-app --with-logic --targets wasm
 
 This creates:
 - `Cargo.toml` — workspace root with `[profile.release]` and `[profile.wasm]` (`panic = "abort"`, `strip = true`).
-- `logic/` (`my-app-logic`) — pure FFI-free crate depending only on `pactum` (for domain rules & state transitions).
+- `logic/` (`my-app-logic`) — pure FFI-free crate depending only on `pactum` (for any shared business logic: calculations, state machines, permissions, derived state, parsers, and validation).
 - `contract/` (`my-app-contract`) — `crate-type = ["cdylib", "staticlib", "rlib"]` with feature-gated `uniffi = "=0.31.2"`, `wasm32` runtime allocator (`uniffi-runtime-wasm = "=0.31.0-8"`), `pactum::setup_uniffi!()`, `src/logic.rs`, and `tests/roundtrip.rs`.
 - `ubrn.config.yaml` (when `--targets wasm` is passed) — ready for `cargo pactum bindgen --lang wasm`.
 - `.agents/skills/pactum/` — embedded agent skill so AI assistants in the repo automatically follow contract boundaries.
@@ -100,10 +100,10 @@ uniffi-runtime-wasm = "=0.31.0-8"
 
 You do not have to migrate every endpoint at once:
 
-1. **Pick one high-churn or bug-prone boundary first** (e.g., user signup, checkout validation, or a WebSocket frame enum).
-2. **Define its `Model` + `define_rule!` + `@ METHOD "/path" = status` inside `contract/src/lib.rs`** and any live draft validator (`#[export] pub fn validate_*_draft`) in `src/logic.rs`.
-3. **Wire the backend route** from `Endpoint` / `route_of(Endpoint.*)` and decode the request bytes through `decode_*` (or `decode_*_host`) before running your existing DB/service logic.
-4. **Update the client** (Swift, Kotlin, React WASM2, or OpenAPI 3.1) to validate/encode via the generated bindings or handle `422` `{ code, reason, issues }`.
+1. **Pick one high-churn or drift-prone boundary first** (e.g., pricing/quote calculations, workflow state transitions, user signup, or a WebSocket frame enum).
+2. **Define its `Model` + `define_rule!` + `@ METHOD "/path" = status` inside `contract/src/lib.rs`** and share any pure business logic (`#[export] pub fn` calculations, transition queries, eligibility checks, or `validate_*_draft` helpers) in `src/logic.rs` or `*-logic`.
+3. **Wire the backend route** from `Endpoint` / `route_of(Endpoint.*)` and decode the request bytes through `decode_*` (or `decode_*_host`) while calling your shared `#[export]` business logic before/during your DB/service layer.
+4. **Update the client** (Swift, Kotlin, React WASM2, or OpenAPI 3.1) to call the shared business logic directly, validate/encode via the generated bindings, or handle `422` `{ code, reason, issues }`.
 5. **Enforce boundaries in CI** with `cargo test --workspace` and `cargo pactum check`.
 
 ---
