@@ -59,6 +59,30 @@ let router = Router::new()
 let wire::RouteMeta { path, colon_path, status, .. } = Endpoint::CreateContact.route();
 ```
 
+### C# (ASP.NET Core + UniFFI)
+
+```csharp
+var createRoute = KanbanContractMethods.RouteOf(Endpoint.CreateCard);
+
+app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db) =>
+{
+    using var ms = new MemoryStream();
+    await req.Body.CopyToAsync(ms);
+    CreateCardBody body;
+    try
+    {
+        body = KanbanContractMethods.DecodeCreateCardBodyHost(ms.ToArray(), HostFormat.Json);
+    }
+    catch (WireBindException.Invalid invalid)
+    {
+        var err = KanbanContractMethods.EncodeErrorViewHost(new ErrorView(invalid.@code, invalid.@reason), HostFormat.Json);
+        return Results.Bytes(err, "application/json", statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+    var card = db.CreateCard(body);
+    return Results.Bytes(KanbanContractMethods.EncodeCardViewHost(card, HostFormat.Json), "application/json", statusCode: createRoute.Status);
+});
+```
+
 ### Zero-WASM OpenAPI clients
 
 Clients that do not want a `.wasm` bundle fetch `/openapi.json` (from `contract_openapi_json()` or `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` to normalize inputs and return `422` JSON `{ code, reason, violations }`.

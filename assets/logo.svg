@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="20" y1="24" x2="72" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)"/>
+  <rect x="2" y="2" width="124" height="124" rx="26" stroke="#334155" stroke-width="2"/>
+
+  <!-- Signal conduit lines -->
+  <path d="M58 46 H82 L94 34 H104" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M62 64 H104" stroke="#34D399" stroke-width="4" stroke-linecap="round"/>
+  <path d="M58 82 H82 L94 94 H104" stroke="#A78BFA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Target language endpoint nodes -->
+  <circle cx="104" cy="34" r="6" fill="#38BDF8"/>
+  <circle cx="104" cy="64" r="6" fill="#34D399"/>
+  <circle cx="104" cy="94" r="6" fill="#A78BFA"/>
+
+  <!-- Rust contract core hexagon -->
+  <polygon points="44,32 66,45 66,83 44,96 22,83 22,45" fill="url(#coreGrad)"/>
+  <polygon points="44,44 55,51 55,77 44,84 33,77 33,51" fill="#0F172A"/>
+  <circle cx="44" cy="64" r="6" fill="#FBBF24"/>
+</svg>

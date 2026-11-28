@@ -1,14 +1,40 @@
-# wire
+<div align="center">
 
-Transport-free Rust wire contract primitives and an Agent Skill for multi-language hosts and AI coding agents.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+  <img alt="wire — Transport-free Rust wire contracts, composable validation &amp; polyglot codecs" src="assets/hero-light.svg" width="880">
+</picture>
 
-**wire** lets Rust own the shape and invariants of every value crossing the wire while leaving HTTP servers, WebSockets, routing, business logic, and databases to the host language.
+<br/>
+<br/>
 
-- **Rust (`*-contract` crate):** Annotated data models, composable Zod-style normalization & validation rules, cross-field invariants, MessagePack/JSON codecs, discoverable command/operation catalogs, IDL, JSON Schema (Draft 2020-12), OpenAPI 3.1, and LLM Agent Tool definitions.
-- **Host (Rust, Python, Go, Node.js, C#, …):** Owns transport, routing (optionally using the typed `Endpoint` enum and `route_of` from Rust), controllers, auth, and storage.
-- **Clients:** Either **shared Rust codec** via UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or **zero-WASM OpenAPI 3.1 / JSON Schema consumers** (`fetch` + `/openapi.json`).
+[![Views](https://hits.sh/github.com/kevinrodriguez-io/wire.svg?view=today-total&style=flat-square&label=views&color=f97316)](https://hits.sh/github.com/kevinrodriguez-io/wire/)
+[![Stars](https://img.shields.io/github/stars/kevinrodriguez-io/wire?style=flat-square&color=eab308)](https://github.com/kevinrodriguez-io/wire/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/kevinrodriguez-io/wire?style=flat-square&color=38bdf8)](https://github.com/kevinrodriguez-io/wire/commits/main)
+[![Rust 1.90+](https://img.shields.io/badge/rust-1.90%2B-ea580c?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-6ba539?style=flat-square&logo=openapiinitiative&logoColor=white)](https://spec.openapis.org/oas/v3.1.0)
+[![License](https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square)](LICENSE)
+
+</div>
+
+**wire** lets you define wire models, normalization pipelines, validation rules, and HTTP/WebSocket contracts **once** in a pure Rust crate with zero IO, then share identical codecs, schemas, and typed route metadata across **Rust, C#, Python, Go, Node.js, Swift, Kotlin, WebAssembly, and OpenAPI 3.1** clients.
+
+- **Rust contract crate (`*-contract`):** Owns data shapes, composable Zod-style rules (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`), MessagePack/JSON codecs, typed `Endpoint` descriptors, IDL snapshots, JSON Schema (Draft 2020-12), OpenAPI 3.1, and RPC schema catalogs.
+- **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases.
+- **Client apps:** Validate inputs before leaving the device using UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
 
 > **Hard boundary:** Contract crates contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `Controller` traits, or `dispatch` macros (enforced by `cargo wire check`).
+
+## Architecture
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+  <img alt="wire architecture: Zero-IO Rust contract bridging multi-language server hosts and mobile/web clients" src="assets/architecture-light.svg" width="880">
+</picture>
+
+</div>
 
 ---
 
@@ -160,11 +186,11 @@ wire::decode_with::<CreateBookingBody>(bytes, WireFormat::Json, max_frame_bytes,
 - **`WireFormat::Json`:** UTF-8 JSON (enabled by default via `wire-core`'s `json` feature; `--no-default-features --features msgpack` builds without `serde_json`).
 - **Pre-decode inspection:** `peek_string_field(bytes, format, "id")` extracts a top-level string field without validating the full payload.
 - **Opt-in WebSocket envelopes:** `ClientEnvelope<C>` (`{ id, command }`) and `ServerEnvelope<R, E>` (`Reply`, `Event`, `Error { id, code, reason, violations }`).
-- **Schema renderers:**
+- **Schema & catalog renderers:**
   - `contract_idl_json()` — Full contract IR (`ContractCatalog`) for CI diffs and offline tooling.
   - `contract_json_schema()` — JSON Schema Draft 2020-12 (`$defs`, `pattern`, numeric/string/array bounds, and `x-wire-*` metadata).
   - `contract_openapi_json()` — OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
-  - `contract_agent_tools_json()` — Tool-calling JSON definitions derived from `commands` and `operations`.
+  - `contract_agent_tools_json()` — Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
 
 ---
 
@@ -173,6 +199,25 @@ wire::decode_with::<CreateBookingBody>(bytes, WireFormat::Json, max_frame_bytes,
 ### Idiomatic Routing with Typed `Endpoint` & Cross-Framework Paths
 
 Passive `@ METHOD "/path/{id}" = status` metadata (also accepting `:id` or trailing `{*rest}` wildcards) is validated at compile time and exported through `Endpoint` + `route_of(Endpoint) -> WireRoute` with zero-verbosity defaults (`path` for `/{id}` & `/{*rest}`, `colon_path` for `/:id` & `/*rest`, `pattern` for Go 1.22+ `METHOD /{id}` & `/{rest...}`), plus `route_with(Endpoint, WirePathStyle)` (`Brace`, `BraceStar`, `BraceDots`, `BracePath`, `ColonStar`, `ColonWildcard`, `Angle`), a `segments` (`Static` | `Param` | `Wildcard`) AST escape hatch, and percent-encoded, traversal-safe `format_path`. OpenAPI 3.1 automatically normalizes `{*rest}` to `{rest}` with `"x-wire-wildcard": true`.
+
+**C# (ASP.NET Core + UniFFI via `uniffi-bindgen-cs`):**
+
+```csharp
+var createRoute = KanbanContractMethods.RouteOf(Endpoint.CreateCard);
+
+app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db, BoardHub hub) =>
+{
+    using var ms = new MemoryStream();
+    await req.Body.CopyToAsync(ms);
+    var body = KanbanContractMethods.DecodeCreateCardBodyHost(ms.ToArray(), HostFormat.Json);
+    var card = db.CreateCard(body);
+    return Results.Bytes(
+        KanbanContractMethods.EncodeCardViewHost(card, HostFormat.Json),
+        "application/json",
+        statusCode: createRoute.Status
+    );
+});
+```
 
 **Python (FastAPI + UniFFI):**
 
@@ -188,7 +233,7 @@ async def create_user(request: Request):
 rf = contract.route_with(contract.Endpoint.READ_FILE, contract.WirePathStyle.BRACE_PATH)
 ```
 
-**Go (`net/http` + UniFFI):**
+**Go (`net/http` + UniFFI via `uniffi-bindgen-go`):**
 
 ```go
 mux := http.NewServeMux()
@@ -233,36 +278,27 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 ### Two Client Consumption Tracks
 
 1. **Shared Rust Codec (UniFFI & WASM2):** Swift, Kotlin, and browser WASM2 apps build native types, validate client-side during `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `WireBindError::Invalid { code, reason, violations }` directly without parsing JSON strings.
-2. **Zero-WASM OpenAPI 3.1 Consumers:** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` pass for normalization and structured `422` `{ code, reason, violations }` error responses (see `examples/contacts`).
+2. **Zero-WASM OpenAPI 3.1 Consumers:** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` pass for normalization and structured `422` `{ code, reason, violations }` error responses (see [examples/contacts](examples/contacts)).
 
 ---
 
 ## CLI (`wire-cli`)
 
-`crates/wire-cli` provides contract hygiene, schema export, and breaking-change detection:
+`crates/wire-cli` provides contract isolation lints, schema export, and breaking-change detection:
 
 ```bash
-# Verify *-contract crates pull zero banned IO/DB/runtime crates or handler tokens, and validate SKILL.md
-cargo run -p wire-cli -- check [--skill <dir>] [-p <crate>]
+# Verify *-contract crates pull zero banned IO/DB/runtime crates or handler tokens
+cargo run -p wire-cli -- check [-p <crate>]
 
 # Detect breaking vs non-breaking contract changes between two IDL snapshots (exits 1 on breaking changes)
 cargo run -p wire-cli -- diff <old.idl.json> <new.idl.json>
 
-# Render JSON Schema (Draft 2020-12) or LLM Agent Tools from an IDL snapshot
+# Render JSON Schema (Draft 2020-12) or function-schema JSON from an IDL snapshot
 cargo run -p wire-cli -- schema <idl.json> [--format json-schema|agent-tools]
 
 # Render OpenAPI 3.1.0 from an IDL snapshot (with optional route overrides JSON)
 cargo run -p wire-cli -- openapi <idl.json> [--routes <routes.json>]
 ```
-
----
-
-## Agent Skill (`.agents/skills/wire/`)
-
-This repository ships an Agent Skills-compliant skill at `.agents/skills/wire/` (`SKILL.md` plus `references/`) that teaches AI coding agents how to design transport-free contracts, author composable rules, pin FFI dependencies, generate UniFFI/NAPI bindings, and use `Endpoint` / `route_of` inside idiomatic host routers without introducing routers or handlers into Rust contracts.
-
-- **In this repo:** Discovered automatically from `.agents/skills/wire/` (and `.claude/skills` symlink for Claude Code / compatible tools).
-- **In another repo:** Copy `.agents/skills/wire/` into `<your-repo>/.agents/skills/wire/` and validate it with `cargo run -p wire-cli -- check --skill <dir>` (or `skills-ref validate`).
 
 ---
 
@@ -275,7 +311,7 @@ This repository ships an Agent Skills-compliant skill at `.agents/skills/wire/` 
 | `crates/wire` | Single-import facade, `setup_uniffi!`, and `setup_napi!` scaffolding |
 | `crates/wire-annotations` | Normalizers, composable checks, `define_rule!` support traits, `CivilDate`, `ValidationContext`, and schemas |
 | `crates/wire-annotations-macros` | `#[derive(WireModel)]`, `#[wire_rule]`, `define_rule!` |
-| `crates/wire-core` | MessagePack/JSON codec (`msgpack` / `json` features), envelopes, catalog, IDL, JSON Schema, OpenAPI 3.1, Agent Tools |
+| `crates/wire-core` | MessagePack/JSON codec (`msgpack` / `json` features), envelopes, path AST, catalog, IDL, JSON Schema, OpenAPI 3.1 |
 | `crates/wire-macros` | `#[export]`, `#[describe]`, and `wire::contract!` |
 | `crates/wire-cli` | `cargo-wire` CLI (`check`, `diff`, `schema`, `openapi`) |
 | `uniffi-bindgen` | Workspace-pinned UniFFI (`=0.31.2`) CLI binaries (`uniffi-bindgen`, `uniffi-bindgen-swift`, `uniffi-bindgen-go`, `uniffi-bindgen-cs`) |
@@ -284,12 +320,12 @@ This repository ships an Agent Skills-compliant skill at `.agents/skills/wire/` 
 
 | Example | Transport | Host Stack | Client Stack |
 |---|---|---|---|
-| `examples/peer-chat` | WebSocket | Node.js (NAPI direct JS objects) + SQLite | Android (Kotlin Compose), iOS (SwiftUI) |
-| `examples/todos` | HTTP | Python FastAPI (`Endpoint` + `route_of` + `/openapi.json`) + SQLite | React (WASM2 + TS destructuring) |
-| `examples/group-chat` | HTTP + WebSocket | Rust Axum (`Endpoint`) + SQLite | React (WASM2), Kotlin, SwiftUI |
-| `examples/bookmarks` | HTTP | Go `net/http` (`RouteOf(Endpoint*)`) + SQLite | React (WASM2 + TS destructuring) |
-| `examples/contacts` | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`zero-WASM` OpenAPI consumer) |
-| `examples/kanban` | HTTP + WebSocket | ASP.NET Core (C# UniFFI `Endpoint`/`RouteOf`) + SQLite | React (WASM2 + WS live notifications) |
+| [examples/peer-chat](examples/peer-chat) | WebSocket | Node.js (NAPI direct JS objects) + SQLite | Android (Kotlin Compose), iOS (SwiftUI) |
+| [examples/todos](examples/todos) | HTTP | Python FastAPI (`Endpoint` + `route_of` + `/openapi.json`) + SQLite | React (WASM2 + TS destructuring) |
+| [examples/group-chat](examples/group-chat) | HTTP + WebSocket | Rust Axum (`Endpoint`) + SQLite | React (WASM2), Kotlin, SwiftUI |
+| [examples/bookmarks](examples/bookmarks) | HTTP | Go `net/http` (`RouteOf(Endpoint*)`) + SQLite | React (WASM2 + TS destructuring) |
+| [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`zero-WASM` OpenAPI consumer) |
+| [examples/kanban](examples/kanban) | HTTP + WebSocket | ASP.NET Core (C# UniFFI `Endpoint`/`RouteOf`) + SQLite | React (WASM2 + WS live notifications) |
 
 ---
 
@@ -302,10 +338,10 @@ This repository ships an Agent Skills-compliant skill at `.agents/skills/wire/` 
 # Run workspace unit and doc tests
 cargo test --workspace
 
-# Check contract crate isolation and skill specification compliance
+# Check contract crate isolation
 cargo run -p wire-cli -- check
 
-# Regenerate UniFFI (Python, Go, Swift, Kotlin), Node NAPI, and WASM2 React bindings
+# Regenerate UniFFI (Python, Go, C#, Swift, Kotlin), Node NAPI, and WASM2 React bindings
 bash scripts/generate-bindings.sh
 
 # Verify Rust tests, clippy, feature isolation, Python FastAPI tests, and TS typechecks
