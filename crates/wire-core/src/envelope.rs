@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use wire_annotations::{
-    string_len, trim, DescribeModel, FieldSchema, FieldViolation, InvariantSpec, LengthUnit,
+    string_len, trim, DescribeModel, FieldSchema, FieldIssue, InvariantSpec, LengthUnit,
     ModelKind, ModelSchema, Normalize, Validate, ValidationContext,
 };
 
@@ -21,18 +21,18 @@ impl<C: Normalize> Normalize for ClientEnvelope<C> {
 }
 
 impl<C: Validate> Validate for ClientEnvelope<C> {
-    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
-        let mut violations = Vec::new();
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldIssue>> {
+        let mut issues = Vec::new();
         if let Err(v) = string_len("id", &self.id, Some(1), Some(128), LengthUnit::Chars) {
-            violations.push(v);
+            issues.push(v);
         }
         if let Err(inner) = self.command.validate_with(ctx) {
-            violations.extend(inner);
+            issues.extend(inner);
         }
-        if violations.is_empty() {
+        if issues.is_empty() {
             Ok(())
         } else {
-            Err(violations)
+            Err(issues)
         }
     }
 }
@@ -90,7 +90,7 @@ pub enum ServerEnvelope<R, E> {
         code: String,
         reason: String,
         #[serde(default)]
-        violations: Vec<FieldViolation>,
+        issues: Vec<FieldIssue>,
     },
 }
 
@@ -100,7 +100,7 @@ impl<R, E> ServerEnvelope<R, E> {
             id,
             code: err.code().to_string(),
             reason: err.reason().to_string(),
-            violations: err.violations().to_vec(),
+            issues: err.issues().to_vec(),
         }
     }
 }
@@ -119,7 +119,7 @@ impl<R: Normalize, E: Normalize> Normalize for ServerEnvelope<R, E> {
 }
 
 impl<R: Validate, E: Validate> Validate for ServerEnvelope<R, E> {
-    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldIssue>> {
         match self {
             Self::Reply { reply, .. } => reply.validate_with(ctx),
             Self::Event { event } => event.validate_with(ctx),

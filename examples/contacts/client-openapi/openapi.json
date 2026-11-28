@@ -118,9 +118,9 @@
           "reason": {
             "type": "string"
           },
-          "violations": {
+          "issues": {
             "items": {
-              "$ref": "#/components/schemas/FieldViolation"
+              "$ref": "#/components/schemas/FieldIssue"
             },
             "type": "array"
           }
@@ -128,7 +128,7 @@
         "required": [
           "code",
           "reason",
-          "violations"
+          "issues"
         ],
         "type": "object"
       },
@@ -151,9 +151,9 @@
           "reason": {
             "type": "string"
           },
-          "violations": {
+          "issues": {
             "items": {
-              "$ref": "#/components/schemas/WireViolation"
+              "$ref": "#/components/schemas/WireIssue"
             },
             "type": "array"
           }
@@ -164,7 +164,7 @@
         ],
         "type": "object"
       },
-      "WireViolation": {
+      "WireIssue": {
         "properties": {
           "code": {
             "type": "string"

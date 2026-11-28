@@ -9,12 +9,12 @@ import type {
 
 export class ApiValidationError extends Error {
   readonly code: string;
-  readonly violations: ErrorView["violations"];
+  readonly issues: ErrorView["issues"];
 
   constructor(err: ErrorView) {
     super(`${err.code}: ${err.reason}`);
     this.code = err.code;
-    this.violations = err.violations ?? [];
+    this.issues = err.issues ?? [];
   }
 }
 

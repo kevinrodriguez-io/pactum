@@ -2,7 +2,7 @@ import { WireBindError } from "./generated/kanban_contract.js";
 
 export function failureText(error: unknown): string {
   if (error instanceof WireBindError.Invalid) {
-    const details = error.inner.violations
+    const details = error.inner.issues
       .map((v) => `${v.field}: ${v.reason} (${v.code})`)
       .join(", ");
     return details

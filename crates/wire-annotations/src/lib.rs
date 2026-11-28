@@ -22,7 +22,7 @@ pub use checks::{
 pub use civil_date::{check_rfc3339, check_ymd, CivilDate};
 pub use context::ValidationContext;
 pub use email::check_email;
-pub use error::FieldViolation;
+pub use error::FieldIssue;
 pub use formats::{check_charset, check_slug, check_url, check_uuid};
 pub use norms::{clamp_f64, clamp_i64, lowercase, strip_whitespace, trim, uppercase, ClampNum};
 pub use phone::{check_phone_e164, check_phone_locale, dial_plan, DialPlan, DIAL_PLANS};
@@ -39,6 +39,6 @@ pub use wire_annotations_macros::wire_rule;
 pub use wire_annotations_macros::define_rule;
 
 /// Helper used by generated constraint code.
-pub fn constraint_violation(field: &str, code: &str, reason: &str) -> FieldViolation {
-    FieldViolation::new(field, code, reason)
+pub fn constraint_issue(field: &str, code: &str, reason: &str) -> FieldIssue {
+    FieldIssue::new(field, code, reason)
 }

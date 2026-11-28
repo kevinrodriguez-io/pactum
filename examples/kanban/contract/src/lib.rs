@@ -1,22 +1,15 @@
 //! Kanban board contract (HTTP + WebSocket). Shared across ASP.NET Core and React WASM2.
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, define_rule, export, WireModel};
+use wire::{contract, export, WireModel};
+
+pub mod logic;
+
+pub use kanban_logic::{assignee_handle, column_id, DOING_WIP_LIMIT};
+pub use logic::*;
 
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
-
-define_rule! {
-    pub rule column_id: String => [
-        norm(trim, lowercase),
-        check(one_of("todo", "doing", "done")),
-    ];
-
-    pub rule assignee_handle: String => [
-        norm(trim, lowercase),
-        check(string(min = 2, max = 24), charset("a-z0-9_-")),
-    ];
-}
 
 #[export]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
@@ -25,9 +18,9 @@ pub struct CreateCardBody {
     #[norm(trim)]
     #[check(string(min = 1, max = 120))]
     pub title: String,
-    #[check(rule = column_id)]
+    #[check(rule = kanban_logic::column_id)]
     pub column: String,
-    #[check(rule = assignee_handle)]
+    #[check(rule = kanban_logic::assignee_handle)]
     pub assignee: Option<String>,
 }
 
@@ -70,7 +63,7 @@ pub enum BoardCommand {
     MoveCard {
         #[check(number(min = 1))]
         id: i64,
-        #[check(rule = column_id)]
+        #[check(rule = kanban_logic::column_id)]
         column: String,
     },
     #[reply(CardView)]
@@ -78,7 +71,7 @@ pub enum BoardCommand {
     AssignCard {
         #[check(number(min = 1))]
         id: i64,
-        #[check(rule = assignee_handle)]
+        #[check(rule = kanban_logic::assignee_handle)]
         assignee: Option<String>,
     },
 }

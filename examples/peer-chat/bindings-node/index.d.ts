@@ -10,4 +10,8 @@ export declare function encodePeerEvent(event: unknown, wireFormat: string): Uin
 
 export declare function encodePeerServerFrame(frame: unknown, wireFormat: string): Uint8Array
 
+export declare function extractMentions(body: string): string[]
+
 export declare function peerCommandCatalog(): unknown
+
+export declare function validateDirectMessage(fromPeer: string, toPeer: string, body: string): string

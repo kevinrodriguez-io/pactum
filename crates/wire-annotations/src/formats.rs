@@ -1,10 +1,10 @@
-use crate::error::FieldViolation;
+use crate::error::FieldIssue;
 
 /// Canonical lowercase/uppercase hyphenated UUID (`8-4-4-4-12` hex digits).
-pub fn check_uuid(field: &str, value: &str) -> Result<(), FieldViolation> {
+pub fn check_uuid(field: &str, value: &str) -> Result<(), FieldIssue> {
     let bytes = value.as_bytes();
     if bytes.len() != 36 {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_UUID",
             "must be a canonical UUID (8-4-4-4-12)",
@@ -14,14 +14,14 @@ pub fn check_uuid(field: &str, value: &str) -> Result<(), FieldViolation> {
         let expect_dash = matches!(idx, 8 | 13 | 18 | 23);
         if expect_dash {
             if b != b'-' {
-                return Err(FieldViolation::new(
+                return Err(FieldIssue::new(
                     field,
                     "INVALID_UUID",
                     "must be a canonical UUID (8-4-4-4-12)",
                 ));
             }
         } else if !b.is_ascii_hexdigit() {
-            return Err(FieldViolation::new(
+            return Err(FieldIssue::new(
                 field,
                 "INVALID_UUID",
                 "must be a canonical UUID (8-4-4-4-12)",
@@ -32,9 +32,9 @@ pub fn check_uuid(field: &str, value: &str) -> Result<(), FieldViolation> {
 }
 
 /// Structural URL check (`http://` or `https://`, non-empty host, no whitespace/control chars).
-pub fn check_url(field: &str, value: &str, require_https: bool) -> Result<(), FieldViolation> {
+pub fn check_url(field: &str, value: &str, require_https: bool) -> Result<(), FieldIssue> {
     if value.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_URL",
             "url must not contain whitespace or control characters",
@@ -44,7 +44,7 @@ pub fn check_url(field: &str, value: &str, require_https: bool) -> Result<(), Fi
         rest
     } else if !require_https {
         let Some(rest) = value.strip_prefix("http://") else {
-            return Err(FieldViolation::new(
+            return Err(FieldIssue::new(
                 field,
                 "INVALID_URL",
                 "url must start with http:// or https://",
@@ -52,7 +52,7 @@ pub fn check_url(field: &str, value: &str, require_https: bool) -> Result<(), Fi
         };
         rest
     } else {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_URL",
             "url must start with https://",
@@ -62,7 +62,7 @@ pub fn check_url(field: &str, value: &str, require_https: bool) -> Result<(), Fi
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     let host = authority.rsplit('@').next().unwrap_or("");
     if host.is_empty() || host.starts_with(':') || host.starts_with('.') || host.ends_with('.') {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_URL",
             "url must include a valid host",
@@ -72,7 +72,7 @@ pub fn check_url(field: &str, value: &str, require_https: bool) -> Result<(), Fi
 }
 
 /// Lowercase ASCII slug: `[a-z0-9]` segments joined by single `-` characters.
-pub fn check_slug(field: &str, value: &str) -> Result<(), FieldViolation> {
+pub fn check_slug(field: &str, value: &str) -> Result<(), FieldIssue> {
     if value.is_empty()
         || value.starts_with('-')
         || value.ends_with('-')
@@ -81,7 +81,7 @@ pub fn check_slug(field: &str, value: &str) -> Result<(), FieldViolation> {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_SLUG",
             "must be lowercase alphanumeric words separated by single hyphens",
@@ -91,11 +91,11 @@ pub fn check_slug(field: &str, value: &str) -> Result<(), FieldViolation> {
 }
 
 /// Validate every character against a compact ASCII class spec such as `"a-z0-9_-"`.
-pub fn check_charset(field: &str, value: &str, spec: &str) -> Result<(), FieldViolation> {
+pub fn check_charset(field: &str, value: &str, spec: &str) -> Result<(), FieldIssue> {
     if value.chars().all(|ch| char_matches_spec(ch, spec)) {
         Ok(())
     } else {
-        Err(FieldViolation::new(
+        Err(FieldIssue::new(
             field,
             "STRING_INVALID_CHARSET",
             format!("contains characters outside allowed set [{spec}]"),

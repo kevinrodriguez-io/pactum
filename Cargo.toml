@@ -16,6 +16,7 @@ members = [
     "examples/bookmarks/contract",
     "examples/contacts/contract",
     "examples/contacts/backend-axum",
+    "examples/kanban/logic",
     "examples/kanban/contract",
 ]
 

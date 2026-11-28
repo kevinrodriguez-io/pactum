@@ -70,6 +70,11 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_todos_contract_fn_func_decode_todo_urgency_host": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_todos_contract_fn_func_decode_todo_view_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -110,6 +115,11 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_todos_contract_fn_func_encode_todo_urgency_host": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_todos_contract_fn_func_encode_todo_view_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -130,6 +140,11 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_todos_contract_fn_func_evaluate_todo_urgency": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer, FfiType.RustBuffer, FfiType.Int8],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_todos_contract_fn_func_format_path": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -142,6 +157,11 @@ const DEFINITIONS = {
     },
     "uniffi_todos_contract_fn_func_route_with": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_todos_contract_fn_func_validate_todo_draft": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer, FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
@@ -195,6 +215,11 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_todos_contract_checksum_func_decode_todo_urgency_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
     "uniffi_todos_contract_checksum_func_decode_todo_view_host": {
       args: [],
       ret: FfiType.UInt16,
@@ -235,6 +260,11 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_todos_contract_checksum_func_encode_todo_urgency_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
     "uniffi_todos_contract_checksum_func_encode_todo_view_host": {
       args: [],
       ret: FfiType.UInt16,
@@ -255,6 +285,11 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_todos_contract_checksum_func_evaluate_todo_urgency": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
     "uniffi_todos_contract_checksum_func_format_path": {
       args: [],
       ret: FfiType.UInt16,
@@ -266,6 +301,11 @@ const DEFINITIONS = {
       hasRustCallStatus: false,
     },
     "uniffi_todos_contract_checksum_func_route_with": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_todos_contract_checksum_func_validate_todo_draft": {
       args: [],
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
@@ -296,6 +336,7 @@ interface NativeModuleInterface {
     uniffi_todos_contract_fn_func_decode_create_user_body_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_decode_error_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_decode_todo_list_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_todos_contract_fn_func_decode_todo_urgency_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_decode_todo_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_decode_update_todo_body_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_decode_user_list_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -304,13 +345,16 @@ interface NativeModuleInterface {
     uniffi_todos_contract_fn_func_encode_create_user_body_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_encode_error_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_encode_todo_list_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_todos_contract_fn_func_encode_todo_urgency_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_encode_todo_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_encode_update_todo_body_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_encode_user_list_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_encode_user_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_todos_contract_fn_func_evaluate_todo_urgency(priority: Uint8Array, dueDate: Uint8Array, todayYmd: Uint8Array, completed: number, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_format_path(endpoint: Uint8Array, args: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_route_of(endpoint: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_todos_contract_fn_func_route_with(endpoint: Uint8Array, style: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_todos_contract_fn_func_validate_todo_draft(title: Uint8Array, priority: Uint8Array, dueDate: Uint8Array, notes: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ffi_todos_contract_uniffi_contract_version(): number;
     uniffi_todos_contract_checksum_func_contract_agent_tools_json_host(): number;
     uniffi_todos_contract_checksum_func_contract_idl_json_host(): number;
@@ -321,6 +365,7 @@ interface NativeModuleInterface {
     uniffi_todos_contract_checksum_func_decode_create_user_body_host(): number;
     uniffi_todos_contract_checksum_func_decode_error_view_host(): number;
     uniffi_todos_contract_checksum_func_decode_todo_list_view_host(): number;
+    uniffi_todos_contract_checksum_func_decode_todo_urgency_host(): number;
     uniffi_todos_contract_checksum_func_decode_todo_view_host(): number;
     uniffi_todos_contract_checksum_func_decode_update_todo_body_host(): number;
     uniffi_todos_contract_checksum_func_decode_user_list_view_host(): number;
@@ -329,13 +374,16 @@ interface NativeModuleInterface {
     uniffi_todos_contract_checksum_func_encode_create_user_body_host(): number;
     uniffi_todos_contract_checksum_func_encode_error_view_host(): number;
     uniffi_todos_contract_checksum_func_encode_todo_list_view_host(): number;
+    uniffi_todos_contract_checksum_func_encode_todo_urgency_host(): number;
     uniffi_todos_contract_checksum_func_encode_todo_view_host(): number;
     uniffi_todos_contract_checksum_func_encode_update_todo_body_host(): number;
     uniffi_todos_contract_checksum_func_encode_user_list_view_host(): number;
     uniffi_todos_contract_checksum_func_encode_user_view_host(): number;
+    uniffi_todos_contract_checksum_func_evaluate_todo_urgency(): number;
     uniffi_todos_contract_checksum_func_format_path(): number;
     uniffi_todos_contract_checksum_func_route_of(): number;
     uniffi_todos_contract_checksum_func_route_with(): number;
+    uniffi_todos_contract_checksum_func_validate_todo_draft(): number;
     // Codegen call sites use these via `nativeModule().rustbuffer_alloc(...)`
     // and `nativeModule().rustbuffer_free(...)`. The runtime's registered
     // module exposes them as method properties.

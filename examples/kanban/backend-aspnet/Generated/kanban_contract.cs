@@ -848,6 +848,14 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -1150,6 +1158,50 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_kanban_contract_fn_func_route_with(RustBuffer @endpoint,RustBuffer @style,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_kanban_contract_fn_func_allowed_next_columns(RustBuffer @currentColumn,RustBuffer @assignee,uint @doingCount,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_kanban_contract_fn_func_validate_card_draft(RustBuffer @title,RustBuffer @column,RustBuffer @assignee,uint @doingCount,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_kanban_contract_fn_func_validate_card_move(RustBuffer @fromColumn,RustBuffer @toColumn,RustBuffer @assignee,uint @doingCount,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     uint uniffi_kanban_contract_fn_func_wip_remaining(uint @doingCount,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -2029,6 +2081,50 @@ static class _UniFFILib {
     [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_kanban_contract_checksum_func_allowed_next_columns(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_kanban_contract_checksum_func_validate_card_draft(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_kanban_contract_checksum_func_validate_card_move(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_kanban_contract_checksum_func_wip_remaining(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      uint ffi_kanban_contract_uniffi_contract_version(
     );
 
@@ -2203,6 +2299,30 @@ static class _UniFFILib {
                 throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_route_with` checksum `15221`, library returned `{checksum}`");
             }
         }
+        {
+            var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_allowed_next_columns();
+            if (checksum != 25150) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_allowed_next_columns` checksum `25150`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_validate_card_draft();
+            if (checksum != 32640) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_validate_card_draft` checksum `32640`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_validate_card_move();
+            if (checksum != 61821) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_validate_card_move` checksum `61821`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_wip_remaining();
+            if (checksum != 30161) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_wip_remaining` checksum `30161`, library returned `{checksum}`");
+            }
+        }
     }
 }
 
@@ -2234,6 +2354,32 @@ class FfiConverterUInt16: FfiConverter<ushort, ushort> {
 
     public override void Write(ushort value, BigEndianStream stream) {
         stream.WriteUShort(value);
+    }
+}
+
+
+
+class FfiConverterUInt32: FfiConverter<uint, uint> {
+    public static FfiConverterUInt32 INSTANCE = new FfiConverterUInt32();
+
+    public override uint Lift(uint value) {
+        return value;
+    }
+
+    public override uint Read(BigEndianStream stream) {
+        return stream.ReadUInt();
+    }
+
+    public override uint Lower(uint value) {
+        return value;
+    }
+
+    public override int AllocationSize(uint value) {
+        return 4;
+    }
+
+    public override void Write(uint value, BigEndianStream stream) {
+        stream.WriteUInt(value);
     }
 }
 
@@ -2675,6 +2821,43 @@ class FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpe
 
 
 /// <summary>
+/// One field or cross-field invariant failure exposed over UniFFI.
+/// </summary>
+internal record WireIssue (
+    string Field, 
+    string Code, 
+    string Reason
+) {
+}
+
+class FfiConverterTypeWireIssue: FfiConverterRustBuffer<WireIssue> {
+    public static FfiConverterTypeWireIssue INSTANCE = new FfiConverterTypeWireIssue();
+
+    public override WireIssue Read(BigEndianStream stream) {
+        return new WireIssue(
+            Field: FfiConverterString.INSTANCE.Read(stream),
+            Code: FfiConverterString.INSTANCE.Read(stream),
+            Reason: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(WireIssue value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Field)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Code)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Reason);
+    }
+
+    public override void Write(WireIssue value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Field, stream);
+            FfiConverterString.INSTANCE.Write(value.Code, stream);
+            FfiConverterString.INSTANCE.Write(value.Reason, stream);
+    }
+}
+
+
+
+/// <summary>
 /// Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
 /// </summary>
 internal record WireOperationSpec (
@@ -2771,43 +2954,6 @@ class FfiConverterTypeWireRoute: FfiConverterRustBuffer<WireRoute> {
             FfiConverterUInt16.INSTANCE.Write(value.Status, stream);
             FfiConverterString.INSTANCE.Write(value.ColonPath, stream);
             FfiConverterSequenceTypeWirePathSegment.INSTANCE.Write(value.Segments, stream);
-    }
-}
-
-
-
-/// <summary>
-/// One field or cross-field invariant failure exposed over UniFFI.
-/// </summary>
-internal record WireViolation (
-    string Field, 
-    string Code, 
-    string Reason
-) {
-}
-
-class FfiConverterTypeWireViolation: FfiConverterRustBuffer<WireViolation> {
-    public static FfiConverterTypeWireViolation INSTANCE = new FfiConverterTypeWireViolation();
-
-    public override WireViolation Read(BigEndianStream stream) {
-        return new WireViolation(
-            Field: FfiConverterString.INSTANCE.Read(stream),
-            Code: FfiConverterString.INSTANCE.Read(stream),
-            Reason: FfiConverterString.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(WireViolation value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.Field)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Code)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Reason);
-    }
-
-    public override void Write(WireViolation value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.Field, stream);
-            FfiConverterString.INSTANCE.Write(value.Code, stream);
-            FfiConverterString.INSTANCE.Write(value.Reason, stream);
     }
 }
 
@@ -3178,7 +3324,7 @@ class FfiConverterTypeHostFormat: FfiConverterRustBuffer<HostFormat> {
 
 
 /// <summary>
-/// Rich structured error exposed across UniFFI (preserves machine code and field violations).
+/// Rich structured error exposed across UniFFI (preserves machine code and field issues).
 /// </summary>
 internal class WireBindException: UniffiException {
     WireBindException() : base() {}
@@ -3229,22 +3375,22 @@ internal class WireBindException: UniffiException {
         // Members
         public string @code;
         public string @reason;
-        public WireViolation[] @violations;
+        public WireIssue[] @issues;
 
         // Constructor
         public Invalid(
                 string @code, 
                 string @reason, 
-                WireViolation[] @violations) : base(
+                WireIssue[] @issues) : base(
                 "@code" + "=" + @code+ ", " +
                 "@reason" + "=" + @reason+ ", " +
-                "@violations" + "=" + @violations) {
+                "@issues" + "=" + @issues) {
 
             this.@code = @code;
 
             this.@reason = @reason;
 
-            this.@violations = @violations;
+            this.@issues = @issues;
         }
     }
     
@@ -3270,7 +3416,7 @@ class FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException>,
                 return new WireBindException.Invalid(
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
-                    FfiConverterSequenceTypeWireViolation.INSTANCE.Read(stream));
+                    FfiConverterSequenceTypeWireIssue.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeWireBindError.Read()", value));
         }
@@ -3293,7 +3439,7 @@ class FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException>,
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@code)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@reason)
-                    + FfiConverterSequenceTypeWireViolation.INSTANCE.AllocationSize(variant_value.@violations);
+                    + FfiConverterSequenceTypeWireIssue.INSTANCE.AllocationSize(variant_value.@issues);
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeWireBindError.AllocationSize()", value));
         }
@@ -3315,7 +3461,7 @@ class FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException>,
                 stream.WriteInt(3);
                 FfiConverterString.INSTANCE.Write(variant_value.@code, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.@reason, stream);
-                FfiConverterSequenceTypeWireViolation.INSTANCE.Write(variant_value.@violations, stream);
+                FfiConverterSequenceTypeWireIssue.INSTANCE.Write(variant_value.@issues, stream);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeWireBindError.Write()", value));
@@ -3758,6 +3904,52 @@ class FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
 
 
 
+class FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<WireIssue[]> {
+    public static FfiConverterSequenceTypeWireIssue INSTANCE = new FfiConverterSequenceTypeWireIssue();
+
+    public override WireIssue[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new WireIssue[length];
+        var readFn = FfiConverterTypeWireIssue.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(WireIssue[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeWireIssue.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(WireIssue[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeWireIssue.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpec[]> {
     public static FfiConverterSequenceTypeWireOperationSpec INSTANCE = new FfiConverterSequenceTypeWireOperationSpec();
 
@@ -3797,52 +3989,6 @@ class FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeWireOperationSpec.INSTANCE.Write;
-        value.ForEach(item => writerFn(item, stream));
-    }
-}
-
-
-
-
-class FfiConverterSequenceTypeWireViolation: FfiConverterRustBuffer<WireViolation[]> {
-    public static FfiConverterSequenceTypeWireViolation INSTANCE = new FfiConverterSequenceTypeWireViolation();
-
-    public override WireViolation[]  Read(BigEndianStream stream) {
-        var length = stream.ReadInt();
-        if (length == 0) {
-            return [];
-        }
-
-        var result = new WireViolation[length];
-        var readFn = FfiConverterTypeWireViolation.INSTANCE.Read;
-        for (int i = 0; i < length; i++) {
-            result[i] = readFn(stream);
-        }
-        return result;
-    }
-
-    public override int AllocationSize(WireViolation[]  value) {
-        var sizeForLength = 4;
-
-        // details/1-empty-list-as-default-method-parameter.md
-        if (value == null) {
-            return sizeForLength;
-        }
-
-        var allocationSizeFn = FfiConverterTypeWireViolation.INSTANCE.AllocationSize;
-        var sizeForItems = value.Sum(item => allocationSizeFn(item));
-        return sizeForLength + sizeForItems;
-    }
-
-    public override void Write(WireViolation[] value, BigEndianStream stream) {
-        // details/1-empty-list-as-default-method-parameter.md
-        if (value == null) {
-            stream.WriteInt(0);
-            return;
-        }
-
-        stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWireViolation.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -4129,6 +4275,40 @@ internal static class KanbanContractMethods {
         return FfiConverterTypeWireRoute.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_route_with(FfiConverterTypeEndpoint.INSTANCE.Lower(@endpoint), FfiConverterTypeWirePathStyle.INSTANCE.Lower(@style), ref _status)
+));
+    }
+
+
+    public static string[] AllowedNextColumns(string @currentColumn, string? @assignee, uint @doingCount) {
+        return FfiConverterSequenceString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_kanban_contract_fn_func_allowed_next_columns(FfiConverterString.INSTANCE.Lower(@currentColumn), FfiConverterOptionalString.INSTANCE.Lower(@assignee), FfiConverterUInt32.INSTANCE.Lower(@doingCount), ref _status)
+));
+    }
+
+
+    /// <exception cref="WireBindException"></exception>
+    public static CreateCardBody ValidateCardDraft(string @title, string @column, string? @assignee, uint @doingCount) {
+        return FfiConverterTypeCreateCardBody.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_kanban_contract_fn_func_validate_card_draft(FfiConverterString.INSTANCE.Lower(@title), FfiConverterString.INSTANCE.Lower(@column), FfiConverterOptionalString.INSTANCE.Lower(@assignee), FfiConverterUInt32.INSTANCE.Lower(@doingCount), ref _status)
+));
+    }
+
+
+    /// <exception cref="WireBindException"></exception>
+    public static string ValidateCardMove(string @fromColumn, string @toColumn, string? @assignee, uint @doingCount) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_kanban_contract_fn_func_validate_card_move(FfiConverterString.INSTANCE.Lower(@fromColumn), FfiConverterString.INSTANCE.Lower(@toColumn), FfiConverterOptionalString.INSTANCE.Lower(@assignee), FfiConverterUInt32.INSTANCE.Lower(@doingCount), ref _status)
+));
+    }
+
+
+    public static uint WipRemaining(uint @doingCount) {
+        return FfiConverterUInt32.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_kanban_contract_fn_func_wip_remaining(FfiConverterUInt32.INSTANCE.Lower(@doingCount), ref _status)
 ));
     }
 

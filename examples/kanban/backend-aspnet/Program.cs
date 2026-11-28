@@ -38,6 +38,12 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db, BoardHub hub) 
     try
     {
         body = KanbanContractMethods.DecodeCreateCardBodyHost(raw, HostFormat.Json);
+        body = KanbanContractMethods.ValidateCardDraft(
+            body.Title,
+            body.Column,
+            body.Assignee,
+            db.CountInColumn("doing")
+        );
     }
     catch (WireBindException.Invalid invalid)
     {
@@ -128,12 +134,40 @@ app.Map("/ws/board", async (HttpContext ctx, BoardDb db, BoardHub hub) =>
                 continue;
             }
 
-            CardView? updated = command switch
+            CardView? updated;
+            if (command is BoardCommand.MoveCard move)
             {
-                BoardCommand.MoveCard move => db.MoveCard(move.Id, move.Column),
-                BoardCommand.AssignCard assign => db.AssignCard(assign.Id, assign.Assignee),
-                _ => null,
-            };
+                var existing = db.FindCard(move.Id);
+                if (existing is null)
+                {
+                    await hub.SendErrorAsync(socket, "NOT_FOUND", "card not found", ctx.RequestAborted);
+                    continue;
+                }
+                string targetColumn;
+                try
+                {
+                    targetColumn = KanbanContractMethods.ValidateCardMove(
+                        existing.Column,
+                        move.Column,
+                        existing.Assignee,
+                        db.CountInColumn("doing")
+                    );
+                }
+                catch (WireBindException.Invalid invalid)
+                {
+                    await hub.SendErrorAsync(socket, invalid.@code, invalid.@reason, ctx.RequestAborted);
+                    continue;
+                }
+                updated = db.MoveCard(move.Id, targetColumn);
+            }
+            else if (command is BoardCommand.AssignCard assign)
+            {
+                updated = db.AssignCard(assign.Id, assign.Assignee);
+            }
+            else
+            {
+                updated = null;
+            }
 
             if (updated is null)
             {

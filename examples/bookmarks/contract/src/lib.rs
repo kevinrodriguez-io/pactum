@@ -6,6 +6,24 @@ use wire::{contract, define_rule, export, WireModel};
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
 
+/// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `wire`).
+#[cfg_attr(feature = "uniffi", ::uniffi::export)]
+pub fn bookmark_domain(url: String) -> String {
+    let trimmed = url.trim();
+    let without_scheme = trimmed
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(trimmed);
+    let authority = without_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    let host = if let Some(ipv6) = host_port.strip_prefix('[') {
+        ipv6.split(']').next().unwrap_or("")
+    } else {
+        host_port.split(':').next().unwrap_or("")
+    };
+    host.trim().to_ascii_lowercase()
+}
+
 define_rule! {
     pub rule tag: String => [
         norm(trim, lowercase),

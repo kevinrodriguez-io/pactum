@@ -109,6 +109,27 @@ internal sealed class BoardDb
         }
     }
 
+    public CardView? FindCard(long id)
+    {
+        lock (_gate)
+        {
+            using var conn = Open();
+            return FindCardLocked(conn, id);
+        }
+    }
+
+    public uint CountInColumn(string column)
+    {
+        lock (_gate)
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM cards WHERE column_id = $column";
+            cmd.Parameters.AddWithValue("$column", column);
+            return Convert.ToUInt32(cmd.ExecuteScalar() ?? 0);
+        }
+    }
+
     public bool DeleteCard(long id)
     {
         lock (_gate)

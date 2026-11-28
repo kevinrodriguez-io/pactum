@@ -14,6 +14,7 @@ default = []
 uniffi = ["dep:uniffi"]
 
 [dependencies]
+kanban-logic = { path = "../logic" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 uniffi = { version = "=0.31.2", optional = true }

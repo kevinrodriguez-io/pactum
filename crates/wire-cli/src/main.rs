@@ -101,10 +101,10 @@ fn run_check(args: &[String]) -> Result<i32, String> {
     }
 
     if crates.is_empty() {
-        crates = discover_contract_crates(Path::new("."))?;
+        crates = discover_wire_crates(Path::new("."))?;
     }
     if crates.is_empty() {
-        return Err("no *-contract crates found in workspace".to_string());
+        return Err("no *-contract or *-logic crates found in workspace".to_string());
     }
 
     for (pkg, dir) in crates.iter().map(|c| (c.clone(), find_crate_dir(Path::new("."), c))) {
@@ -121,13 +121,17 @@ fn run_check(args: &[String]) -> Result<i32, String> {
         let tree = String::from_utf8_lossy(&out.stdout);
         for banned in BANNED_IO_CRATES {
             if tree.lines().any(|line| line.contains(&format!(" {banned} v")) || line.starts_with(&format!("{banned} v"))) {
-                return Err(format!("contract crate `{pkg}` pulls banned IO crate `{banned}`"));
+                return Err(format!("wire crate `{pkg}` pulls banned IO crate `{banned}`"));
             }
         }
         if let Some(crate_dir) = dir {
             scan_dir_for_banned_tokens(&crate_dir.join("src"), &pkg)?;
         }
-        println!("ok contract crate: {pkg}");
+        if pkg.ends_with("-logic") {
+            println!("ok logic crate: {pkg}");
+        } else {
+            println!("ok contract crate: {pkg}");
+        }
     }
 
     if skill_dir.exists() {
@@ -138,7 +142,7 @@ fn run_check(args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
-fn discover_contract_crates(root: &Path) -> Result<Vec<String>, String> {
+fn discover_wire_crates(root: &Path) -> Result<Vec<String>, String> {
     let cargo_toml = fs::read_to_string(root.join("Cargo.toml"))
         .map_err(|e| format!("failed to read root Cargo.toml: {e}"))?;
     let mut out = Vec::new();
@@ -148,7 +152,7 @@ fn discover_contract_crates(root: &Path) -> Result<Vec<String>, String> {
             let member_toml = root.join(member).join("Cargo.toml");
             if let Ok(content) = fs::read_to_string(member_toml) {
                 if let Some(name) = extract_package_name(&content) {
-                    if name.ends_with("-contract") {
+                    if name.ends_with("-contract") || name.ends_with("-logic") {
                         out.push(name);
                     }
                 }
@@ -747,5 +751,26 @@ mod tests {
             .unwrap()
             .join(".agents/skills/wire");
         validate_skill_dir(&skill_dir).unwrap();
+    }
+
+    #[test]
+    fn discovers_both_contract_and_logic_crates() {
+        let dir = env::temp_dir().join(format!("wire-cli-discover-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("a-contract")).unwrap();
+        fs::create_dir_all(dir.join("b-logic")).unwrap();
+        fs::create_dir_all(dir.join("c-host")).unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            "[workspace]\nmembers = [\n    \"a-contract\",\n    \"b-logic\",\n    \"c-host\",\n]\n",
+        )
+        .unwrap();
+        fs::write(dir.join("a-contract/Cargo.toml"), "[package]\nname = \"a-contract\"\n").unwrap();
+        fs::write(dir.join("b-logic/Cargo.toml"), "[package]\nname = \"b-logic\"\n").unwrap();
+        fs::write(dir.join("c-host/Cargo.toml"), "[package]\nname = \"c-host\"\n").unwrap();
+
+        let found = discover_wire_crates(&dir).unwrap();
+        assert_eq!(found, vec!["a-contract", "b-logic"]);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

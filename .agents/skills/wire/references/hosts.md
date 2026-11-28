@@ -85,7 +85,7 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db) =>
 
 ### Zero-WASM OpenAPI clients
 
-Clients that do not want a `.wasm` bundle fetch `/openapi.json` (from `contract_openapi_json()` or `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` to normalize inputs and return `422` JSON `{ code, reason, violations }`.
+Clients that do not want a `.wasm` bundle fetch `/openapi.json` (from `contract_openapi_json()` or `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` to normalize inputs and return `422` JSON `{ code, reason, issues }`.
 
 ## WebSocket host loop (Rust / Node)
 
@@ -110,4 +110,4 @@ const command = contract.decodePeerCommand(payload, "json");
 const outBytes = contract.encodePeerServerFrame(frame, "json");
 ```
 
-Do not reimplement field checks in the host. Discover them from `*_catalog()` / OpenAPI / JSON Schema; enforce them in Rust decode.
+Do not reimplement field checks or domain rules in the host. Discover contract fields from `*_catalog()` / OpenAPI / JSON Schema, enforce wire invariants in Rust decode, and call shared `#[export] pub fn` domain functions (see [business-logic.md](business-logic.md)) for workflow transitions, limits, or scoring.

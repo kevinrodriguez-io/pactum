@@ -984,11 +984,19 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "kanban-contract"
 version = "0.1.0"
 dependencies = [
+ "kanban-logic",
  "serde",
  "serde_json",
  "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
+ "wire",
+]
+
+[[package]]
+name = "kanban-logic"
+version = "0.1.0"
+dependencies = [
  "wire",
 ]
 

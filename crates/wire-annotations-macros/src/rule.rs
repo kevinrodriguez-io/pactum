@@ -44,7 +44,7 @@ pub fn expand_wire_rule(attr: TokenStream, input: ItemFn) -> Result<TokenStream>
         quote! {
             let mut __tmp = val.clone();
             let __res = #name(&mut __tmp);
-            let __errs = #krate::CheckOutcome::into_violations(__res, field, #code, "rule failed");
+            let __errs = #krate::CheckOutcome::into_issues(__res, field, #code, "rule failed");
             if __errs.is_empty() {
                 ::core::result::Result::Ok(())
             } else {
@@ -54,7 +54,7 @@ pub fn expand_wire_rule(attr: TokenStream, input: ItemFn) -> Result<TokenStream>
     } else {
         quote! {
             let __res = #name(val);
-            let __errs = #krate::CheckOutcome::into_violations(__res, field, #code, "rule failed");
+            let __errs = #krate::CheckOutcome::into_issues(__res, field, #code, "rule failed");
             if __errs.is_empty() {
                 ::core::result::Result::Ok(())
             } else {
@@ -84,7 +84,7 @@ pub fn expand_wire_rule(attr: TokenStream, input: ItemFn) -> Result<TokenStream>
             field: &str,
             val: &#target_ty,
             _ctx: &#krate::ValidationContext,
-        ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
+        ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
             #check_body
         }
 
@@ -223,7 +223,7 @@ pub fn expand_define_rule(input: TokenStream) -> Result<TokenStream> {
                 quote! { field },
                 &quote! { val },
                 None,
-                quote! { __violations },
+                quote! { __issues },
                 &krate,
             )?);
         }
@@ -241,13 +241,13 @@ pub fn expand_define_rule(input: TokenStream) -> Result<TokenStream> {
                 field: &str,
                 val: &#ty,
                 ctx: &#krate::ValidationContext,
-            ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
-                let mut __violations = ::std::vec::Vec::new();
+            ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
+                let mut __issues = ::std::vec::Vec::new();
                 #(#check_stmts)*
-                if __violations.is_empty() {
+                if __issues.is_empty() {
                     ::core::result::Result::Ok(())
                 } else {
-                    ::core::result::Result::Err(__violations)
+                    ::core::result::Result::Err(__issues)
                 }
             }
 
@@ -272,11 +272,11 @@ pub fn expand_define_rule(input: TokenStream) -> Result<TokenStream> {
                     field: &str,
                     val: &#ty,
                     ctx: &#krate::ValidationContext,
-                ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
+                ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
                     #check_fn(field, val, ctx)
                 }
 
-                pub fn parse(mut val: #ty) -> ::core::result::Result<#ty, ::std::vec::Vec<#krate::FieldViolation>> {
+                pub fn parse(mut val: #ty) -> ::core::result::Result<#ty, ::std::vec::Vec<#krate::FieldIssue>> {
                     normalize(&mut val);
                     validate(#name_str, &val, &#krate::ValidationContext::default())?;
                     ::core::result::Result::Ok(val)

@@ -31,7 +31,7 @@
 
   <!-- Wordmark & tagline -->
   <text x="248" y="102" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5">wire</text>
-  <text x="250" y="136" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="500">Transport-free Rust contracts, composable validation &amp; polyglot codecs</text>
+  <text x="250" y="136" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="500">Transport-free Rust contracts, shared business logic &amp; polyglot codecs</text>
 
   <!-- Feature pills -->
   <g font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">

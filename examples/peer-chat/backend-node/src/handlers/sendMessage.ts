@@ -11,13 +11,20 @@ export function sendMessage(
   body: string,
   clientId: string,
 ) {
+  let cleanBody: string;
+  try {
+    cleanBody = contract.validateDirectMessage(from, toPeer, body);
+  } catch (error) {
+    send(socket, { frame: "error", id: clientId, reason: String(error) });
+    return;
+  }
   const info = chat.db
     .prepare("INSERT INTO messages (from_peer, to_peer, body) VALUES (?, ?, ?)")
-    .run(from, toPeer, body);
+    .run(from, toPeer, cleanBody);
   const id = Number(info.lastInsertRowid);
   send(socket, { frame: "messageAck", id: clientId, messageId: id });
   const eventBytes = contract.encodePeerEvent(
-    { type: "messageReceived", id, fromPeer: from, body },
+    { type: "messageReceived", id, fromPeer: from, body: cleanBody },
     "json",
   );
   chat.peers.get(toPeer)?.send(Buffer.from(eventBytes).toString("utf8"));

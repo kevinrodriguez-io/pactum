@@ -1,8 +1,8 @@
 use kanban_contract::{
-    contract_openapi_json, decode_board_command, decode_board_server_frame,
+    allowed_next_columns, contract_openapi_json, decode_board_command, decode_board_server_frame,
     decode_create_card_body, encode_board_command, encode_board_server_frame,
-    encode_create_card_body, BoardCommand, BoardEvent, BoardServerFrame, CardView, CreateCardBody,
-    Endpoint,
+    encode_create_card_body, validate_card_draft, validate_card_move, wip_remaining, BoardCommand,
+    BoardEvent, BoardServerFrame, CardView, CreateCardBody, Endpoint,
 };
 use wire::WireFormat;
 
@@ -74,4 +74,24 @@ fn card_and_ws_board_roundtrip_and_openapi() {
     assert_eq!(Endpoint::DeleteCard.format_path(&["42"]).unwrap(), "/api/cards/42");
     let oa = contract_openapi_json().unwrap();
     assert!(oa.contains("/api/cards/{id}"));
+}
+
+#[test]
+fn exported_kanban_logic_enforces_workflow_and_wip_rules() {
+    assert_eq!(wip_remaining(1), 2);
+    let draft = validate_card_draft("  Ship docs ", " DOING ", Some(" Ada ".into()), 2).unwrap();
+    assert_eq!(draft.title, "Ship docs");
+    assert_eq!(draft.column, "doing");
+    assert_eq!(draft.assignee.as_deref(), Some("ada"));
+
+    let no_assignee = validate_card_draft("Task", "doing", None, 0).unwrap_err();
+    assert_eq!(no_assignee.code(), "ASSIGNEE_REQUIRED");
+
+    let skip = validate_card_move("todo", "done", Some("ada".into()), 0).unwrap_err();
+    assert_eq!(skip.code(), "SKIP_DOING");
+
+    assert_eq!(
+        allowed_next_columns("todo", Some("ada".into()), 1),
+        vec!["doing"]
+    );
 }

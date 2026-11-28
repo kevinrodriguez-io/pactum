@@ -19,6 +19,26 @@ impl WireFormat {
     }
 }
 
+/// Normalize and validate an in-memory value with the default context without encoding bytes.
+pub fn validate_model<T>(value: T) -> Result<T, WireError>
+where
+    T: Normalize + Validate,
+{
+    validate_model_with(value, &ValidationContext::default())
+}
+
+/// Normalize and validate an in-memory value with `ctx` without encoding bytes.
+pub fn validate_model_with<T>(mut value: T, ctx: &ValidationContext) -> Result<T, WireError>
+where
+    T: Normalize + Validate,
+{
+    value.normalize();
+    value
+        .validate_with(ctx)
+        .map_err(WireError::from_issues)?;
+    Ok(value)
+}
+
 /// Normalize, validate with default context, then serialize. Enforces `max_frame_bytes`.
 pub fn encode<T>(
     value: T,
@@ -44,7 +64,7 @@ where
     value.normalize();
     value
         .validate_with(ctx)
-        .map_err(WireError::from_violations)?;
+        .map_err(WireError::from_issues)?;
     let bytes = match format {
         #[cfg(feature = "msgpack")]
         WireFormat::Binary => rmp_serde::to_vec_named(&value).map_err(|err| WireError::Codec {
@@ -137,7 +157,7 @@ where
     value.normalize();
     value
         .validate_with(ctx)
-        .map_err(WireError::from_violations)?;
+        .map_err(WireError::from_issues)?;
     Ok(value)
 }
 

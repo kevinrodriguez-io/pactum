@@ -370,6 +370,11 @@ static void call_UniffiForeignFutureCompleteVoid(
 
 
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_BOOKMARK_DOMAIN
+#define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_BOOKMARK_DOMAIN
+RustBuffer uniffi_bookmarks_contract_fn_func_bookmark_domain(RustBuffer url, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_DECODE_BOOKMARK_LIST_VIEW_HOST
 #define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_DECODE_BOOKMARK_LIST_VIEW_HOST
 RustBuffer uniffi_bookmarks_contract_fn_func_decode_bookmark_list_view_host(RustBuffer bytes, RustBuffer format, RustCallStatus *out_status
@@ -723,6 +728,12 @@ void ffi_bookmarks_contract_rust_future_free_void(uint64_t handle
 #ifndef UNIFFI_FFIDEF_FFI_BOOKMARKS_CONTRACT_RUST_FUTURE_COMPLETE_VOID
 #define UNIFFI_FFIDEF_FFI_BOOKMARKS_CONTRACT_RUST_FUTURE_COMPLETE_VOID
 void ffi_bookmarks_contract_rust_future_complete_void(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_BOOKMARK_DOMAIN
+#define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_BOOKMARK_DOMAIN
+uint16_t uniffi_bookmarks_contract_checksum_func_bookmark_domain(void
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_DECODE_BOOKMARK_LIST_VIEW_HOST

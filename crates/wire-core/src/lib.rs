@@ -12,7 +12,9 @@ pub mod path;
 pub mod peek;
 
 pub use catalog::{ContractCatalog, OperationSpec, RouteMeta};
-pub use codec::{decode, decode_with, encode, encode_with, WireFormat};
+pub use codec::{
+    decode, decode_with, encode, encode_with, validate_model, validate_model_with, WireFormat,
+};
 pub use envelope::{ClientEnvelope, ServerEnvelope};
 pub use error::WireError;
 #[cfg(feature = "json")]

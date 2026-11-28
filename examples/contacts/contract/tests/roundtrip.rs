@@ -32,7 +32,7 @@ fn contacts_contract_validates_and_emits_openapi() {
     )
     .unwrap_err();
     assert_eq!(err.code(), "PLACEHOLDER_NAME");
-    assert!(err.violations().iter().any(|v| v.field == "reachAt" && v.code == "ANY_FAILED"));
+    assert!(err.issues().iter().any(|v| v.field == "reachAt" && v.code == "ANY_FAILED"));
 
     let openapi = contract_openapi_json().unwrap();
     assert!(openapi.contains("\"openapi\": \"3.1.0\""));

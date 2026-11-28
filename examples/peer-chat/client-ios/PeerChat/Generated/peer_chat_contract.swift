@@ -1027,6 +1027,67 @@ public func FfiConverterTypeWireInvariantSpec_lower(_ value: WireInvariantSpec) 
 
 
 /**
+ * One field or cross-field invariant failure exposed over UniFFI.
+ */
+public struct WireIssue: Equatable, Hashable {
+    public var field: String
+    public var code: String
+    public var reason: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(field: String, code: String, reason: String) {
+        self.field = field
+        self.code = code
+        self.reason = reason
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WireIssue: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWireIssue: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireIssue {
+        return
+            try WireIssue(
+                field: FfiConverterString.read(from: &buf), 
+                code: FfiConverterString.read(from: &buf), 
+                reason: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WireIssue, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.field, into: &buf)
+        FfiConverterString.write(value.code, into: &buf)
+        FfiConverterString.write(value.reason, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWireIssue_lift(_ buf: RustBuffer) throws -> WireIssue {
+    return try FfiConverterTypeWireIssue.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWireIssue_lower(_ value: WireIssue) -> RustBuffer {
+    return FfiConverterTypeWireIssue.lower(value)
+}
+
+
+/**
  * Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
  */
 public struct WireOperationSpec: Equatable, Hashable {
@@ -1173,67 +1234,6 @@ public func FfiConverterTypeWireRoute_lift(_ buf: RustBuffer) throws -> WireRout
 #endif
 public func FfiConverterTypeWireRoute_lower(_ value: WireRoute) -> RustBuffer {
     return FfiConverterTypeWireRoute.lower(value)
-}
-
-
-/**
- * One field or cross-field invariant failure exposed over UniFFI.
- */
-public struct WireViolation: Equatable, Hashable {
-    public var field: String
-    public var code: String
-    public var reason: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(field: String, code: String, reason: String) {
-        self.field = field
-        self.code = code
-        self.reason = reason
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension WireViolation: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeWireViolation: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireViolation {
-        return
-            try WireViolation(
-                field: FfiConverterString.read(from: &buf), 
-                code: FfiConverterString.read(from: &buf), 
-                reason: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: WireViolation, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.field, into: &buf)
-        FfiConverterString.write(value.code, into: &buf)
-        FfiConverterString.write(value.reason, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeWireViolation_lift(_ buf: RustBuffer) throws -> WireViolation {
-    return try FfiConverterTypeWireViolation.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeWireViolation_lower(_ value: WireViolation) -> RustBuffer {
-    return FfiConverterTypeWireViolation.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -1713,7 +1713,7 @@ public func FfiConverterTypePeerServerFrame_lower(_ value: PeerServerFrame) -> R
 
 
 /**
- * Rich structured error exposed across UniFFI (preserves machine code and field violations).
+ * Rich structured error exposed across UniFFI (preserves machine code and field issues).
  */
 public enum WireBindError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -1723,7 +1723,7 @@ public enum WireBindError: Swift.Error, Equatable, Hashable, Foundation.Localize
     )
     case Codec(reason: String
     )
-    case Invalid(code: String, reason: String, violations: [WireViolation]
+    case Invalid(code: String, reason: String, issues: [WireIssue]
     )
 
     
@@ -1765,7 +1765,7 @@ public struct FfiConverterTypeWireBindError: FfiConverterRustBuffer {
         case 3: return .Invalid(
             code: try FfiConverterString.read(from: &buf), 
             reason: try FfiConverterString.read(from: &buf), 
-            violations: try FfiConverterSequenceTypeWireViolation.read(from: &buf)
+            issues: try FfiConverterSequenceTypeWireIssue.read(from: &buf)
             )
 
          default: throw UniffiInternalError.unexpectedEnumCase
@@ -1791,11 +1791,11 @@ public struct FfiConverterTypeWireBindError: FfiConverterRustBuffer {
             FfiConverterString.write(reason, into: &buf)
             
         
-        case let .Invalid(code,reason,violations):
+        case let .Invalid(code,reason,issues):
             writeInt(&buf, Int32(3))
             FfiConverterString.write(code, into: &buf)
             FfiConverterString.write(reason, into: &buf)
-            FfiConverterSequenceTypeWireViolation.write(violations, into: &buf)
+            FfiConverterSequenceTypeWireIssue.write(issues, into: &buf)
             
         }
     }
@@ -2183,6 +2183,31 @@ fileprivate struct FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer {
+    typealias SwiftType = [WireIssue]
+
+    public static func write(_ value: [WireIssue], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeWireIssue.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireIssue] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [WireIssue]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeWireIssue.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer {
     typealias SwiftType = [WireOperationSpec]
 
@@ -2200,31 +2225,6 @@ fileprivate struct FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBu
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeWireOperationSpec.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeWireViolation: FfiConverterRustBuffer {
-    typealias SwiftType = [WireViolation]
-
-    public static func write(_ value: [WireViolation], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeWireViolation.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireViolation] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [WireViolation]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWireViolation.read(from: &buf))
         }
         return seq
     }
@@ -2434,6 +2434,22 @@ public func contractOperationsHost() -> [WireOperationSpec]  {
     )
 })
 }
+public func extractMentions(body: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_peer_chat_contract_fn_func_extract_mentions(
+        FfiConverterString.lower(body),$0
+    )
+})
+}
+public func validateDirectMessage(fromPeer: String, toPeer: String, body: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    uniffi_peer_chat_contract_fn_func_validate_direct_message(
+        FfiConverterString.lower(fromPeer),
+        FfiConverterString.lower(toPeer),
+        FfiConverterString.lower(body),$0
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -2520,6 +2536,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_peer_chat_contract_checksum_func_contract_operations_host() != 6587) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_peer_chat_contract_checksum_func_extract_mentions() != 37689) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_peer_chat_contract_checksum_func_validate_direct_message() != 29637) {
         return InitializationResult.apiChecksumMismatch
     }
 

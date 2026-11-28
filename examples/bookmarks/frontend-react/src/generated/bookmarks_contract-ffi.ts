@@ -25,6 +25,11 @@ const DEFINITIONS = {
     rustbuffer_from_bytes: "ffi_bookmarks_contract_rustbuffer_from_bytes",
   },
   functions: {
+    "uniffi_bookmarks_contract_fn_func_bookmark_domain": {
+      args: [FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_bookmarks_contract_fn_func_contract_agent_tools_json_host": {
       args: [],
       ret: FfiType.RustBuffer,
@@ -118,6 +123,11 @@ const DEFINITIONS = {
     "ffi_bookmarks_contract_uniffi_contract_version": {
       args: [],
       ret: FfiType.UInt32,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_bookmark_domain": {
+      args: [],
+      ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
     "uniffi_bookmarks_contract_checksum_func_contract_agent_tools_json_host": {
@@ -227,6 +237,7 @@ const DEFINITIONS = {
 } satisfies ModuleDefinitions;
 
 interface NativeModuleInterface {
+    uniffi_bookmarks_contract_fn_func_bookmark_domain(url: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_contract_agent_tools_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_contract_idl_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_contract_json_schema_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -246,6 +257,7 @@ interface NativeModuleInterface {
     uniffi_bookmarks_contract_fn_func_route_of(endpoint: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_route_with(endpoint: Uint8Array, style: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ffi_bookmarks_contract_uniffi_contract_version(): number;
+    uniffi_bookmarks_contract_checksum_func_bookmark_domain(): number;
     uniffi_bookmarks_contract_checksum_func_contract_agent_tools_json_host(): number;
     uniffi_bookmarks_contract_checksum_func_contract_idl_json_host(): number;
     uniffi_bookmarks_contract_checksum_func_contract_json_schema_host(): number;

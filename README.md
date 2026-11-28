@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-  <img alt="wire — Transport-free Rust wire contracts, composable validation &amp; polyglot codecs" src="assets/hero-light.svg" width="880">
+  <img alt="wire — Transport-free Rust contracts, shared business logic &amp; polyglot codecs" src="assets/hero-light.svg" width="880">
 </picture>
 
 <br/>
@@ -17,13 +17,13 @@
 
 </div>
 
-**wire** lets you define wire models, normalization pipelines, validation rules, and HTTP/WebSocket contracts **once** in a pure Rust crate with zero IO, then share identical codecs, schemas, and typed route metadata across **Rust, C#, Python, Go, Node.js, Swift, Kotlin, WebAssembly, and OpenAPI 3.1** clients.
+**wire** lets you define wire models, normalization pipelines, validation rules, HTTP/WebSocket contracts, and **shared pure business logic** **once** in a pure Rust crate with zero IO, then share identical codecs, schemas, typed route metadata, and domain rules across **Rust, C#, Python, Go, Node.js, Swift, Kotlin, WebAssembly, and OpenAPI 3.1** clients.
 
-- **Rust contract crate (`*-contract`):** Owns data shapes, composable Zod-style rules (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`), MessagePack/JSON codecs, typed `Endpoint` descriptors, IDL snapshots, JSON Schema (Draft 2020-12), OpenAPI 3.1, and RPC schema catalogs.
+- **Rust contract & logic crates (`*-contract`, `*-logic`):** Own data shapes, composable Zod-style rules (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`), shared pure business logic (`#[wire::export] pub fn` or direct `#[uniffi::export]`, plus `wire::validate_model`), MessagePack/JSON codecs, typed `Endpoint` descriptors, IDL snapshots, JSON Schema (Draft 2020-12), OpenAPI 3.1, and RPC schema catalogs.
 - **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases.
-- **Client apps:** Validate inputs before leaving the device using UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
+- **Client apps:** Validate inputs and run shared domain rules before leaving the device using UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
 
-> **Hard boundary:** Contract crates contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `Controller` traits, or `dispatch` macros (enforced by `cargo wire check`).
+> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `Controller` traits, or `dispatch` macros (enforced by `cargo wire check`).
 
 ## Architecture
 
@@ -31,7 +31,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img alt="wire architecture: Zero-IO Rust contract bridging multi-language server hosts and mobile/web clients" src="assets/architecture-light.svg" width="880">
+  <img alt="wire architecture: Zero-IO Rust contracts and shared business logic bridging server hosts and Swift, Kotlin, WASM2, and OpenAPI 3.1 clients" src="assets/architecture-light.svg" width="880">
 </picture>
 
 </div>
@@ -138,7 +138,8 @@ contract! {
 
 ### Generated Surface
 
-- **Per `#[export]` type:** `encode_<type>`, `decode_<type>`, `encode_<type>_with`, `decode_<type>_with` (plus `*_host` with UniFFI scaffolding and `*_napi` for Node.js). Command enums also generate `<cmd>_catalog()` / `<cmd>_catalog_host()` and an optional deduplicated `reply_enum`.
+- **Per `#[export]` struct/enum:** `encode_<type>`, `decode_<type>`, `encode_<type>_with`, `decode_<type>_with` (plus `*_host` with UniFFI scaffolding and `*_napi` for Node.js). Command enums also generate `<cmd>_catalog()` / `<cmd>_catalog_host()` and an optional deduplicated `reply_enum`.
+- **Per `#[export]` pure function (`pub fn`):** Keeps the idiomatic Rust function (`&str`, `&[T]`, `&T`, `Result<T, WireError>`) untouched while exporting UniFFI/WASM2 bindings (`#[uniffi::export]`) and Node.js NAPI wrappers (`<fn>_napi`), including `WireError` -> `WireBindError` and `FieldIssue` -> `WireIssue` mapping.
 - **Per `wire::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`WireRoute`), `route_with(Endpoint, WirePathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, and `contract_agent_tools_json()` (plus `*_host` / `*_napi` wrappers).
 
 ---
@@ -164,13 +165,79 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 | **Named pipelines** | `define_rule! { pub rule name: Type => [ norm(...), check(...), rule(other) ]; }` or `#[wire_rule(code = "...")]` |
 | **Cross-field invariants** | `#[constraint(expr, code = "...", field = "...", reason = "...")]` on structs, enums, or individual enum variants |
 
-> **Pure, synchronous checks only:** Custom `with(...)` predicates and rules are pure CPU functions (e.g. Unicode character checks, checksums, or structural syntax) that run identically across WASM, mobile, and server hosts. Async or stateful checks (database uniqueness, blocklists, permissions) belong in the host after decode.
+> **Pure, synchronous checks only:** Custom `with(...)` predicates, rules, and `#[export]` functions are pure CPU logic (e.g. Unicode character checks, checksums, workflow transitions, scoring, or structural syntax) that run identically across WASM, mobile, and server hosts. Async or stateful checks (database uniqueness, blocklists, permissions) belong in the host after decode.
+
+---
+
+## Shared Business Logic & Client/Server Form Validation
+
+Contracts define what crosses the wire; **business logic outside `wire::contract!`** lets clients and servers share deterministic domain behavior without duplicating rules in TypeScript, Swift, Kotlin, Python, Go, or C#:
+
+- **Module inside a contract crate (`src/logic.rs`):** Export `#[export] pub fn` helpers right next to your contract models (see [examples/todos/contract/src/logic.rs](examples/todos/contract/src/logic.rs) and [examples/peer-chat/contract/src/logic.rs](examples/peer-chat/contract/src/logic.rs)).
+- **Standalone `*-logic` crate:** Keep pure domain policies (`define_rule!`, state machines, pricing, WIP limits) in an FFI-free `*-logic` crate, then re-export them via `#[export] pub fn` wrappers in `*-contract` (see [examples/kanban/logic](examples/kanban/logic) -> [examples/kanban/contract/src/logic.rs](examples/kanban/contract/src/logic.rs)).
+
+```rust
+use wire::{export, validate_model, WireError};
+
+/// Live in-memory form validation (no byte serialization overhead).
+#[export]
+pub fn validate_todo_draft(
+    title: &str,
+    priority: &str,
+    due_date: Option<String>,
+    notes: &str,
+) -> Result<CreateTodoBody, WireError> {
+    validate_model(CreateTodoBody {
+        title: title.to_string(),
+        priority: priority.to_string(),
+        due_date: due_date.filter(|d| !d.trim().is_empty()),
+        notes: notes.to_string(),
+    })
+}
+
+/// Custom domain error with field-level issue metadata.
+#[export]
+pub fn validate_card_move(
+    from_column: &str,
+    to_column: &str,
+    assignee: Option<String>,
+    doing_count: u32,
+) -> Result<String, WireError> {
+    kanban_logic::validate_card_move(from_column, to_column, assignee, doing_count)
+}
+```
+
+- **Live form validation & UI state:** React WASM2, Swift, and Kotlin call `validateTodoDraft(...)`, `validateCardDraft(...)`, `wipRemaining(doingCount)`, `allowedNextColumns(...)`, `evaluateTodoUrgency(...)`, and `bookmarkDomain(...)` directly in the UI with zero HTTP round-trips.
+- **Identical server enforcement:** ASP.NET Core (`KanbanContractMethods.ValidateCardMove`), Python FastAPI (`contract.validate_todo_draft`), and Node.js NAPI (`contract.validateDirectMessage`) call the exact same Rust functions so client hints and server rejections never drift.
+- **`#[wire::export]` vs direct `#[uniffi::export]`:**
+  - **`#[wire::export]` (Recommended — especially for Node.js NAPI, `WireError`, and feature-gated builds):** Supports `&str`, `&[T]`, `&T`, owned values, `Option<T>`, `Vec<T>`, `#[export]` structs/enums, `FieldIssue` / `Vec<FieldIssue>`, and `Result<T, WireError>`. Automatically generates UniFFI/WASM2 scaffolding (gated by `feature = "uniffi"`) **and** Node.js NAPI (`*_napi`) wrappers without manual NAPI struct mirroring.
+  - **Direct `#[uniffi::export]` (or `#[cfg_attr(feature = "uniffi", ::uniffi::export)]`):** Works out of the box alongside `wire::setup_uniffi!()` for UniFFI-only stacks (Swift, Kotlin, Python, Go, C#, Browser WASM2), including `#[derive(uniffi::Record, uniffi::Enum, uniffi::Error, uniffi::Object)]` (see `bookmark_domain` in [examples/bookmarks/contract/src/lib.rs](examples/bookmarks/contract/src/lib.rs)). Requires manual NAPI wrappers if a Node.js host also calls the function.
+
+---
+
+## Target Compatibility Matrix
+
+> **Legend:** ✅ Supported natively · ⚠️ Partial / manual or server-side only · ❌ Unsupported (static schema outlier)
+
+| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[wire::export] fn` *(Logic &amp; Form Validation — recommended)* | Direct `#[uniffi::export] fn` |
+|---|---|---|---|---|---|
+| **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native |
+| **Browser / React (`WASM2`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **Swift (`iOS / macOS`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **Kotlin (`Android / JVM`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **Python** | ✅ Both | ✅ `route_of` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **Go** | ✅ Both | ✅ `RouteOf` (`Pattern`) | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **C# (`.NET`)** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ Native (`*_napi`) | ⚠️ Manual NAPI wrapper |
+| **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` + `operationId` | ⚠️ Server-side (`422` + `x-wire-*`) | ❌ Not executable | ❌ Not executable |
+
+> **Why OpenAPI 3.1 is the only outlier:** OpenAPI 3.1 is a static JSON/YAML contract description rather than an executable runtime. Zero-WASM OpenAPI clients cannot run `#[norm]` normalizers, `#[constraint]` expressions, or `#[export] pub fn` custom business logic (such as live client-side form validation or workflow checks) in the browser — they rely on the server's Rust `decode_*` and logic pass, handling structured `422` `{ code, reason, issues }` responses (see [examples/contacts](examples/contacts)).
 
 ### Serde Wire-Key Fidelity
 
-`FieldViolation.field`, `ModelSchema`, JSON Schema, and OpenAPI 3.1 emit the actual **wire keys** declared by `#[serde(rename_all = "...")]` and `#[serde(rename = "...")]`.
+`FieldIssue.field`, `ModelSchema`, JSON Schema, and OpenAPI 3.1 emit the actual **wire keys** declared by `#[serde(rename_all = "...")]` and `#[serde(rename = "...")]`.
 
-> **Tip for internally tagged enums:** Serde applies enum-level `rename_all` to variant names only. Add `#[serde(rename_all = "camelCase")]` to individual struct variants as well so their fields serialize in camelCase and match schema/violation keys.
+> **Tip for internally tagged enums:** Serde applies enum-level `rename_all` to variant names only. Add `#[serde(rename_all = "camelCase")]` to individual struct variants as well so their fields serialize in camelCase and match schema/issue keys.
 
 ---
 
@@ -185,7 +252,7 @@ wire::decode_with::<CreateBookingBody>(bytes, WireFormat::Json, max_frame_bytes,
 - **`WireFormat::Binary`:** MessagePack named maps (`rmp_serde::to_vec_named`). Unknown fields are ignored; pair with `#[serde(default)]` for backwards/forwards schema evolution.
 - **`WireFormat::Json`:** UTF-8 JSON (enabled by default via `wire-core`'s `json` feature; `--no-default-features --features msgpack` builds without `serde_json`).
 - **Pre-decode inspection:** `peek_string_field(bytes, format, "id")` extracts a top-level string field without validating the full payload.
-- **Opt-in WebSocket envelopes:** `ClientEnvelope<C>` (`{ id, command }`) and `ServerEnvelope<R, E>` (`Reply`, `Event`, `Error { id, code, reason, violations }`).
+- **Opt-in WebSocket envelopes:** `ClientEnvelope<C>` (`{ id, command }`) and `ServerEnvelope<R, E>` (`Reply`, `Event`, `Error { id, code, reason, issues }`).
 - **Schema & catalog renderers:**
   - `contract_idl_json()` — Full contract IR (`ContractCatalog`) for CI diffs and offline tooling.
   - `contract_json_schema()` — JSON Schema Draft 2020-12 (`$defs`, `pattern`, numeric/string/array bounds, and `x-wire-*` metadata).
@@ -277,8 +344,8 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 
 ### Two Client Consumption Tracks
 
-1. **Shared Rust Codec (UniFFI & WASM2):** Swift, Kotlin, and browser WASM2 apps build native types, validate client-side during `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `WireBindError::Invalid { code, reason, violations }` directly without parsing JSON strings.
-2. **Zero-WASM OpenAPI 3.1 Consumers:** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` pass for normalization and structured `422` `{ code, reason, violations }` error responses (see [examples/contacts](examples/contacts)).
+1. **Shared Rust Codec & Logic (UniFFI, WASM2, NAPI):** Swift, Kotlin, and browser WASM2 apps build native types, run live client-side form validation and shared `#[export] pub fn` business rules, validate on `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `WireBindError::Invalid { code, reason, issues }` directly without parsing JSON strings.
+2. **Zero-WASM OpenAPI 3.1 Consumers (the static-spec outlier):** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` and business-logic pass for normalization, custom rules, and structured `422` `{ code, reason, issues }` error responses — without client-side form validation or custom logic execution (see [examples/contacts](examples/contacts)).
 
 ---
 
@@ -287,7 +354,7 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 `crates/wire-cli` provides contract isolation lints, schema export, and breaking-change detection:
 
 ```bash
-# Verify *-contract crates pull zero banned IO/DB/runtime crates or handler tokens
+# Verify *-contract and *-logic crates pull zero banned IO/DB/runtime crates or handler tokens
 cargo run -p wire-cli -- check [-p <crate>]
 
 # Detect breaking vs non-breaking contract changes between two IDL snapshots (exits 1 on breaking changes)
@@ -320,12 +387,12 @@ cargo run -p wire-cli -- openapi <idl.json> [--routes <routes.json>]
 
 | Example | Transport | Host Stack | Client Stack |
 |---|---|---|---|
-| [examples/peer-chat](examples/peer-chat) | WebSocket | Node.js (NAPI direct JS objects) + SQLite | Android (Kotlin Compose), iOS (SwiftUI) |
-| [examples/todos](examples/todos) | HTTP | Python FastAPI (`Endpoint` + `route_of` + `/openapi.json`) + SQLite | React (WASM2 + TS destructuring) |
+| [examples/peer-chat](examples/peer-chat) | WebSocket | Node.js (NAPI direct JS objects + shared `validate_direct_message`) + SQLite | Android (Kotlin Compose), iOS (SwiftUI) |
+| [examples/todos](examples/todos) | HTTP | Python FastAPI (`Endpoint` + `route_of` + `/openapi.json`) + SQLite | React (WASM2 + TS destructuring + live `validate_todo_draft` / `evaluate_todo_urgency`) |
 | [examples/group-chat](examples/group-chat) | HTTP + WebSocket | Rust Axum (`Endpoint`) + SQLite | React (WASM2), Kotlin, SwiftUI |
-| [examples/bookmarks](examples/bookmarks) | HTTP | Go `net/http` (`RouteOf(Endpoint*)`) + SQLite | React (WASM2 + TS destructuring) |
-| [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`zero-WASM` OpenAPI consumer) |
-| [examples/kanban](examples/kanban) | HTTP + WebSocket | ASP.NET Core (C# UniFFI `Endpoint`/`RouteOf`) + SQLite | React (WASM2 + WS live notifications) |
+| [examples/bookmarks](examples/bookmarks) | HTTP | Go `net/http` (`RouteOf(Endpoint*)`) + SQLite | React (WASM2 + TS destructuring + `#[uniffi::export] bookmark_domain`) |
+| [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`zero-WASM` OpenAPI consumer — static schema outlier) |
+| [examples/kanban](examples/kanban) | HTTP + WebSocket | ASP.NET Core (C# UniFFI `Endpoint` + `kanban-logic` WIP/transition guards) + SQLite | React (WASM2 + WS + live `validate_card_draft` / `allowed_next_columns`) |
 
 ---
 

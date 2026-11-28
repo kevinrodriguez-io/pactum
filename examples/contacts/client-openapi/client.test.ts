@@ -20,7 +20,7 @@ assert.deepEqual(created.tags, ["rust", "open-source"]);
 const list = await client.listContacts();
 assert.equal(list.contacts.length, 1);
 
-// 3. Invalid payload returns structured 422 FieldViolations from Rust.
+// 3. Invalid payload returns structured 422 FieldIssues from Rust.
 await assert.rejects(
   () =>
     client.createContact({
@@ -32,7 +32,7 @@ await assert.rejects(
   (err: unknown) => {
     if (!(err instanceof ApiValidationError)) return false;
     assert.equal(err.code, "PLACEHOLDER_NAME");
-    assert(err.violations.some((v) => v.field === "reachAt" && v.code === "ANY_FAILED"));
+    assert(err.issues.some((v) => v.field === "reachAt" && v.code === "ANY_FAILED"));
     return true;
   },
 );

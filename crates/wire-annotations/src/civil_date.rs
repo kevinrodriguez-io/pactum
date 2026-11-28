@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::error::FieldViolation;
+use crate::error::FieldIssue;
 
 /// Calendar date without a time zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -11,15 +11,15 @@ pub struct CivilDate {
 }
 
 impl CivilDate {
-    pub fn new(year: i32, month: u32, day: u32) -> Result<Self, FieldViolation> {
+    pub fn new(year: i32, month: u32, day: u32) -> Result<Self, FieldIssue> {
         let date = Self { year, month, day };
         date.validate_field("date")?;
         Ok(date)
     }
 
-    pub fn validate_field(&self, field: &str) -> Result<(), FieldViolation> {
+    pub fn validate_field(&self, field: &str) -> Result<(), FieldIssue> {
         if !(1..=12).contains(&self.month) {
-            return Err(FieldViolation::new(
+            return Err(FieldIssue::new(
                 field,
                 "INVALID_DATE",
                 "month must be 1..=12",
@@ -27,7 +27,7 @@ impl CivilDate {
         }
         let max_day = days_in_month(self.year, self.month);
         if self.day < 1 || self.day > max_day {
-            return Err(FieldViolation::new(
+            return Err(FieldIssue::new(
                 field,
                 "INVALID_DATE",
                 format!("day must be 1..={max_day}"),
@@ -42,7 +42,7 @@ impl crate::traits::Normalize for CivilDate {
 }
 
 impl crate::traits::Validate for CivilDate {
-    fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldViolation>> {
+    fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldIssue>> {
         self.validate_field("date").map_err(|e| vec![e])
     }
 }
@@ -67,10 +67,10 @@ fn days_in_month(year: i32, month: u32) -> u32 {
 }
 
 /// Parse `YYYY-MM-DD`.
-pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldViolation> {
+pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldIssue> {
     let parts: Vec<&str> = value.split('-').collect();
     if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_DATE",
             "date must be YYYY-MM-DD",
@@ -78,13 +78,13 @@ pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldViolation> 
     }
     let year: i32 = parts[0]
         .parse()
-        .map_err(|_| FieldViolation::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
+        .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
     let month: u32 = parts[1]
         .parse()
-        .map_err(|_| FieldViolation::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
+        .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
     let day: u32 = parts[2]
         .parse()
-        .map_err(|_| FieldViolation::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
+        .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
     CivilDate::new(year, month, day).map_err(|mut err| {
         err.field = field.to_string();
         err
@@ -92,10 +92,10 @@ pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldViolation> 
 }
 
 /// RFC 3339 timestamp: `YYYY-MM-DDTHH:MM:SS` + optional `.frac` + `Z` or `±HH:MM`.
-pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldViolation> {
+pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldIssue> {
     let value = value.trim();
     if value.len() < 20 {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_DATE",
             "timestamp must be RFC 3339",
@@ -108,7 +108,7 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldViolation> {
         && bytes[13] == b':'
         && bytes[16] == b':';
     if !looks_like {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_DATE",
             "timestamp must be RFC 3339",
@@ -117,15 +117,15 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldViolation> {
     let _date = check_ymd(field, &value[..10])?;
     let hour: u32 = value[11..13]
         .parse()
-        .map_err(|_| FieldViolation::new(field, "INVALID_DATE", "timestamp must be RFC 3339"))?;
+        .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "timestamp must be RFC 3339"))?;
     let minute: u32 = value[14..16]
         .parse()
-        .map_err(|_| FieldViolation::new(field, "INVALID_DATE", "timestamp must be RFC 3339"))?;
+        .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "timestamp must be RFC 3339"))?;
     let second: u32 = value[17..19]
         .parse()
-        .map_err(|_| FieldViolation::new(field, "INVALID_DATE", "timestamp must be RFC 3339"))?;
+        .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "timestamp must be RFC 3339"))?;
     if hour > 23 || minute > 59 || second > 60 {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_DATE",
             "timestamp time is out of range",
@@ -140,7 +140,7 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldViolation> {
             .take_while(|b| b.is_ascii_digit())
             .count();
         if digits == 0 || digits > 9 {
-            return Err(FieldViolation::new(
+            return Err(FieldIssue::new(
                 field,
                 "INVALID_DATE",
                 "timestamp fractional seconds are invalid",
@@ -155,17 +155,17 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldViolation> {
     let tz_bytes = rest.as_bytes();
     if tz_bytes.len() == 6 && (tz_bytes[0] == b'+' || tz_bytes[0] == b'-') && tz_bytes[3] == b':' {
         let tz_h: u32 = rest[1..3].parse().map_err(|_| {
-            FieldViolation::new(field, "INVALID_DATE", "timestamp offset is invalid")
+            FieldIssue::new(field, "INVALID_DATE", "timestamp offset is invalid")
         })?;
         let tz_m: u32 = rest[4..6].parse().map_err(|_| {
-            FieldViolation::new(field, "INVALID_DATE", "timestamp offset is invalid")
+            FieldIssue::new(field, "INVALID_DATE", "timestamp offset is invalid")
         })?;
         if tz_h <= 23 && tz_m <= 59 {
             return Ok(());
         }
     }
 
-    Err(FieldViolation::new(
+    Err(FieldIssue::new(
         field,
         "INVALID_DATE",
         "timestamp must include Z or ±HH:MM offset",

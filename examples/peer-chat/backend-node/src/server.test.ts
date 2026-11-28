@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { WebSocket } from "ws";
+import { contract } from "./contract.js";
 
 const port = 3191;
 const child: ChildProcess = spawn("tsx", ["src/server.ts"], {
@@ -46,6 +47,15 @@ try {
   ada.send(JSON.stringify({ command: "sendMessage", toPeer: "bea", body: "", clientId: "bad" }));
   const refused = await once(ada);
   if (refused.frame !== "error") throw new Error("empty body should fail in Rust");
+  ada.send(JSON.stringify({ command: "sendMessage", toPeer: "ada", body: "hi me", clientId: "self-dm" }));
+  const selfDm = await once(ada);
+  if (selfDm.frame !== "error" || !String(selfDm.reason).includes("SELF_MESSAGE")) {
+    throw new Error(`self-DM should fail with SELF_MESSAGE: ${JSON.stringify(selfDm)}`);
+  }
+  const mentions = contract.extractMentions("Hey @Ada and @bea, cc @ada!");
+  if (mentions.join(",") !== "ada,bea") {
+    throw new Error(`unexpected mentions: ${JSON.stringify(mentions)}`);
+  }
   console.log("peer-chat live test ok");
 } finally {
   child.kill("SIGTERM");

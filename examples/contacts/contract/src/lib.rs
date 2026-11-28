@@ -70,7 +70,7 @@ pub struct ErrorView {
     pub code: String,
     pub reason: String,
     #[serde(default)]
-    pub violations: Vec<wire::FieldViolation>,
+    pub issues: Vec<wire::FieldIssue>,
 }
 
 contract! {

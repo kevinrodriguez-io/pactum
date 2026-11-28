@@ -369,6 +369,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_bookmarks_contract_checksum_func_bookmark_domain()
+		})
+		if checksum != 29792 {
+			// If this happens try cleaning and rebuilding your project
+			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_bookmark_domain: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host()
 		})
 		if checksum != 24849 {
@@ -1155,6 +1164,55 @@ func (_ FfiDestroyerWireInvariantSpec) Destroy(value WireInvariantSpec) {
 	value.Destroy()
 }
 
+// One field or cross-field invariant failure exposed over UniFFI.
+type WireIssue struct {
+	Field  string
+	Code   string
+	Reason string
+}
+
+func (r *WireIssue) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Field)
+	FfiDestroyerString{}.Destroy(r.Code)
+	FfiDestroyerString{}.Destroy(r.Reason)
+}
+
+type FfiConverterWireIssue struct{}
+
+var FfiConverterWireIssueINSTANCE = FfiConverterWireIssue{}
+
+func (c FfiConverterWireIssue) Lift(rb RustBufferI) WireIssue {
+	return LiftFromRustBuffer[WireIssue](c, rb)
+}
+
+func (c FfiConverterWireIssue) Read(reader io.Reader) WireIssue {
+	return WireIssue{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterWireIssue) Lower(value WireIssue) C.RustBuffer {
+	return LowerIntoRustBuffer[WireIssue](c, value)
+}
+
+func (c FfiConverterWireIssue) LowerExternal(value WireIssue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[WireIssue](c, value))
+}
+
+func (c FfiConverterWireIssue) Write(writer io.Writer, value WireIssue) {
+	FfiConverterStringINSTANCE.Write(writer, value.Field)
+	FfiConverterStringINSTANCE.Write(writer, value.Code)
+	FfiConverterStringINSTANCE.Write(writer, value.Reason)
+}
+
+type FfiDestroyerWireIssue struct{}
+
+func (_ FfiDestroyerWireIssue) Destroy(value WireIssue) {
+	value.Destroy()
+}
+
 // Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
 type WireOperationSpec struct {
 	Name     string
@@ -1281,55 +1339,6 @@ func (_ FfiDestroyerWireRoute) Destroy(value WireRoute) {
 	value.Destroy()
 }
 
-// One field or cross-field invariant failure exposed over UniFFI.
-type WireViolation struct {
-	Field  string
-	Code   string
-	Reason string
-}
-
-func (r *WireViolation) Destroy() {
-	FfiDestroyerString{}.Destroy(r.Field)
-	FfiDestroyerString{}.Destroy(r.Code)
-	FfiDestroyerString{}.Destroy(r.Reason)
-}
-
-type FfiConverterWireViolation struct{}
-
-var FfiConverterWireViolationINSTANCE = FfiConverterWireViolation{}
-
-func (c FfiConverterWireViolation) Lift(rb RustBufferI) WireViolation {
-	return LiftFromRustBuffer[WireViolation](c, rb)
-}
-
-func (c FfiConverterWireViolation) Read(reader io.Reader) WireViolation {
-	return WireViolation{
-		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterStringINSTANCE.Read(reader),
-	}
-}
-
-func (c FfiConverterWireViolation) Lower(value WireViolation) C.RustBuffer {
-	return LowerIntoRustBuffer[WireViolation](c, value)
-}
-
-func (c FfiConverterWireViolation) LowerExternal(value WireViolation) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireViolation](c, value))
-}
-
-func (c FfiConverterWireViolation) Write(writer io.Writer, value WireViolation) {
-	FfiConverterStringINSTANCE.Write(writer, value.Field)
-	FfiConverterStringINSTANCE.Write(writer, value.Code)
-	FfiConverterStringINSTANCE.Write(writer, value.Reason)
-}
-
-type FfiDestroyerWireViolation struct{}
-
-func (_ FfiDestroyerWireViolation) Destroy(value WireViolation) {
-	value.Destroy()
-}
-
 type Endpoint uint
 
 const (
@@ -1403,7 +1412,7 @@ type FfiDestroyerHostFormat struct{}
 func (_ FfiDestroyerHostFormat) Destroy(value HostFormat) {
 }
 
-// Rich structured error exposed across UniFFI (preserves machine code and field violations).
+// Rich structured error exposed across UniFFI (preserves machine code and field issues).
 type WireBindError struct {
 	err error
 }
@@ -1503,26 +1512,26 @@ func (self WireBindErrorCodec) Is(target error) bool {
 }
 
 type WireBindErrorInvalid struct {
-	Code       string
-	Reason     string
-	Violations []WireViolation
+	Code   string
+	Reason string
+	Issues []WireIssue
 }
 
 func NewWireBindErrorInvalid(
 	code string,
 	reason string,
-	violations []WireViolation,
+	issues []WireIssue,
 ) *WireBindError {
 	return &WireBindError{err: &WireBindErrorInvalid{
-		Code:       code,
-		Reason:     reason,
-		Violations: violations}}
+		Code:   code,
+		Reason: reason,
+		Issues: issues}}
 }
 
 func (e WireBindErrorInvalid) destroy() {
 	FfiDestroyerString{}.Destroy(e.Code)
 	FfiDestroyerString{}.Destroy(e.Reason)
-	FfiDestroyerSequenceWireViolation{}.Destroy(e.Violations)
+	FfiDestroyerSequenceWireIssue{}.Destroy(e.Issues)
 }
 
 func (err WireBindErrorInvalid) Error() string {
@@ -1535,8 +1544,8 @@ func (err WireBindErrorInvalid) Error() string {
 		"Reason=",
 		err.Reason,
 		", ",
-		"Violations=",
-		err.Violations,
+		"Issues=",
+		err.Issues,
 	)
 }
 
@@ -1576,9 +1585,9 @@ func (c FfiConverterWireBindError) Read(reader io.Reader) *WireBindError {
 		}}
 	case 3:
 		return &WireBindError{&WireBindErrorInvalid{
-			Code:       FfiConverterStringINSTANCE.Read(reader),
-			Reason:     FfiConverterStringINSTANCE.Read(reader),
-			Violations: FfiConverterSequenceWireViolationINSTANCE.Read(reader),
+			Code:   FfiConverterStringINSTANCE.Read(reader),
+			Reason: FfiConverterStringINSTANCE.Read(reader),
+			Issues: FfiConverterSequenceWireIssueINSTANCE.Read(reader),
 		}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterWireBindError.Read()", errorID))
@@ -1599,7 +1608,7 @@ func (c FfiConverterWireBindError) Write(writer io.Writer, value *WireBindError)
 		writeInt32(writer, 3)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Code)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Reason)
-		FfiConverterSequenceWireViolationINSTANCE.Write(writer, variantValue.Violations)
+		FfiConverterSequenceWireIssueINSTANCE.Write(writer, variantValue.Issues)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterWireBindError.Write", value))
@@ -2020,6 +2029,53 @@ func (FfiDestroyerSequenceWireInvariantSpec) Destroy(sequence []WireInvariantSpe
 	}
 }
 
+type FfiConverterSequenceWireIssue struct{}
+
+var FfiConverterSequenceWireIssueINSTANCE = FfiConverterSequenceWireIssue{}
+
+func (c FfiConverterSequenceWireIssue) Lift(rb RustBufferI) []WireIssue {
+	return LiftFromRustBuffer[[]WireIssue](c, rb)
+}
+
+func (c FfiConverterSequenceWireIssue) Read(reader io.Reader) []WireIssue {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]WireIssue, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterWireIssueINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceWireIssue) Lower(value []WireIssue) C.RustBuffer {
+	return LowerIntoRustBuffer[[]WireIssue](c, value)
+}
+
+func (c FfiConverterSequenceWireIssue) LowerExternal(value []WireIssue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]WireIssue](c, value))
+}
+
+func (c FfiConverterSequenceWireIssue) Write(writer io.Writer, value []WireIssue) {
+	if len(value) > math.MaxInt32 {
+		panic("[]WireIssue is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterWireIssueINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceWireIssue struct{}
+
+func (FfiDestroyerSequenceWireIssue) Destroy(sequence []WireIssue) {
+	for _, value := range sequence {
+		FfiDestroyerWireIssue{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceWireOperationSpec struct{}
 
 var FfiConverterSequenceWireOperationSpecINSTANCE = FfiConverterSequenceWireOperationSpec{}
@@ -2064,53 +2120,6 @@ type FfiDestroyerSequenceWireOperationSpec struct{}
 func (FfiDestroyerSequenceWireOperationSpec) Destroy(sequence []WireOperationSpec) {
 	for _, value := range sequence {
 		FfiDestroyerWireOperationSpec{}.Destroy(value)
-	}
-}
-
-type FfiConverterSequenceWireViolation struct{}
-
-var FfiConverterSequenceWireViolationINSTANCE = FfiConverterSequenceWireViolation{}
-
-func (c FfiConverterSequenceWireViolation) Lift(rb RustBufferI) []WireViolation {
-	return LiftFromRustBuffer[[]WireViolation](c, rb)
-}
-
-func (c FfiConverterSequenceWireViolation) Read(reader io.Reader) []WireViolation {
-	length := readInt32(reader)
-	if length == 0 {
-		return nil
-	}
-	result := make([]WireViolation, 0, length)
-	for i := int32(0); i < length; i++ {
-		result = append(result, FfiConverterWireViolationINSTANCE.Read(reader))
-	}
-	return result
-}
-
-func (c FfiConverterSequenceWireViolation) Lower(value []WireViolation) C.RustBuffer {
-	return LowerIntoRustBuffer[[]WireViolation](c, value)
-}
-
-func (c FfiConverterSequenceWireViolation) LowerExternal(value []WireViolation) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[[]WireViolation](c, value))
-}
-
-func (c FfiConverterSequenceWireViolation) Write(writer io.Writer, value []WireViolation) {
-	if len(value) > math.MaxInt32 {
-		panic("[]WireViolation is too large to fit into Int32")
-	}
-
-	writeInt32(writer, int32(len(value)))
-	for _, item := range value {
-		FfiConverterWireViolationINSTANCE.Write(writer, item)
-	}
-}
-
-type FfiDestroyerSequenceWireViolation struct{}
-
-func (FfiDestroyerSequenceWireViolation) Destroy(sequence []WireViolation) {
-	for _, value := range sequence {
-		FfiDestroyerWireViolation{}.Destroy(value)
 	}
 }
 
@@ -2159,6 +2168,15 @@ func (FfiDestroyerSequenceWirePathSegment) Destroy(sequence []WirePathSegment) {
 	for _, value := range sequence {
 		FfiDestroyerWirePathSegment{}.Destroy(value)
 	}
+}
+
+// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `wire`).
+func BookmarkDomain(url string) string {
+	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_bookmarks_contract_fn_func_bookmark_domain(FfiConverterStringINSTANCE.Lower(url), _uniffiStatus),
+		}
+	}))
 }
 
 func DecodeBookmarkListViewHost(bytes []byte, format HostFormat) (BookmarkListView, error) {

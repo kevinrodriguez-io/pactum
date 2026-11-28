@@ -1614,6 +1614,52 @@ public object FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
 
 
 /**
+ * One field or cross-field invariant failure exposed over UniFFI.
+ */
+data class WireIssue (
+    var `field`: kotlin.String
+    , 
+    var `code`: kotlin.String
+    , 
+    var `reason`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireIssue: FfiConverterRustBuffer<WireIssue> {
+    override fun read(buf: ByteBuffer): WireIssue {
+        return WireIssue(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireIssue) = (
+            FfiConverterString.allocationSize(value.`field`) +
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: WireIssue, buf: ByteBuffer) {
+            FfiConverterString.write(value.`field`, buf)
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`reason`, buf)
+    }
+}
+
+
+
+/**
  * Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
  */
 data class WireOperationSpec (
@@ -1735,52 +1781,6 @@ public object FfiConverterTypeWireRoute: FfiConverterRustBuffer<WireRoute> {
             FfiConverterUShort.write(value.`status`, buf)
             FfiConverterString.write(value.`colonPath`, buf)
             FfiConverterSequenceTypeWirePathSegment.write(value.`segments`, buf)
-    }
-}
-
-
-
-/**
- * One field or cross-field invariant failure exposed over UniFFI.
- */
-data class WireViolation (
-    var `field`: kotlin.String
-    , 
-    var `code`: kotlin.String
-    , 
-    var `reason`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeWireViolation: FfiConverterRustBuffer<WireViolation> {
-    override fun read(buf: ByteBuffer): WireViolation {
-        return WireViolation(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: WireViolation) = (
-            FfiConverterString.allocationSize(value.`field`) +
-            FfiConverterString.allocationSize(value.`code`) +
-            FfiConverterString.allocationSize(value.`reason`)
-    )
-
-    override fun write(value: WireViolation, buf: ByteBuffer) {
-            FfiConverterString.write(value.`field`, buf)
-            FfiConverterString.write(value.`code`, buf)
-            FfiConverterString.write(value.`reason`, buf)
     }
 }
 
@@ -2398,7 +2398,7 @@ public object FfiConverterTypeHostFormat: FfiConverterRustBuffer<HostFormat> {
 
 
 /**
- * Rich structured error exposed across UniFFI (preserves machine code and field violations).
+ * Rich structured error exposed across UniFFI (preserves machine code and field issues).
  */
 sealed class WireBindException: kotlin.Exception() {
     
@@ -2428,10 +2428,10 @@ sealed class WireBindException: kotlin.Exception() {
         
         val `reason`: kotlin.String, 
         
-        val `violations`: List<WireViolation>
+        val `issues`: List<WireIssue>
         ) : WireBindException() {
         override val message
-            get() = "code=${ `code` }, reason=${ `reason` }, violations=${ `violations` }"
+            get() = "code=${ `code` }, reason=${ `reason` }, issues=${ `issues` }"
     }
     
 
@@ -2464,7 +2464,7 @@ public object FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindExc
             3 -> WireBindException.Invalid(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
-                FfiConverterSequenceTypeWireViolation.read(buf),
+                FfiConverterSequenceTypeWireIssue.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
@@ -2489,7 +2489,7 @@ public object FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindExc
                 4UL
                 + FfiConverterString.allocationSize(value.`code`)
                 + FfiConverterString.allocationSize(value.`reason`)
-                + FfiConverterSequenceTypeWireViolation.allocationSize(value.`violations`)
+                + FfiConverterSequenceTypeWireIssue.allocationSize(value.`issues`)
             )
         }
     }
@@ -2512,7 +2512,7 @@ public object FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindExc
                 buf.putInt(3)
                 FfiConverterString.write(value.`code`, buf)
                 FfiConverterString.write(value.`reason`, buf)
-                FfiConverterSequenceTypeWireViolation.write(value.`violations`, buf)
+                FfiConverterSequenceTypeWireIssue.write(value.`issues`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2882,6 +2882,34 @@ public object FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<List<WireIssue>> {
+    override fun read(buf: ByteBuffer): List<WireIssue> {
+        val len = buf.getInt()
+        return List<WireIssue>(len) {
+            FfiConverterTypeWireIssue.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WireIssue>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWireIssue.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WireIssue>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWireIssue.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<List<WireOperationSpec>> {
     override fun read(buf: ByteBuffer): List<WireOperationSpec> {
         val len = buf.getInt()
@@ -2900,34 +2928,6 @@ public object FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeWireOperationSpec.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeWireViolation: FfiConverterRustBuffer<List<WireViolation>> {
-    override fun read(buf: ByteBuffer): List<WireViolation> {
-        val len = buf.getInt()
-        return List<WireViolation>(len) {
-            FfiConverterTypeWireViolation.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<WireViolation>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWireViolation.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<WireViolation>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeWireViolation.write(it, buf)
         }
     }
 }

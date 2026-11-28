@@ -97,7 +97,7 @@ async fn create_contact(State(app): State<App>, body: Bytes) -> impl IntoRespons
             let payload = serde_json::to_vec(&ErrorView {
                 code: err.code().to_string(),
                 reason: err.reason().to_string(),
-                violations: err.violations().to_vec(),
+                issues: err.issues().to_vec(),
             })
             .expect("json");
             return (

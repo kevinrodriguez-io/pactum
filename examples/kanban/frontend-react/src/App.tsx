@@ -2,7 +2,14 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createCard, deleteCard, listCards } from "./api.js";
 import { connectBoard, sendAssignCard, sendMoveCard } from "./boardSocket.js";
 import { failureText } from "./failure.js";
-import { BoardEvent, BoardServerFrame, type CardView } from "./generated/kanban_contract.js";
+import {
+  BoardEvent,
+  BoardServerFrame,
+  type CardView,
+  allowedNextColumns,
+  validateCardDraft,
+  wipRemaining,
+} from "./generated/kanban_contract.js";
 
 const COLUMNS = ["todo", "doing", "done"] as const;
 
@@ -63,11 +70,13 @@ export function App() {
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
     try {
-      const created = await createCard({
+      const validated = validateCardDraft(
         title,
         column,
-        assignee: assignee.trim() ? assignee : undefined,
-      });
+        assignee.trim() ? assignee : undefined,
+        doingCount,
+      );
+      const created = await createCard(validated);
       setCards((prev) =>
         prev.some((c) => c.id === created.id) ? prev : [...prev, created],
       );
@@ -76,6 +85,17 @@ export function App() {
       setError("");
     } catch (err) {
       setError(failureText(err));
+    }
+  }
+
+  const doingCount = cards.filter((card) => card.column === "doing").length;
+  const wipLeft = wipRemaining(doingCount);
+  let draftHint = "";
+  if (title.trim() || assignee.trim() || column === "doing") {
+    try {
+      validateCardDraft(title, column, assignee.trim() ? assignee : undefined, doingCount);
+    } catch (err) {
+      draftHint = failureText(err);
     }
   }
 
@@ -111,7 +131,11 @@ export function App() {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 960, margin: "2rem auto", padding: "0 1rem" }}>
       <h1>Kanban Board ({connected ? "WS live" : "WS offline"})</h1>
+      <p style={{ color: wipLeft === 0 ? "crimson" : "#555", fontSize: "0.9rem" }}>
+        Doing WIP remaining: {wipLeft}
+      </p>
       {error ? <p style={{ color: "crimson" }}>{error}</p> : null}
+      {draftHint ? <p style={{ color: "#b45309", fontSize: "0.85rem" }}>Rule check: {draftHint}</p> : null}
 
       <form onSubmit={handleCreate} style={{ display: "flex", gap: "0.5rem", marginBottom: "1.5rem" }}>
         <input
@@ -151,7 +175,7 @@ export function App() {
                     Assignee: {card.assignee ?? "unassigned"}
                   </div>
                   <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", marginBottom: "0.4rem" }}>
-                    {COLUMNS.filter((target) => target !== card.column).map((target) => (
+                    {allowedNextColumns(card.column, card.assignee, doingCount).map((target) => (
                       <button key={target} type="button" onClick={() => handleMove(card.id, target)}>
                         Move -&gt; {target}
                       </button>

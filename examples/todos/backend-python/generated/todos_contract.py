@@ -496,6 +496,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_todo_list_view_host() != 34174:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_decode_todo_urgency_host() != 24672:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_todo_view_host() != 46305:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_update_todo_body_host() != 23540:
@@ -512,6 +514,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_todo_list_view_host() != 53931:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_encode_todo_urgency_host() != 10296:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_todo_view_host() != 26435:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_update_todo_body_host() != 55271:
@@ -520,11 +524,15 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_user_view_host() != 52208:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_evaluate_todo_urgency() != 43037:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_format_path() != 21546:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_route_of() != 44414:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_route_with() != 1899:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_validate_todo_draft() != 60962:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
 
 # A ctypes library to expose the extern-C FFI definitions.
@@ -833,6 +841,12 @@ _UniffiLib.uniffi_todos_contract_fn_func_decode_todo_list_view_host.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_decode_todo_list_view_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_decode_todo_urgency_host.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_decode_todo_urgency_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_decode_todo_view_host.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -881,6 +895,12 @@ _UniffiLib.uniffi_todos_contract_fn_func_encode_todo_list_view_host.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_encode_todo_list_view_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_encode_todo_urgency_host.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_encode_todo_urgency_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_encode_todo_view_host.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -905,6 +925,14 @@ _UniffiLib.uniffi_todos_contract_fn_func_encode_user_view_host.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_encode_user_view_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_evaluate_todo_urgency.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_evaluate_todo_urgency.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_format_path.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -922,6 +950,14 @@ _UniffiLib.uniffi_todos_contract_fn_func_route_with.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_route_with.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_validate_todo_draft.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_validate_todo_draft.restype = _UniffiRustBuffer
 _UniffiLib.ffi_todos_contract_uniffi_contract_version.argtypes = (
 )
 _UniffiLib.ffi_todos_contract_uniffi_contract_version.restype = ctypes.c_uint32
@@ -952,6 +988,9 @@ _UniffiLib.uniffi_todos_contract_checksum_func_decode_error_view_host.restype = 
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_todo_list_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_todo_list_view_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_decode_todo_urgency_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_decode_todo_urgency_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_todo_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_todo_view_host.restype = ctypes.c_uint16
@@ -976,6 +1015,9 @@ _UniffiLib.uniffi_todos_contract_checksum_func_encode_error_view_host.restype = 
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_todo_list_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_todo_list_view_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_encode_todo_urgency_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_encode_todo_urgency_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_todo_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_todo_view_host.restype = ctypes.c_uint16
@@ -988,6 +1030,9 @@ _UniffiLib.uniffi_todos_contract_checksum_func_encode_user_list_view_host.restyp
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_user_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_user_view_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_evaluate_todo_urgency.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_evaluate_todo_urgency.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_format_path.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_format_path.restype = ctypes.c_uint16
@@ -997,6 +1042,9 @@ _UniffiLib.uniffi_todos_contract_checksum_func_route_of.restype = ctypes.c_uint1
 _UniffiLib.uniffi_todos_contract_checksum_func_route_with.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_route_with.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_validate_todo_draft.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_validate_todo_draft.restype = ctypes.c_uint16
 
 _uniffi_check_contract_api_version(_UniffiLib)
 # _uniffi_check_api_checksums(_UniffiLib)
@@ -1335,6 +1383,61 @@ class _UniffiFfiConverterTypeTodoListView(_UniffiConverterRustBuffer):
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterSequenceTypeTodoView.write(value.todos, buf)
+
+class _UniffiFfiConverterUInt8(_UniffiConverterPrimitiveInt):
+    CLASS_NAME = "u8"
+    VALUE_MIN = 0
+    VALUE_MAX = 2**8
+
+    @staticmethod
+    def read(buf):
+        return buf.read_u8()
+
+    @staticmethod
+    def write(value, buf):
+        buf.write_u8(value)
+
+@dataclass
+class TodoUrgency:
+    def __init__(self, *, score:int, label:str, is_overdue:bool):
+        self.score = score
+        self.label = label
+        self.is_overdue = is_overdue
+        
+        
+
+    
+    def __str__(self):
+        return "TodoUrgency(score={}, label={}, is_overdue={})".format(self.score, self.label, self.is_overdue)
+    def __eq__(self, other):
+        if self.score != other.score:
+            return False
+        if self.label != other.label:
+            return False
+        if self.is_overdue != other.is_overdue:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeTodoUrgency(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return TodoUrgency(
+            score=_UniffiFfiConverterUInt8.read(buf),
+            label=_UniffiFfiConverterString.read(buf),
+            is_overdue=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt8.check_lower(value.score)
+        _UniffiFfiConverterString.check_lower(value.label)
+        _UniffiFfiConverterBoolean.check_lower(value.is_overdue)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt8.write(value.score, buf)
+        _UniffiFfiConverterString.write(value.label, buf)
+        _UniffiFfiConverterBoolean.write(value.is_overdue, buf)
 
 @dataclass
 class UpdateTodoBody:
@@ -1707,6 +1810,51 @@ class _UniffiFfiConverterTypeWireCommandSpec(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceTypeWireFieldSchema.write(value.fields, buf)
         _UniffiFfiConverterSequenceTypeWireInvariantSpec.write(value.invariants, buf)
 
+@dataclass
+class WireIssue:
+    """
+    One field or cross-field invariant failure exposed over UniFFI.
+"""
+    def __init__(self, *, field:str, code:str, reason:str):
+        self.field = field
+        self.code = code
+        self.reason = reason
+        
+        
+
+    
+    def __str__(self):
+        return "WireIssue(field={}, code={}, reason={})".format(self.field, self.code, self.reason)
+    def __eq__(self, other):
+        if self.field != other.field:
+            return False
+        if self.code != other.code:
+            return False
+        if self.reason != other.reason:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireIssue(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireIssue(
+            field=_UniffiFfiConverterString.read(buf),
+            code=_UniffiFfiConverterString.read(buf),
+            reason=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.field)
+        _UniffiFfiConverterString.check_lower(value.code)
+        _UniffiFfiConverterString.check_lower(value.reason)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.field, buf)
+        _UniffiFfiConverterString.write(value.code, buf)
+        _UniffiFfiConverterString.write(value.reason, buf)
+
 class _UniffiFfiConverterUInt16(_UniffiConverterPrimitiveInt):
     CLASS_NAME = "u16"
     VALUE_MIN = 0
@@ -2058,51 +2206,6 @@ class _UniffiFfiConverterTypeWireRoute(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.colon_path, buf)
         _UniffiFfiConverterSequenceTypeWirePathSegment.write(value.segments, buf)
 
-@dataclass
-class WireViolation:
-    """
-    One field or cross-field invariant failure exposed over UniFFI.
-"""
-    def __init__(self, *, field:str, code:str, reason:str):
-        self.field = field
-        self.code = code
-        self.reason = reason
-        
-        
-
-    
-    def __str__(self):
-        return "WireViolation(field={}, code={}, reason={})".format(self.field, self.code, self.reason)
-    def __eq__(self, other):
-        if self.field != other.field:
-            return False
-        if self.code != other.code:
-            return False
-        if self.reason != other.reason:
-            return False
-        return True
-
-class _UniffiFfiConverterTypeWireViolation(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        return WireViolation(
-            field=_UniffiFfiConverterString.read(buf),
-            code=_UniffiFfiConverterString.read(buf),
-            reason=_UniffiFfiConverterString.read(buf),
-        )
-
-    @staticmethod
-    def check_lower(value):
-        _UniffiFfiConverterString.check_lower(value.field)
-        _UniffiFfiConverterString.check_lower(value.code)
-        _UniffiFfiConverterString.check_lower(value.reason)
-
-    @staticmethod
-    def write(value, buf):
-        _UniffiFfiConverterString.write(value.field, buf)
-        _UniffiFfiConverterString.write(value.code, buf)
-        _UniffiFfiConverterString.write(value.reason, buf)
-
 
 
 
@@ -2215,18 +2318,18 @@ class _UniffiFfiConverterUInt64(_UniffiConverterPrimitiveInt):
     def write(value, buf):
         buf.write_u64(value)
 
-class _UniffiFfiConverterSequenceTypeWireViolation(_UniffiConverterRustBuffer):
+class _UniffiFfiConverterSequenceTypeWireIssue(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
         for item in value:
-            _UniffiFfiConverterTypeWireViolation.check_lower(item)
+            _UniffiFfiConverterTypeWireIssue.check_lower(item)
 
     @classmethod
     def write(cls, value, buf):
         items = len(value)
         buf.write_i32(items)
         for item in value:
-            _UniffiFfiConverterTypeWireViolation.write(item, buf)
+            _UniffiFfiConverterTypeWireIssue.write(item, buf)
 
     @classmethod
     def read(cls, buf):
@@ -2235,7 +2338,7 @@ class _UniffiFfiConverterSequenceTypeWireViolation(_UniffiConverterRustBuffer):
             raise InternalError("Unexpected negative sequence length")
 
         return [
-            _UniffiFfiConverterTypeWireViolation.read(buf) for i in range(count)
+            _UniffiFfiConverterTypeWireIssue.read(buf) for i in range(count)
         ]
 
 
@@ -2248,7 +2351,7 @@ class _UniffiFfiConverterSequenceTypeWireViolation(_UniffiConverterRustBuffer):
 # namespace.
 class WireBindError(Exception):
     """
-    Rich structured error exposed across UniFFI (preserves machine code and field violations).
+    Rich structured error exposed across UniFFI (preserves machine code and field issues).
 """
     pass
 
@@ -2256,7 +2359,7 @@ _UniffiTempWireBindError = WireBindError
 
 class WireBindError:  # type: ignore
     """
-    Rich structured error exposed across UniFFI (preserves machine code and field violations).
+    Rich structured error exposed across UniFFI (preserves machine code and field issues).
 """
     
     class FrameTooLarge(_UniffiTempWireBindError):
@@ -2287,15 +2390,15 @@ class WireBindError:  # type: ignore
     _UniffiTempWireBindError.Codec = Codec # type: ignore
     class Invalid(_UniffiTempWireBindError):
         
-        def __init__(self, code, reason, violations):
+        def __init__(self, code, reason, issues):
             super().__init__(", ".join([
                 "code={!r}".format(code),
                 "reason={!r}".format(reason),
-                "violations={!r}".format(violations),
+                "issues={!r}".format(issues),
             ]))
             self.code = code
             self.reason = reason
-            self.violations = violations
+            self.issues = issues
 
         def __repr__(self):
             return "WireBindError.Invalid({})".format(str(self))
@@ -2323,7 +2426,7 @@ class _UniffiFfiConverterTypeWireBindError(_UniffiConverterRustBuffer):
             return WireBindError.Invalid(
                 _UniffiFfiConverterString.read(buf),
                 _UniffiFfiConverterString.read(buf),
-                _UniffiFfiConverterSequenceTypeWireViolation.read(buf),
+                _UniffiFfiConverterSequenceTypeWireIssue.read(buf),
             )
         raise InternalError("Raw enum value doesn't match any cases")
 
@@ -2340,7 +2443,7 @@ class _UniffiFfiConverterTypeWireBindError(_UniffiConverterRustBuffer):
         if isinstance(value, WireBindError.Invalid):
             _UniffiFfiConverterString.check_lower(value.code)
             _UniffiFfiConverterString.check_lower(value.reason)
-            _UniffiFfiConverterSequenceTypeWireViolation.check_lower(value.violations)
+            _UniffiFfiConverterSequenceTypeWireIssue.check_lower(value.issues)
             return
 
     @staticmethod
@@ -2357,7 +2460,7 @@ class _UniffiFfiConverterTypeWireBindError(_UniffiConverterRustBuffer):
             buf.write_i32(3)
             _UniffiFfiConverterString.write(value.code, buf)
             _UniffiFfiConverterString.write(value.reason, buf)
-            _UniffiFfiConverterSequenceTypeWireViolation.write(value.violations, buf)
+            _UniffiFfiConverterSequenceTypeWireIssue.write(value.issues, buf)
 
 
 
@@ -2484,19 +2587,6 @@ class _UniffiFfiConverterBytes(_UniffiConverterRustBuffer):
     def write(value, buf):
         buf.write_i32(len(value))
         buf.write(value)
-
-class _UniffiFfiConverterUInt8(_UniffiConverterPrimitiveInt):
-    CLASS_NAME = "u8"
-    VALUE_MIN = 0
-    VALUE_MAX = 2**8
-
-    @staticmethod
-    def read(buf):
-        return buf.read_u8()
-
-    @staticmethod
-    def write(value, buf):
-        buf.write_u8(value)
 def contract_agent_tools_json_host() -> str:
     _uniffi_lowered_args = (
     )
@@ -2617,6 +2707,23 @@ def decode_todo_list_view_host(bytes: bytes,format: HostFormat) -> TodoListView:
     _uniffi_ffi_result = _uniffi_rust_call_with_error(
         _uniffi_error_converter,
         _UniffiLib.uniffi_todos_contract_fn_func_decode_todo_list_view_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def decode_todo_urgency_host(bytes: bytes,format: HostFormat) -> TodoUrgency:
+    
+    _UniffiFfiConverterBytes.check_lower(bytes)
+
+    _UniffiFfiConverterTypeHostFormat.check_lower(format)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterBytes.lower(bytes),
+        _UniffiFfiConverterTypeHostFormat.lower(format),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeTodoUrgency.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_decode_todo_urgency_host,
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
@@ -2756,6 +2863,23 @@ def encode_todo_list_view_host(value: TodoListView,format: HostFormat) -> bytes:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+def encode_todo_urgency_host(value: TodoUrgency,format: HostFormat) -> bytes:
+    
+    _UniffiFfiConverterTypeTodoUrgency.check_lower(value)
+
+    _UniffiFfiConverterTypeHostFormat.check_lower(format)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeTodoUrgency.lower(value),
+        _UniffiFfiConverterTypeHostFormat.lower(format),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterBytes.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_encode_todo_urgency_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 def encode_todo_view_host(value: TodoView,format: HostFormat) -> bytes:
     
     _UniffiFfiConverterTypeTodoView.check_lower(value)
@@ -2824,6 +2948,29 @@ def encode_user_view_host(value: UserView,format: HostFormat) -> bytes:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+def evaluate_todo_urgency(priority: str,due_date: typing.Optional[str],today_ymd: str,completed: bool) -> TodoUrgency:
+    
+    _UniffiFfiConverterString.check_lower(priority)
+
+    _UniffiFfiConverterOptionalString.check_lower(due_date)
+
+    _UniffiFfiConverterString.check_lower(today_ymd)
+
+    _UniffiFfiConverterBoolean.check_lower(completed)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterString.lower(priority),
+        _UniffiFfiConverterOptionalString.lower(due_date),
+        _UniffiFfiConverterString.lower(today_ymd),
+        _UniffiFfiConverterBoolean.lower(completed),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeTodoUrgency.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_evaluate_todo_urgency,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 def format_path(endpoint: Endpoint,args: typing.List[str]) -> str:
     
     _UniffiFfiConverterTypeEndpoint.check_lower(endpoint)
@@ -2872,6 +3019,29 @@ def route_with(endpoint: Endpoint,style: WirePathStyle) -> WireRoute:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+def validate_todo_draft(title: str,priority: str,due_date: typing.Optional[str],notes: str) -> CreateTodoBody:
+    
+    _UniffiFfiConverterString.check_lower(title)
+
+    _UniffiFfiConverterString.check_lower(priority)
+
+    _UniffiFfiConverterOptionalString.check_lower(due_date)
+
+    _UniffiFfiConverterString.check_lower(notes)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterString.lower(title),
+        _UniffiFfiConverterString.lower(priority),
+        _UniffiFfiConverterOptionalString.lower(due_date),
+        _UniffiFfiConverterString.lower(notes),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeCreateTodoBody.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_validate_todo_draft,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 
 __all__ = [
     "InternalError",
@@ -2885,15 +3055,16 @@ __all__ = [
     "ErrorView",
     "TodoView",
     "TodoListView",
+    "TodoUrgency",
     "UpdateTodoBody",
     "UserView",
     "UserListView",
     "WireInvariantSpec",
     "WireFieldSchema",
     "WireCommandSpec",
+    "WireIssue",
     "WireOperationSpec",
     "WireRoute",
-    "WireViolation",
     "contract_agent_tools_json_host",
     "contract_idl_json_host",
     "contract_json_schema_host",
@@ -2903,6 +3074,7 @@ __all__ = [
     "decode_create_user_body_host",
     "decode_error_view_host",
     "decode_todo_list_view_host",
+    "decode_todo_urgency_host",
     "decode_todo_view_host",
     "decode_update_todo_body_host",
     "decode_user_list_view_host",
@@ -2911,11 +3083,14 @@ __all__ = [
     "encode_create_user_body_host",
     "encode_error_view_host",
     "encode_todo_list_view_host",
+    "encode_todo_urgency_host",
     "encode_todo_view_host",
     "encode_update_todo_body_host",
     "encode_user_list_view_host",
     "encode_user_view_host",
+    "evaluate_todo_urgency",
     "format_path",
     "route_of",
     "route_with",
+    "validate_todo_draft",
 ]

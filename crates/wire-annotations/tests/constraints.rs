@@ -90,7 +90,7 @@ fn float_bounds_and_clamp_and_unsigned() {
 }
 
 #[test]
-fn serde_rename_propagates_to_violations_and_schema() {
+fn serde_rename_propagates_to_issues_and_schema() {
     #[derive(Debug, Serialize, Deserialize, WireModel)]
     #[serde(rename_all = "camelCase")]
     struct TodoInput {

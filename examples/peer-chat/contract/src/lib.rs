@@ -3,6 +3,9 @@
 use serde::{Deserialize, Serialize};
 use wire::{contract, define_rule, export, wire_rule, WireModel};
 
+pub mod logic;
+pub use logic::*;
+
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
 

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use wire_annotations::FieldViolation;
+use wire_annotations::FieldIssue;
 
 /// Contract-level failure: frame size, codec, or validation.
 #[derive(Debug, Clone, PartialEq, Eq, Error, Serialize, Deserialize)]
@@ -18,11 +18,37 @@ pub enum WireError {
     Invalid {
         code: String,
         reason: String,
-        violations: Vec<FieldViolation>,
+        issues: Vec<FieldIssue>,
     },
 }
 
 impl WireError {
+    pub fn invalid(code: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::Invalid {
+            code: code.into(),
+            reason: reason.into(),
+            issues: Vec::new(),
+        }
+    }
+
+    pub fn field_invalid(
+        field: impl Into<String>,
+        code: impl Into<String>,
+        reason: impl Into<String>,
+    ) -> Self {
+        let code = code.into();
+        let reason = reason.into();
+        Self::Invalid {
+            code: code.clone(),
+            reason: reason.clone(),
+            issues: vec![FieldIssue {
+                field: field.into(),
+                code,
+                reason,
+            }],
+        }
+    }
+
     pub fn code(&self) -> &str {
         match self {
             Self::FrameTooLarge { .. } => "FRAME_TOO_LARGE",
@@ -39,26 +65,26 @@ impl WireError {
         }
     }
 
-    pub fn violations(&self) -> &[FieldViolation] {
+    pub fn issues(&self) -> &[FieldIssue] {
         match self {
-            Self::Invalid { violations, .. } => violations,
+            Self::Invalid { issues, .. } => issues,
             _ => &[],
         }
     }
 
-    pub fn from_violations(violations: Vec<FieldViolation>) -> Self {
-        let reason = violations
+    pub fn from_issues(issues: Vec<FieldIssue>) -> Self {
+        let reason = issues
             .first()
             .map(|v| v.reason.clone())
             .unwrap_or_else(|| "validation failed".to_string());
-        let code = violations
+        let code = issues
             .first()
             .map(|v| v.code.clone())
             .unwrap_or_else(|| "INVALID".to_string());
         Self::Invalid {
             code,
             reason,
-            violations,
+            issues,
         }
     }
 }

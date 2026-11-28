@@ -45,7 +45,7 @@ pub fn define_rule(input: TokenStream) -> TokenStream {
     }
 }
 
-/// Export encode/decode helpers (and a command catalog for enums with `#[reply]`).
+/// Export encode/decode helpers (structs/enums), command catalogs, or pure business-logic functions (`pub fn`).
 #[proc_macro_attribute]
 pub fn export(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr2: proc_macro2::TokenStream = attr.into();

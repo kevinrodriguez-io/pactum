@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// The text field is `reason` so UniFFI Kotlin exceptions never collide with
 /// `Throwable.message`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FieldViolation {
+pub struct FieldIssue {
     /// JSON / MessagePack key, or `"body"` for a whole-object failure.
     pub field: String,
     /// Stable machine code (`INVALID_EMAIL`, `STRING_TOO_LONG`, …).
@@ -14,7 +14,7 @@ pub struct FieldViolation {
     pub reason: String,
 }
 
-impl FieldViolation {
+impl FieldIssue {
     pub fn new(
         field: impl Into<String>,
         code: impl Into<String>,
@@ -28,20 +28,20 @@ impl FieldViolation {
     }
 }
 
-impl std::fmt::Display for FieldViolation {
+impl std::fmt::Display for FieldIssue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}: {} ({})", self.field, self.reason, self.code)
     }
 }
 
-impl std::error::Error for FieldViolation {}
+impl std::error::Error for FieldIssue {}
 
-impl crate::traits::Normalize for FieldViolation {
+impl crate::traits::Normalize for FieldIssue {
     fn normalize(&mut self) {}
 }
 
-impl crate::traits::Validate for FieldViolation {
-    fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldViolation>> {
+impl crate::traits::Validate for FieldIssue {
+    fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldIssue>> {
         Ok(())
     }
 }

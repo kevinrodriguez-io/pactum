@@ -369,6 +369,16 @@ RustBuffer uniffi_peer_chat_contract_fn_func_contract_operations_host(RustCallSt
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_FN_FUNC_EXTRACT_MENTIONS
+#define UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_FN_FUNC_EXTRACT_MENTIONS
+RustBuffer uniffi_peer_chat_contract_fn_func_extract_mentions(RustBuffer body, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_FN_FUNC_VALIDATE_DIRECT_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_FN_FUNC_VALIDATE_DIRECT_MESSAGE
+RustBuffer uniffi_peer_chat_contract_fn_func_validate_direct_message(RustBuffer from_peer, RustBuffer to_peer, RustBuffer body, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_FFI_PEER_CHAT_CONTRACT_RUSTBUFFER_ALLOC
 #define UNIFFI_FFIDEF_FFI_PEER_CHAT_CONTRACT_RUSTBUFFER_ALLOC
 RustBuffer ffi_peer_chat_contract_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
@@ -770,6 +780,18 @@ uint16_t uniffi_peer_chat_contract_checksum_func_contract_openapi_json_host(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_CHECKSUM_FUNC_CONTRACT_OPERATIONS_HOST
 #define UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_CHECKSUM_FUNC_CONTRACT_OPERATIONS_HOST
 uint16_t uniffi_peer_chat_contract_checksum_func_contract_operations_host(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_CHECKSUM_FUNC_EXTRACT_MENTIONS
+#define UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_CHECKSUM_FUNC_EXTRACT_MENTIONS
+uint16_t uniffi_peer_chat_contract_checksum_func_extract_mentions(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_CHECKSUM_FUNC_VALIDATE_DIRECT_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_PEER_CHAT_CONTRACT_CHECKSUM_FUNC_VALIDATE_DIRECT_MESSAGE
+uint16_t uniffi_peer_chat_contract_checksum_func_validate_direct_message(void
     
 );
 #endif

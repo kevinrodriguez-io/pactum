@@ -5,7 +5,7 @@ Available directly from `wire` (or standalone `wire-annotations` with zero codec
 ## Traits
 
 - `Normalize` — mutate into canonical form before checks (runs `#[norm]` -> `#[check(rule = ...)]` normalizers -> `each`/`values` element normalizers -> `nested`).
-- `Validate` / `validate_with(&ValidationContext)` — accumulate `FieldViolation`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
+- `Validate` / `validate_with(&ValidationContext)` — accumulate `FieldIssue`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
 - `DescribeModel` — static `ModelSchema` for catalogs, IDL, JSON Schema, and OpenAPI 3.1.
 
 ## `#[norm(...)]`

@@ -4,7 +4,12 @@ import { addUser } from "./addUser";
 import { failureText } from "./failure";
 import { loadTodos } from "./loadTodos";
 import { loadUsers } from "./loadUsers";
-import type { TodoView, UserView } from "./generated/todos_contract";
+import {
+  evaluateTodoUrgency,
+  validateTodoDraft,
+  type TodoView,
+  type UserView,
+} from "./generated/todos_contract";
 
 export function App() {
   const [users, setUsers] = useState<UserView[]>([]);
@@ -41,12 +46,23 @@ export function App() {
     event.preventDefault();
     if (userId == null) return;
     try {
-      await addTodo(userId, { title, priority, notes: "", ...(due ? { dueDate: due } : {}) });
+      const validated = validateTodoDraft(title, priority, due || undefined, "");
+      await addTodo(userId, validated);
       setError("");
       setTitle("");
       setTodos(await loadTodos(userId));
     } catch (err) {
       setError(failureText(err));
+    }
+  }
+
+  const todayYmd = new Date().toISOString().slice(0, 10);
+  let draftHint = "";
+  if (title.trim() || priority === "high" || due.trim()) {
+    try {
+      validateTodoDraft(title, priority, due || undefined, "");
+    } catch (err) {
+      draftHint = failureText(err);
     }
   }
 
@@ -79,14 +95,18 @@ export function App() {
         <input value={due} onChange={(event) => setDue(event.target.value)} placeholder="YYYY-MM-DD" />
         <button>Add todo</button>
       </form>
+      {draftHint ? <p style={{ color: "#b45309" }}>Rule check: {draftHint}</p> : null}
       {error ? <p>{error}</p> : null}
       <ul>
-        {todos.map((todo) => (
-          <li key={todo.id.toString()}>
-            {todo.title} ({todo.priority}
-            {todo.dueDate ? `, due ${todo.dueDate}` : ""})
-          </li>
-        ))}
+        {todos.map((todo) => {
+          const urgency = evaluateTodoUrgency(todo.priority, todo.dueDate, todayYmd, todo.completed);
+          return (
+            <li key={todo.id.toString()}>
+              {todo.title} ({todo.priority}
+              {todo.dueDate ? `, due ${todo.dueDate}` : ""}) — [{urgency.label}: {urgency.score}]
+            </li>
+          );
+        })}
       </ul>
     </main>
   );

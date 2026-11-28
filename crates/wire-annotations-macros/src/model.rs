@@ -233,13 +233,13 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
                     fn validate_with(
                         &self,
                         ctx: &#krate::ValidationContext,
-                    ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
-                        let mut __violations = ::std::vec::Vec::new();
+                    ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
+                        let mut __issues = ::std::vec::Vec::new();
                         #validate
-                        if __violations.is_empty() {
+                        if __issues.is_empty() {
                             ::core::result::Result::Ok(())
                         } else {
-                            ::core::result::Result::Err(__violations)
+                            ::core::result::Result::Err(__issues)
                         }
                     }
                 }
@@ -465,16 +465,16 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
                     fn validate_with(
                         &self,
                         ctx: &#krate::ValidationContext,
-                    ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
-                        let mut __violations = ::std::vec::Vec::new();
+                    ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
+                        let mut __issues = ::std::vec::Vec::new();
                         match self {
                             #(#validate_arms),*
                         }
                         #constraint_checks
-                        if __violations.is_empty() {
+                        if __issues.is_empty() {
                             ::core::result::Result::Ok(())
                         } else {
-                            ::core::result::Result::Err(__violations)
+                            ::core::result::Result::Err(__issues)
                         }
                     }
                 }
@@ -1385,7 +1385,7 @@ pub(crate) fn validate_value(
                 quote! { #field_name },
                 &inner,
                 self_access.as_ref(),
-                quote! { __violations },
+                quote! { __issues },
                 krate,
             )?;
             if already_ref {
@@ -1407,7 +1407,7 @@ pub(crate) fn validate_value(
                 quote! { #field_name },
                 &quote! { #owned_access },
                 self_access.as_ref(),
-                quote! { __violations },
+                quote! { __issues },
                 krate,
             )?;
             stmts.push(check_stmt);
@@ -1417,7 +1417,7 @@ pub(crate) fn validate_value(
                 quote! { #field_name },
                 &place,
                 self_access.as_ref(),
-                quote! { __violations },
+                quote! { __issues },
                 krate,
             )?;
             stmts.push(check_stmt);
@@ -1681,7 +1681,7 @@ pub(crate) fn check_tokens(
                     let mut __any_ok = false;
                     #(#branch_blocks)*
                     if !__any_ok {
-                        #sink.push(#krate::FieldViolation::new(
+                        #sink.push(#krate::FieldIssue::new(
                             __field_name,
                             "ANY_FAILED",
                             "did not match any allowed check",
@@ -1696,16 +1696,16 @@ pub(crate) fn check_tokens(
                 quote! { __field_name },
                 access,
                 self_access,
-                quote! { __not_violations },
+                quote! { __not_issues },
                 krate,
             )?;
             quote! {
                 {
                     let __field_name = #field_expr;
-                    let mut __not_violations = ::std::vec::Vec::new();
+                    let mut __not_issues = ::std::vec::Vec::new();
                     #inner_stmt
-                    if __not_violations.is_empty() {
-                        #sink.push(#krate::FieldViolation::new(
+                    if __not_issues.is_empty() {
+                        #sink.push(#krate::FieldIssue::new(
                             __field_name,
                             "NOT_FAILED",
                             "matched a forbidden rule",
@@ -1738,7 +1738,7 @@ pub(crate) fn check_tokens(
         Check::With { func, code, reason } => quote! {
             {
                 let __out = (#func)(#access);
-                #sink.extend(#krate::CheckOutcome::into_violations(__out, #field_expr, #code, #reason));
+                #sink.extend(#krate::CheckOutcome::into_issues(__out, #field_expr, #code, #reason));
             }
         },
     })
@@ -1753,7 +1753,7 @@ fn constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result<TokenSt
         let reason = &c.reason;
         stmts.push(quote! {
             if !(#expr) {
-                __violations.push(#krate::constraint_violation(#field, #code, #reason));
+                __issues.push(#krate::constraint_issue(#field, #code, #reason));
             }
         });
     }
@@ -1770,7 +1770,7 @@ fn variant_constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result
         let reason = &c.reason;
         stmts.push(quote! {
             if !(#expr) {
-                __violations.push(#krate::constraint_violation(#field, #code, #reason));
+                __issues.push(#krate::constraint_issue(#field, #code, #reason));
             }
         });
     }

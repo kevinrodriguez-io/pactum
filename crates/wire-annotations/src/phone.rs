@@ -1,4 +1,4 @@
-use crate::error::FieldViolation;
+use crate::error::FieldIssue;
 
 /// Dial-plan entry for a locale (ISO 3166-1 alpha-2).
 #[derive(Debug, Clone, Copy)]
@@ -84,10 +84,10 @@ pub fn dial_plan(locale: &str) -> Option<&'static DialPlan> {
 }
 
 /// Strict E.164: leading `+`, 7..=15 digits after the plus.
-pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldViolation> {
+pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldIssue> {
     let value = value.trim();
     if !value.starts_with('+') {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
             "phone must be E.164 with a leading +",
@@ -95,14 +95,14 @@ pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldViolation> 
     }
     let digits: String = value.chars().skip(1).filter(|ch| ch.is_ascii_digit()).collect();
     if digits.len() != value.len() - 1 {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
             "phone may only contain + and digits",
         ));
     }
     if !(7..=15).contains(&digits.len()) {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
             "phone digit count must be between 7 and 15",
@@ -112,10 +112,10 @@ pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldViolation> 
 }
 
 /// Locale-aware phone: E.164 whose country code and national length match the dial plan.
-pub fn check_phone_locale(field: &str, value: &str, locale: &str) -> Result<(), FieldViolation> {
+pub fn check_phone_locale(field: &str, value: &str, locale: &str) -> Result<(), FieldIssue> {
     check_phone_e164(field, value)?;
     let Some(plan) = dial_plan(locale) else {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_PHONE_LOCALE",
             format!("unknown phone locale {locale}"),
@@ -123,7 +123,7 @@ pub fn check_phone_locale(field: &str, value: &str, locale: &str) -> Result<(), 
     };
     let digits: String = value.chars().skip(1).filter(|ch| ch.is_ascii_digit()).collect();
     if !digits.starts_with(plan.country_code) {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
             format!("phone must start with +{}", plan.country_code),
@@ -131,7 +131,7 @@ pub fn check_phone_locale(field: &str, value: &str, locale: &str) -> Result<(), 
     }
     let national = digits.len() - plan.country_code.len();
     if national < plan.national_min || national > plan.national_max {
-        return Err(FieldViolation::new(
+        return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
             format!(

@@ -1,4 +1,7 @@
-use peer_chat_contract::{decode_peer_command, encode_peer_command, peer_command_catalog, PeerCommand};
+use peer_chat_contract::{
+    decode_peer_command, encode_peer_command, extract_mentions, peer_command_catalog,
+    validate_direct_message, PeerCommand,
+};
 use wire::WireFormat;
 
 #[test]
@@ -29,4 +32,18 @@ fn handle_is_normalized_and_empty_body_fails() {
     )
     .unwrap_err();
     assert_eq!(err.code(), "STRING_TOO_SHORT");
+}
+
+#[test]
+fn exported_peer_logic_extracts_mentions_and_rejects_self_dm() {
+    assert_eq!(
+        extract_mentions("Hey @Ada and @bea, cc @ada! Ignore user@example.com"),
+        vec!["ada", "bea"]
+    );
+
+    let ok = validate_direct_message(" Ada ", "BEA", "  hello! ").unwrap();
+    assert_eq!(ok, "hello!");
+
+    let err = validate_direct_message("Ada", "ada", "hello").unwrap_err();
+    assert_eq!(err.code(), "SELF_MESSAGE");
 }

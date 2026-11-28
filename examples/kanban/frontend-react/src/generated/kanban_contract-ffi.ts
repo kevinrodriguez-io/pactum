@@ -25,6 +25,11 @@ const DEFINITIONS = {
     rustbuffer_from_bytes: "ffi_kanban_contract_rustbuffer_from_bytes",
   },
   functions: {
+    "uniffi_kanban_contract_fn_func_allowed_next_columns": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer, FfiType.UInt32],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_kanban_contract_fn_func_board_command_catalog_host": {
       args: [],
       ret: FfiType.RustBuffer,
@@ -160,9 +165,29 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_kanban_contract_fn_func_validate_card_draft": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer, FfiType.RustBuffer, FfiType.UInt32],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_kanban_contract_fn_func_validate_card_move": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer, FfiType.RustBuffer, FfiType.UInt32],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_kanban_contract_fn_func_wip_remaining": {
+      args: [FfiType.UInt32],
+      ret: FfiType.UInt32,
+      hasRustCallStatus: true,
+    },
     "ffi_kanban_contract_uniffi_contract_version": {
       args: [],
       ret: FfiType.UInt32,
+      hasRustCallStatus: false,
+    },
+    "uniffi_kanban_contract_checksum_func_allowed_next_columns": {
+      args: [],
+      ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
     "uniffi_kanban_contract_checksum_func_board_command_catalog_host": {
@@ -300,6 +325,21 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_kanban_contract_checksum_func_validate_card_draft": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_kanban_contract_checksum_func_validate_card_move": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_kanban_contract_checksum_func_wip_remaining": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
   },
   callbacks: {
     "ForeignFutureDroppedCallback": {
@@ -317,6 +357,7 @@ const DEFINITIONS = {
 } satisfies ModuleDefinitions;
 
 interface NativeModuleInterface {
+    uniffi_kanban_contract_fn_func_allowed_next_columns(currentColumn: Uint8Array, assignee: Uint8Array, doingCount: number, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_kanban_contract_fn_func_board_command_catalog_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_kanban_contract_fn_func_contract_agent_tools_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_kanban_contract_fn_func_contract_idl_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -344,7 +385,11 @@ interface NativeModuleInterface {
     uniffi_kanban_contract_fn_func_format_path(endpoint: Uint8Array, args: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_kanban_contract_fn_func_route_of(endpoint: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_kanban_contract_fn_func_route_with(endpoint: Uint8Array, style: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_kanban_contract_fn_func_validate_card_draft(title: Uint8Array, column: Uint8Array, assignee: Uint8Array, doingCount: number, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_kanban_contract_fn_func_validate_card_move(fromColumn: Uint8Array, toColumn: Uint8Array, assignee: Uint8Array, doingCount: number, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_kanban_contract_fn_func_wip_remaining(doingCount: number, uniffi_out_err: UniffiRustCallStatus): number;
     ffi_kanban_contract_uniffi_contract_version(): number;
+    uniffi_kanban_contract_checksum_func_allowed_next_columns(): number;
     uniffi_kanban_contract_checksum_func_board_command_catalog_host(): number;
     uniffi_kanban_contract_checksum_func_contract_agent_tools_json_host(): number;
     uniffi_kanban_contract_checksum_func_contract_idl_json_host(): number;
@@ -372,6 +417,9 @@ interface NativeModuleInterface {
     uniffi_kanban_contract_checksum_func_format_path(): number;
     uniffi_kanban_contract_checksum_func_route_of(): number;
     uniffi_kanban_contract_checksum_func_route_with(): number;
+    uniffi_kanban_contract_checksum_func_validate_card_draft(): number;
+    uniffi_kanban_contract_checksum_func_validate_card_move(): number;
+    uniffi_kanban_contract_checksum_func_wip_remaining(): number;
     // Codegen call sites use these via `nativeModule().rustbuffer_alloc(...)`
     // and `nativeModule().rustbuffer_free(...)`. The runtime's registered
     // module exposes them as method properties.

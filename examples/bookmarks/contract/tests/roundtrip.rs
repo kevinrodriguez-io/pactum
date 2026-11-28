@@ -1,5 +1,5 @@
 use bookmarks_contract::{
-    contract_openapi_json, encode_create_bookmark_body, CreateBookmarkBody,
+    bookmark_domain, contract_openapi_json, encode_create_bookmark_body, CreateBookmarkBody,
 };
 use wire::WireFormat;
 
@@ -43,4 +43,9 @@ fn url_must_be_https_and_rating_is_bounded() {
 
     let oa = contract_openapi_json().unwrap();
     assert!(oa.contains("/api/bookmarks"));
+
+    assert_eq!(
+        bookmark_domain("  https://Docs.Rust-Lang.org:443/book?q=1 ".into()),
+        "docs.rust-lang.org"
+    );
 }

@@ -13,11 +13,11 @@ pub use wire_annotations as __annotations;
 pub use wire_annotations::{
     alphanumeric, ascii, bool_is_true, check_charset, check_email, check_phone_e164,
     check_phone_locale, check_rfc3339, check_slug, check_url, check_uuid, check_ymd, clamp_f64,
-    clamp_i64, constraint_violation, dial_plan, digits, ends_with, finite_f64, list_len,
+    clamp_i64, constraint_issue, dial_plan, digits, ends_with, finite_f64, list_len,
     list_unique, list_unique_strings, lowercase, non_empty, non_negative_i64, number_f64,
     number_i64, one_of, positive_i64, prefix_nested, starts_with, string_len, strip_whitespace,
     timestamp_ms, trim, uppercase, CheckOutcome, CivilDate, ClampNum, CommandSpec, DescribeModel,
-    DialPlan, FieldSchema, FieldViolation, InvariantSpec, LengthUnit, ModelKind, ModelSchema,
+    DialPlan, FieldSchema, FieldIssue, InvariantSpec, LengthUnit, ModelKind, ModelSchema,
     Normalize, NumericValue, Validate, ValidationContext, VariantSchema, DIAL_PLANS,
 };
 
@@ -28,9 +28,9 @@ pub use wire_core::{
 };
 pub use wire_core::{
     decode, decode_with, encode, encode_with, format_segments, parse_path_template,
-    peek_string_field, render_owned_segments, render_segments, ClientEnvelope, ContractCatalog,
-    OperationSpec, PathSegment, PathSegmentMeta, PathStyle, RouteMeta, ServerEnvelope, WireError,
-    WireFormat,
+    peek_string_field, render_owned_segments, render_segments, validate_model, validate_model_with,
+    ClientEnvelope, ContractCatalog, OperationSpec, PathSegment, PathSegmentMeta, PathStyle,
+    RouteMeta, ServerEnvelope, WireError, WireFormat,
 };
 
 pub use wire_macros::{contract, define_rule, describe, export, wire_rule, WireExport, WireModel};
@@ -64,14 +64,14 @@ macro_rules! setup_uniffi {
 
         /// One field or cross-field invariant failure exposed over UniFFI.
         #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
-        pub struct WireViolation {
+        pub struct WireIssue {
             pub field: String,
             pub code: String,
             pub reason: String,
         }
 
-        impl From<$crate::FieldViolation> for WireViolation {
-            fn from(v: $crate::FieldViolation) -> Self {
+        impl From<$crate::FieldIssue> for WireIssue {
+            fn from(v: $crate::FieldIssue) -> Self {
                 Self {
                     field: v.field,
                     code: v.code,
@@ -267,7 +267,7 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Rich structured error exposed across UniFFI (preserves machine code and field violations).
+        /// Rich structured error exposed across UniFFI (preserves machine code and field issues).
         #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Error, ::thiserror::Error)]
         pub enum WireBindError {
             #[error("{reason}")]
@@ -282,7 +282,7 @@ macro_rules! setup_uniffi {
             Invalid {
                 code: String,
                 reason: String,
-                violations: ::std::vec::Vec<WireViolation>,
+                issues: ::std::vec::Vec<WireIssue>,
             },
         }
 
@@ -302,11 +302,11 @@ macro_rules! setup_uniffi {
                     $crate::WireError::Invalid {
                         code,
                         reason,
-                        violations,
+                        issues,
                     } => Self::Invalid {
                         code,
                         reason,
-                        violations: violations.into_iter().map(WireViolation::from).collect(),
+                        issues: issues.into_iter().map(WireIssue::from).collect(),
                     },
                 }
             }

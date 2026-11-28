@@ -61,6 +61,16 @@ pub fn encode_peer_server_frame<'env>(
         .map_err(wire_err_to_napi)
 }
 
+#[napi]
+pub fn extract_mentions(body: String) -> Vec<String> {
+    contract::extract_mentions(&body)
+}
+
+#[napi]
+pub fn validate_direct_message(from_peer: String, to_peer: String, body: String) -> Result<String> {
+    contract::validate_direct_message(&from_peer, &to_peer, &body).map_err(wire_err_to_napi)
+}
+
 fn fail(error: impl std::fmt::Display) -> Error {
     Error::from_reason(error.to_string())
 }

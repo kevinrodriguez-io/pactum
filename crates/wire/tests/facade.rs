@@ -85,6 +85,35 @@ contract! {
     models: [OkReply, CmdReply],
 }
 
+pub mod logic {
+    use super::*;
+
+    #[export]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+    #[serde(rename_all = "camelCase")]
+    pub struct LogicScore {
+        pub score: u32,
+        pub normalized_slug: String,
+    }
+
+    #[export]
+    pub fn score_tags(prefix: &str, tags: &[String], note: Option<String>) -> Result<LogicScore, wire::WireError> {
+        let normalized_slug = tag::parse(prefix.to_string()).map_err(wire::WireError::from_issues)?;
+        let bonus = u32::from(note.as_deref().is_some_and(|n| !n.trim().is_empty())) * 10;
+        Ok(LogicScore {
+            score: (tags.len() as u32) * 5 + bonus,
+            normalized_slug,
+        })
+    }
+
+    #[export]
+    pub fn check_draft_body(body: &CreateBody) -> Vec<wire::FieldIssue> {
+        let mut copy = body.clone();
+        wire::Normalize::normalize(&mut copy);
+        wire::Validate::validate(&copy).err().unwrap_or_default()
+    }
+}
+
 #[test]
 fn single_crate_facade_and_contract_work_end_to_end() {
     let bytes = encode_cmd(
@@ -193,4 +222,19 @@ fn single_crate_facade_and_contract_work_end_to_end() {
         id: "c1".into(),
         reply,
     };
+
+    let scored = logic::score_tags("  Hello-World ", &["a".into(), "b".into()], Some("hi".into())).unwrap();
+    assert_eq!(scored.normalized_slug, "hello-world");
+    assert_eq!(scored.score, 20);
+
+    let validated = wire::validate_model(CreateBody {
+        display_name: "  Ada  ".into(),
+    })
+    .unwrap();
+    assert_eq!(validated.display_name, "Ada");
+    assert!(logic::check_draft_body(&validated).is_empty());
+    assert!(!logic::check_draft_body(&CreateBody {
+        display_name: "   ".into(),
+    })
+    .is_empty());
 }

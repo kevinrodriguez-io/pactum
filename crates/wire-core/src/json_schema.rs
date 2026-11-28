@@ -38,7 +38,7 @@ pub fn render_openapi_json(
     route_overrides: Option<&BTreeMap<String, RouteBinding>>,
 ) -> Result<String, WireError> {
     let mut schemas = build_defs(catalog, "#/components/schemas/");
-    schemas.entry("WireViolation".to_string()).or_insert_with(|| {
+    schemas.entry("WireIssue".to_string()).or_insert_with(|| {
         json!({
             "type": "object",
             "required": ["field", "code", "reason"],
@@ -56,9 +56,9 @@ pub fn render_openapi_json(
             "properties": {
                 "code": { "type": "string" },
                 "reason": { "type": "string" },
-                "violations": {
+                "issues": {
                     "type": "array",
-                    "items": { "$ref": "#/components/schemas/WireViolation" }
+                    "items": { "$ref": "#/components/schemas/WireIssue" }
                 }
             }
         })
