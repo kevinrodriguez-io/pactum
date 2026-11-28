@@ -1,25 +1,12 @@
 # Publishing & Releasing `pactum`
 
-This guide walks through renaming the GitHub repository, publishing all 7 crates to [crates.io](https://crates.io), and verifying end-user installation for both humans and coding agents.
+This guide covers releasing new versions of `pactum` to [crates.io](https://crates.io) and verifying end-user installation for both humans and coding agents.
 
 ---
 
-## 1. Rename the GitHub Repository (`wire` -> `pactum`)
+## 1. Pre-Publish Verification
 
-1. On GitHub, open **Settings -> General -> Repository name**, rename **`wire`** to **`pactum`**, and save.
-   *(GitHub automatically redirects `kevinrodriguez-io/wire` -> `kevinrodriguez-io/pactum`, and all `Cargo.toml` / README / skill links in this repo already point to `https://github.com/kevinrodriguez-io/pactum`.)*
-2. Update your local git remote and directory name:
-   ```bash
-   git remote set-url origin https://github.com/kevinrodriguez-io/pactum.git
-   # Optional: rename your local folder
-   cd .. && mv wire pactum && cd pactum
-   ```
-
----
-
-## 2. Pre-Publish Verification
-
-Make sure the tree is clean, bindings are current, and every crate packages cleanly:
+Make sure the working tree is clean, bindings are current, and every crate packages cleanly:
 
 ```bash
 bash scripts/verify-examples.sh --offline-only
@@ -36,7 +23,7 @@ If you haven't authenticated Cargo on this machine yet:
 
 ---
 
-## 3. Publish Crates in Topological Order
+## 2. Publish Crates in Topological Order
 
 `pactum` consists of 7 publishable crates that must reach crates.io in dependency order:
 
@@ -48,17 +35,25 @@ If you haven't authenticated Cargo on this machine yet:
 6. `pactum` *(facade crate — depends on `pactum-annotations`, `pactum-core`, `pactum-macros`)*
 7. `cargo-pactum` *(CLI `cargo pactum` / `pactum` — depends on `pactum-annotations`, `pactum-core`, `uniffi`)*
 
-Run the automated publish script (it waits 20s between crates so crates.io's sparse index updates before the next crate verifies):
+When bumping versions for a new release, update `version = "..."` in each of the 7 crate manifests and in root `[workspace.dependencies]` (`Cargo.toml`).
+
+Run the automated publish script (it waits 20s between fresh uploads so crates.io's sparse index updates, automatically skips already-published crates, and automatically waits/retries on `429 Too Many Requests` rate limits):
 
 ```bash
 bash scripts/publish.sh
+```
+
+To resume explicitly from a specific crate:
+
+```bash
+bash scripts/publish.sh --from cargo-pactum
 ```
 
 > **Note:** `uniffi-bindgen` and `examples/*` are internal workspace members and do not need to be published (the `cargo-pactum` CLI embeds UniFFI 0.31.2 directly for Python, Kotlin, and Swift).
 
 ---
 
-## 4. Tag the Release & Verify End-User Installation
+## 3. Tag the Release & Verify End-User Installation
 
 1. **Tag & push:**
    ```bash

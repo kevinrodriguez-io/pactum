@@ -38,62 +38,165 @@
 
 ---
 
-## Installation & Getting Started
+## Setup & Installation
 
-### For Humans (CLI)
+### 1. Prerequisites by Target
 
-Install `cargo-pactum` once (provides both `cargo pactum` and `pactum`):
+| Target | Required Tooling | Notes |
+|---|---|---|
+| **Core (Rust)** | [Rust `1.90+` & `cargo`](https://rustup.rs) | Required for all contract & logic crates |
+| **CLI & Python / Kotlin / Swift** | `cargo install cargo-pactum` | Installs `cargo pactum` / `pactum` with built-in UniFFI `=0.31.2` bindgen (no separate install) |
+| **Browser / React (`WASM2`)** | `rustup target add wasm32-unknown-unknown` | Frontend `package.json` needs `@ubjs/core@0.31.0-8`, `@ubjs/wasm@0.31.0-8`, and devDep `uniffi-bindgen-react-native@0.31.0-8` (optional `wasm-opt` for release shrinking) |
+| **Node.js (`NAPI-RS`)** | Node.js `18+` | `cargo pactum init --targets node` scaffolds the addon crate |
+| **Go (`UniFFI`)** | `cargo install --git https://github.com/NordSecurity/uniffi-bindgen-go --tag v0.7.1+v0.31.0` | Pinned to match `uniffi = "=0.31.2"` |
+| **C# (`UniFFI`)** | `cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0` | Pinned to match `uniffi = "=0.31.2"` |
+| **OpenAPI 3.1 (zero-WASM)** | None | Serve `contract_openapi_json()` or run `cargo pactum openapi` |
+
+---
+
+### 2. Setup for Coding Agents
+
+Install the `pactum` Agent Skill so Claude Code, Cursor, Codex, Antigravity, and Gemini CLI follow contract boundaries, wire-key rules, and polyglot bindgen workflows automatically:
+
+```bash
+# Install into the current repository (`.agents/skills/pactum/`)
+npx skills add kevinrodriguez-io/pactum
+
+# Or install globally across all projects
+npx skills add kevinrodriguez-io/pactum -g
+```
+
+Without Node/`npx`, install the exact same embedded skill offline via the CLI:
+
+```bash
+cargo pactum skill            # writes `.agents/skills/pactum/` (add `--claude` for `.claude/skills` symlink)
+cargo pactum skill --global   # writes `~/.agents/skills/pactum/`
+```
+
+*(Note: `cargo pactum init` also installs `.agents/skills/pactum/` automatically unless `--no-skill` is passed.)*
+
+---
+
+### 3. Setup via CLI (`cargo pactum`)
+
+Install the CLI once (exposes both `cargo pactum <cmd>` and standalone `pactum <cmd>`):
 
 ```bash
 cargo install cargo-pactum
 ```
 
-Bootstrap a greenfield project or drop a contract crate into an existing Rust or polyglot repository:
+#### Option A — New project or existing non-Rust repo (Python, Go, Node, .NET, React, iOS, Android)
 
 ```bash
-# Greenfield or existing Python / Go / Node / .NET / React / mobile repo
 cargo pactum init my-app --with-logic --targets wasm
+```
 
-# Add contract items without boilerplate
+This creates a clean zero-IO workspace alongside your existing backend/clients:
+
+```text
+my-app/
+├── Cargo.toml                 # Workspace + [profile.release] + [profile.wasm]
+├── ubrn.config.yaml           # Added when `--targets wasm` is passed
+├── .agents/skills/pactum/     # Embedded agent skill (omit with `--no-skill`)
+├── logic/                     # Pure FFI-free `my-app-logic` crate (`--with-logic`)
+└── contract/                  # `my-app-contract` (`cdylib` + `staticlib` + `rlib`, feature-gated `uniffi`)
+    ├── Cargo.toml
+    ├── src/{lib.rs, logic.rs}
+    └── tests/roundtrip.rs
+```
+
+Pass `--targets wasm,node` if you also want a `bindings-node/` NAPI-RS addon crate (`pactum::setup_napi!()`).
+
+#### Option B — Existing Rust workspace or single-crate repo
+
+Run inside your repository root:
+
+```bash
+cargo pactum init billing --with-logic
+```
+
+- **Existing `[workspace]`:** Creates `crates/billing-contract` (and `crates/billing-logic`) and inserts only the new paths into `[workspace].members` without touching existing crates.
+- **Single-package `[package]`:** Creates `crates/billing-contract` and appends `[workspace]`. Add `billing-contract = { path = "crates/billing-contract" }` to your server crate's `[dependencies]` (e.g. Axum, Actix).
+
+#### Day-to-day workflow: add items, check boundaries, generate bindings
+
+```bash
+# Scaffold rules, models, HTTP operations, WS commands, and pure logic
 cargo pactum add rule handle
 cargo pactum add model BookingView --fields "id:i64,hostHandle:String"
 cargo pactum add operation create_booking --method POST --path "/api/bookings" --body CreateBookingBody --response BookingView --status 201
 cargo pactum add command SendPing --reply OkView
 cargo pactum add logic validate_booking_draft
 
-# Lint zero-IO boundaries & generate bindings (Python/Kotlin/Swift built-in, plus WASM2/Node/Go/C#)
+# Run round-trip tests and enforce zero-IO contract boundaries
 cargo test --workspace
 cargo pactum check
+
+# Generate bindings for any target
 cargo pactum bindgen --lang python --out backend/generated
+cargo pactum bindgen --lang kotlin --out android/app/src/main/java
+cargo pactum bindgen --lang swift  --out ios/App/Generated
+cargo pactum bindgen --lang wasm   --dir frontend --release
+cargo pactum bindgen --lang node   --out backend/native --release
+cargo pactum bindgen --lang go     --out backend/internal
+cargo pactum bindgen --lang cs     --out backend/Generated
 ```
-
-### For Coding Agents
-
-Install the `pactum` Agent Skill (`.agents/skills/pactum/`) so Claude Code, Cursor, Codex, Antigravity, and Gemini CLI follow contract boundaries and polyglot workflows automatically:
-
-```bash
-npx skills add kevinrodriguez-io/pactum
-```
-
-*(Running `cargo pactum init` also installs `.agents/skills/pactum/` into your repository automatically, or run `cargo pactum skill [--global] [--claude]` offline.)*
 
 ---
 
-## Quickstart (Manual Crate)
+### 4. Manual Crate Setup (`Cargo.toml` + `src/lib.rs`)
 
-Add `pactum` and `serde` to your contract crate's `Cargo.toml` — `pactum` re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `describe`, `contract`, `Error`, `Format`, and all validation/schema primitives under a single dependency:
+Choose the `Cargo.toml` shape that matches your targets:
+
+**Pure-Rust / Axum / OpenAPI 3.1 contract crate:**
 
 ```toml
+[package]
+name = "bookings-contract"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+
 [dependencies]
 pactum = "0.1"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
-Define reusable rules, annotated models, commands, and operations in `src/lib.rs`:
+**Polyglot UniFFI & Browser WASM2 contract crate** (adds feature-gated UniFFI so pure-Rust tests stay FFI-free):
+
+```toml
+[package]
+name = "bookings-contract"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[features]
+default = []
+uniffi = ["dep:uniffi"]
+
+[dependencies]
+pactum = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
+uniffi = { version = "=0.31.2", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uniffi = { version = "=0.31.2", features = ["wasm-unstable-single-threaded"] }
+uniffi-runtime-wasm = "=0.31.0-8"
+```
+
+Define reusable rules, annotated models, commands, events, and operations in `src/lib.rs`:
 
 ```rust
 use serde::{Deserialize, Serialize};
 use pactum::{contract, define_rule, export, Model};
+
+#[cfg(feature = "uniffi")]
+pactum::setup_uniffi!();
 
 define_rule! {
     pub rule handle: String => [
@@ -165,6 +268,14 @@ pub enum PeerCommand {
     },
 }
 
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum BookingEvent {
+    #[serde(rename_all = "camelCase")]
+    BookingCreated { id: i64 },
+}
+
 contract! {
     name: "bookings",
     commands: [PeerCommand],
@@ -172,8 +283,8 @@ contract! {
         create_booking(CreateBookingBody) -> BookingView @ POST "/api/bookings" = 201,
         health() -> OkView @ GET "/health" = 200,
     ],
-    events: [BookingCreated],
-    models: [CreateBookingBody, BookingView, OkView, PeerReply],
+    events: [BookingEvent],
+    models: [CreateBookingBody, BookingView, OkView, PeerReply, BookingEvent],
 }
 ```
 
