@@ -260,12 +260,12 @@ dependencies = [
 name = "bookmarks-contract"
 version = "0.1.0"
 dependencies = [
+ "pactum",
  "serde",
  "serde_json",
  "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
- "wire",
 ]
 
 [[package]]
@@ -281,6 +281,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbbad30e4b4c14a39e3cc8aed085a12a327257c316619c93581e017bc52be591"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "cargo-pactum"
+version = "0.1.0"
+dependencies = [
+ "heck 0.5.0",
+ "pactum-annotations",
+ "pactum-core",
+ "serde",
+ "serde_json",
+ "uniffi",
 ]
 
 [[package]]
@@ -413,20 +425,20 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "contacts-contract",
+ "pactum",
  "rusqlite",
  "serde_json",
  "tokio",
  "tower-http",
- "wire",
 ]
 
 [[package]]
 name = "contacts-contract"
 version = "0.1.0"
 dependencies = [
+ "pactum",
  "serde",
  "serde_json",
- "wire",
 ]
 
 [[package]]
@@ -709,23 +721,23 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "group-chat-contract",
+ "pactum",
  "rusqlite",
  "serde_json",
  "tokio",
  "tower-http",
- "wire",
 ]
 
 [[package]]
 name = "group-chat-contract"
 version = "0.1.0"
 dependencies = [
+ "pactum",
  "serde",
  "serde_json",
  "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
- "wire",
 ]
 
 [[package]]
@@ -985,19 +997,19 @@ name = "kanban-contract"
 version = "0.1.0"
 dependencies = [
  "kanban-logic",
+ "pactum",
  "serde",
  "serde_json",
  "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
- "wire",
 ]
 
 [[package]]
 name = "kanban-logic"
 version = "0.1.0"
 dependencies = [
- "wire",
+ "pactum",
 ]
 
 [[package]]
@@ -1182,6 +1194,69 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2355d85b9a3786f481747ced0e0ff2ba35213a1f9bd406ed906554d7af805a1"
 
 [[package]]
+name = "pactum"
+version = "0.1.0"
+dependencies = [
+ "pactum-annotations",
+ "pactum-core",
+ "pactum-macros",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "pactum-annotations"
+version = "0.1.0"
+dependencies = [
+ "pactum-annotations-macros",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "pactum-annotations-macros"
+version = "0.1.0"
+dependencies = [
+ "pactum-syntax",
+ "proc-macro2",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "pactum-core"
+version = "0.1.0"
+dependencies = [
+ "pactum-annotations",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "pactum-macros"
+version = "0.1.0"
+dependencies = [
+ "heck 0.5.0",
+ "pactum-syntax",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "pactum-syntax"
+version = "0.1.0"
+dependencies = [
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1191,13 +1266,13 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 name = "peer-chat-contract"
 version = "0.1.0"
 dependencies = [
+ "pactum",
  "rmp-serde",
  "serde",
  "serde_json",
  "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
- "wire",
 ]
 
 [[package]]
@@ -1207,9 +1282,9 @@ dependencies = [
  "napi",
  "napi-build",
  "napi-derive",
+ "pactum",
  "peer-chat-contract",
  "serde_json",
- "wire",
 ]
 
 [[package]]
@@ -1706,12 +1781,12 @@ dependencies = [
 name = "todos-contract"
 version = "0.1.0"
 dependencies = [
+ "pactum",
  "serde",
  "serde_json",
  "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
- "wire",
 ]
 
 [[package]]
@@ -2181,69 +2256,6 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
-
-[[package]]
-name = "wire"
-version = "0.1.0"
-dependencies = [
- "rmp-serde",
- "serde",
- "serde_json",
- "wire-annotations",
- "wire-core",
- "wire-macros",
-]
-
-[[package]]
-name = "wire-annotations"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
- "wire-annotations-macros",
-]
-
-[[package]]
-name = "wire-annotations-macros"
-version = "0.1.0"
-dependencies = [
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "wire-cli"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "wire-annotations",
- "wire-core",
-]
-
-[[package]]
-name = "wire-core"
-version = "0.1.0"
-dependencies = [
- "rmp-serde",
- "serde",
- "serde_json",
- "thiserror",
- "wire-annotations",
-]
-
-[[package]]
-name = "wire-macros"
-version = "0.1.0"
-dependencies = [
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
 
 [[package]]
 name = "wit-bindgen"

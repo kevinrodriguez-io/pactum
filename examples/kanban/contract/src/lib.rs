@@ -1,7 +1,7 @@
 //! Kanban board contract (HTTP + WebSocket). Shared across ASP.NET Core and React WASM2.
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, export, WireModel};
+use pactum::{contract, export, Model};
 
 pub mod logic;
 
@@ -9,10 +9,10 @@ pub use kanban_logic::{assignee_handle, column_id, DOING_WIP_LIMIT};
 pub use logic::*;
 
 #[cfg(feature = "uniffi")]
-wire::setup_uniffi!();
+pactum::setup_uniffi!();
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateCardBody {
     #[norm(trim)]
@@ -25,7 +25,7 @@ pub struct CreateCardBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct CardView {
     pub id: i64,
@@ -35,27 +35,27 @@ pub struct CardView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct CardListView {
     #[check(nested)]
     pub cards: Vec<CardView>,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct ErrorView {
     pub code: String,
     pub reason: String,
 }
 
 #[export(reply_enum = BoardReply)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(tag = "command", rename_all = "camelCase")]
 pub enum BoardCommand {
     #[reply(CardView)]
@@ -77,7 +77,7 @@ pub enum BoardCommand {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum BoardEvent {
     #[serde(rename_all = "camelCase")]
@@ -89,7 +89,7 @@ pub enum BoardEvent {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(tag = "frame", rename_all = "camelCase")]
 pub enum BoardServerFrame {
     #[serde(rename_all = "camelCase")]

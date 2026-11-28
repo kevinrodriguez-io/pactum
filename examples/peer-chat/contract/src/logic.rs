@@ -1,8 +1,8 @@
-//! Shared peer-chat business logic exported alongside the contract (outside `wire::contract!`).
+//! Shared peer-chat business logic exported alongside the contract (outside `pactum::contract!`).
 
 use std::collections::HashSet;
 
-use wire::{export, WireError};
+use pactum::{export, Error};
 
 use crate::{message_body, peer_handle};
 
@@ -32,22 +32,22 @@ pub fn validate_direct_message(
     from_peer: &str,
     to_peer: &str,
     body: &str,
-) -> Result<String, WireError> {
+) -> Result<String, Error> {
     let mut from = from_peer.to_string();
     peer_handle(&mut from)
-        .map_err(|msg| WireError::field_invalid("fromPeer", "INVALID_HANDLE", msg))?;
+        .map_err(|msg| Error::field_invalid("fromPeer", "INVALID_HANDLE", msg))?;
 
     let mut to = to_peer.to_string();
     peer_handle(&mut to)
-        .map_err(|msg| WireError::field_invalid("toPeer", "INVALID_HANDLE", msg))?;
+        .map_err(|msg| Error::field_invalid("toPeer", "INVALID_HANDLE", msg))?;
 
     if from == to {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "toPeer",
             "SELF_MESSAGE",
             "cannot send a direct message to yourself",
         ));
     }
 
-    message_body::parse(body.to_string()).map_err(WireError::from_issues)
+    message_body::parse(body.to_string()).map_err(Error::from_issues)
 }

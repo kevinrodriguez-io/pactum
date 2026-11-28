@@ -4,7 +4,7 @@ use kanban_contract::{
     encode_create_card_body, validate_card_draft, validate_card_move, wip_remaining, BoardCommand,
     BoardEvent, BoardServerFrame, CardView, CreateCardBody, Endpoint,
 };
-use wire::WireFormat;
+use pactum::Format;
 
 #[test]
 fn card_and_ws_board_roundtrip_and_openapi() {
@@ -14,10 +14,10 @@ fn card_and_ws_board_roundtrip_and_openapi() {
             column: " DOING ".into(),
             assignee: Some("  Alice_Dev ".into()),
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap();
-    let decoded = decode_create_card_body(&encoded, WireFormat::Json).unwrap();
+    let decoded = decode_create_card_body(&encoded, Format::Json).unwrap();
     assert_eq!(decoded.title, "Ship WebSocket notifications");
     assert_eq!(decoded.column, "doing");
     assert_eq!(decoded.assignee.as_deref(), Some("alice_dev"));
@@ -28,7 +28,7 @@ fn card_and_ws_board_roundtrip_and_openapi() {
             column: "todo".into(),
             assignee: Some(" @bad ".into()),
         },
-        WireFormat::Json,
+        Format::Json,
     );
     assert!(bad.is_err());
 
@@ -37,10 +37,10 @@ fn card_and_ws_board_roundtrip_and_openapi() {
             id: 42,
             column: " DONE ".into(),
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap();
-    let cmd = decode_board_command(&cmd_bytes, WireFormat::Json).unwrap();
+    let cmd = decode_board_command(&cmd_bytes, Format::Json).unwrap();
     assert_eq!(
         cmd,
         BoardCommand::MoveCard {
@@ -60,10 +60,10 @@ fn card_and_ws_board_roundtrip_and_openapi() {
                 },
             },
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap();
-    let frame = decode_board_server_frame(&frame_bytes, WireFormat::Json).unwrap();
+    let frame = decode_board_server_frame(&frame_bytes, Format::Json).unwrap();
     assert!(matches!(
         frame,
         BoardServerFrame::Event {

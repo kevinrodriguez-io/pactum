@@ -2,7 +2,7 @@
 #![allow(unexpected_cfgs)]
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, define_rule, export, WireModel};
+use pactum::{contract, define_rule, export, Model};
 
 define_rule! {
     pub rule contact_handle: String => [
@@ -22,7 +22,7 @@ pub fn not_placeholder_name(name: &str) -> bool {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateContactBody {
     #[check(rule = contact_handle)]
@@ -41,7 +41,7 @@ pub struct CreateContactBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct ContactView {
     pub id: i64,
@@ -52,25 +52,25 @@ pub struct ContactView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct ContactListView {
     #[check(nested)]
     pub contacts: Vec<ContactView>,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct ErrorView {
     pub code: String,
     pub reason: String,
     #[serde(default)]
-    pub issues: Vec<wire::FieldIssue>,
+    pub issues: Vec<pactum::FieldIssue>,
 }
 
 contract! {

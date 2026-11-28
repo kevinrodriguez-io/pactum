@@ -14,7 +14,7 @@ napi = { workspace = true }
 napi-derive = { workspace = true }
 peer-chat-contract = { path = "../contract" }
 serde_json = { workspace = true }
-wire = { workspace = true }
+pactum = { workspace = true }
 
 [build-dependencies]
 napi-build = { workspace = true }

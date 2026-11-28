@@ -1,13 +1,13 @@
 //! Group chat contract shared by Axum and every client.
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, export, WireModel};
+use pactum::{contract, export, Model};
 
 #[cfg(feature = "uniffi")]
-wire::setup_uniffi!();
+pactum::setup_uniffi!();
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateGroupBody {
     #[norm(trim, lowercase)]
@@ -22,7 +22,7 @@ pub struct CreateGroupBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct GroupView {
     pub slug: String,
     pub title: String,
@@ -30,14 +30,14 @@ pub struct GroupView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct GroupListView {
     #[check(nested)]
     pub groups: Vec<GroupView>,
 }
 
 #[export(reply_enum = GroupReply)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(tag = "command", rename_all = "camelCase")]
 pub enum GroupCommand {
     #[reply(GroupJoinedView)]
@@ -65,25 +65,25 @@ pub enum GroupCommand {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct GroupJoinedView {
     pub member: String,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct GroupMessageAck {
     pub message_id: i64,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum GroupEvent {
     #[serde(rename_all = "camelCase")]
@@ -101,7 +101,7 @@ pub enum GroupEvent {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
 #[serde(tag = "frame", rename_all = "camelCase")]
 pub enum GroupServerFrame {
     Joined { id: String, member: String },

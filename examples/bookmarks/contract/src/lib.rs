@@ -1,12 +1,12 @@
 //! Bookmark contract. Go and the browser consume the generated bindings.
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, define_rule, export, WireModel};
+use pactum::{contract, define_rule, export, Model};
 
 #[cfg(feature = "uniffi")]
-wire::setup_uniffi!();
+pactum::setup_uniffi!();
 
-/// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `wire`).
+/// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `pactum`).
 #[cfg_attr(feature = "uniffi", ::uniffi::export)]
 pub fn bookmark_domain(url: String) -> String {
     let trimmed = url.trim();
@@ -32,7 +32,7 @@ define_rule! {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct CreateBookmarkBody {
     #[norm(trim)]
     #[check(https_url, string(min = 10, max = 2048))]
@@ -47,7 +47,7 @@ pub struct CreateBookmarkBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct BookmarkView {
     pub id: i64,
     pub url: String,
@@ -57,20 +57,20 @@ pub struct BookmarkView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct BookmarkListView {
     #[check(nested)]
     pub bookmarks: Vec<BookmarkView>,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct ErrorView {
     pub code: String,
     pub reason: String,

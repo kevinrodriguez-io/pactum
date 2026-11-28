@@ -8,12 +8,12 @@ async def create_todo(user_id: int, request: Request):
     raw = await request.body()
     try:
         body = contract.decode_create_todo_body_host(raw, FORMAT)
-    except contract.WireBindError.Invalid as error:
+    except contract.PactumBindError.Invalid as error:
         payload = contract.encode_error_view_host(
             contract.ErrorView(code=error.code, reason=error.reason), FORMAT
         )
         return Response(content=payload, status_code=422, media_type="application/json")
-    except contract.WireBindError as error:
+    except contract.PactumBindError as error:
         payload = contract.encode_error_view_host(
             contract.ErrorView(code="CODEC", reason=str(error)), FORMAT
         )

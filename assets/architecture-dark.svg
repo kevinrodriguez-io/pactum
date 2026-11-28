@@ -12,7 +12,7 @@
 
   <rect x="40" y="132" width="258" height="60" rx="8" fill="#0D1117" stroke="#30363D"/>
   <text x="54" y="154" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Shared Business Logic</text>
-  <text x="54" y="176" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">*-logic · #[wire::export] fn · #[uniffi::export]</text>
+  <text x="54" y="176" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">*-logic · #[pactum::export] fn · #[uniffi::export]</text>
 
   <rect x="40" y="200" width="258" height="60" rx="8" fill="#0D1117" stroke="#30363D"/>
   <text x="54" y="222" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Codecs, Routes &amp; Schemas</text>

@@ -2,7 +2,7 @@ use contacts_contract::{
     contract_openapi_json, decode_create_contact_body, encode_create_contact_body,
     CreateContactBody,
 };
-use wire::WireFormat;
+use pactum::Format;
 
 #[test]
 fn contacts_contract_validates_and_emits_openapi() {
@@ -13,10 +13,10 @@ fn contacts_contract_validates_and_emits_openapi() {
             reach_at: "ada@example.com".into(),
             tags: vec![" Rust ".into(), "systems".into()],
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap();
-    let decoded = decode_create_contact_body(&bytes, WireFormat::Json).unwrap();
+    let decoded = decode_create_contact_body(&bytes, Format::Json).unwrap();
     assert_eq!(decoded.handle, "ada_99");
     assert_eq!(decoded.full_name, "Ada Lovelace");
     assert_eq!(decoded.tags, vec!["rust", "systems"]);
@@ -28,7 +28,7 @@ fn contacts_contract_validates_and_emits_openapi() {
             reach_at: "not-email-or-phone".into(),
             tags: vec![],
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap_err();
     assert_eq!(err.code(), "PLACEHOLDER_NAME");

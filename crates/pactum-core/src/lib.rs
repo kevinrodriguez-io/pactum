@@ -1,0 +1,31 @@
+//! Pactum codecs, errors, correlated envelopes, and contract catalog primitives.
+
+pub mod catalog;
+pub mod codec;
+pub mod envelope;
+pub mod error;
+#[cfg(feature = "json")]
+pub mod idl;
+#[cfg(feature = "json")]
+pub mod json_schema;
+pub mod path;
+pub mod peek;
+
+pub use catalog::{ContractCatalog, OperationSpec, RouteMeta};
+pub use codec::{
+    decode, decode_with, encode, encode_with, validate_model, validate_model_with, Format,
+    WireFormat,
+};
+pub use envelope::{ClientEnvelope, ServerEnvelope};
+pub use error::{Error, PactumError};
+#[cfg(feature = "json")]
+pub use idl::render_idl_json;
+#[cfg(feature = "json")]
+pub use json_schema::{
+    render_agent_tools_json, render_json_schema, render_openapi_json, RouteBinding,
+};
+pub use path::{
+    format_segments, parse_path_template, render_owned_segments, render_segments, PathSegment,
+    PathSegmentMeta, PathStyle,
+};
+pub use peek::peek_string_field;

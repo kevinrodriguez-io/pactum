@@ -1,16 +1,16 @@
 //! Multi-user todo contract. The host owns users, rows, and HTTP.
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, export, WireModel};
+use pactum::{contract, export, Model};
 
 pub mod logic;
 pub use logic::*;
 
 #[cfg(feature = "uniffi")]
-wire::setup_uniffi!();
+pactum::setup_uniffi!();
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateUserBody {
     #[norm(trim, lowercase)]
@@ -22,7 +22,7 @@ pub struct CreateUserBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct UserView {
     pub id: i64,
@@ -31,14 +31,14 @@ pub struct UserView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct UserListView {
     #[check(nested)]
     pub users: Vec<UserView>,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 #[constraint(
     self.priority != "high" || self.due_date.is_some(),
@@ -60,7 +60,7 @@ pub struct CreateTodoBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateTodoBody {
     #[norm(trim)]
@@ -74,7 +74,7 @@ pub struct UpdateTodoBody {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct TodoView {
     pub id: i64,
@@ -87,14 +87,14 @@ pub struct TodoView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct TodoListView {
     #[check(nested)]
     pub todos: Vec<TodoView>,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct ErrorView {
     pub code: String,
     pub reason: String,

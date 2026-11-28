@@ -1,6 +1,6 @@
-//! Shared Kanban business rules exported alongside the contract (outside `wire::contract!`).
+//! Shared Kanban business rules exported alongside the contract (outside `pactum::contract!`).
 
-use wire::{export, WireError};
+use pactum::{export, Error};
 
 use crate::CreateCardBody;
 
@@ -17,7 +17,7 @@ pub fn validate_card_draft(
     column: &str,
     assignee: Option<String>,
     doing_count: u32,
-) -> Result<CreateCardBody, WireError> {
+) -> Result<CreateCardBody, Error> {
     let (title, column, assignee) =
         kanban_logic::validate_new_card(title, column, assignee, doing_count)?;
     Ok(CreateCardBody {
@@ -34,7 +34,7 @@ pub fn validate_card_move(
     to_column: &str,
     assignee: Option<String>,
     doing_count: u32,
-) -> Result<String, WireError> {
+) -> Result<String, Error> {
     kanban_logic::validate_card_move(from_column, to_column, assignee, doing_count)
 }
 

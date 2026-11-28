@@ -4,7 +4,7 @@ Combines **HTTP** (`GET/POST /api/cards`, `DELETE /api/cards/{id}`), **WebSocket
 
 ## Shared Business Logic (`kanban-logic`)
 
-`examples/kanban/logic` lives **outside** `wire::contract!` and defines pure, zero-IO Kanban policies reused identically by `kanban-contract`, ASP.NET Core (C# UniFFI), and React (WASM2):
+`examples/kanban/logic` lives **outside** `pactum::contract!` and defines pure, zero-IO Kanban policies reused identically by `kanban-contract`, ASP.NET Core (C# UniFFI), and React (WASM2):
 
 - **WIP limit (`DOING_WIP_LIMIT = 3`):** `wip_remaining(doing_count)` computes open capacity and blocks creating or moving a 4th card into `doing` (`WIP_LIMIT_REACHED`).
 - **Ownership policy:** Cards created in or moved to `doing` require an assignee (`ASSIGNEE_REQUIRED`).

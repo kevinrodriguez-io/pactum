@@ -371,7 +371,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_bookmark_domain()
 		})
-		if checksum != 29792 {
+		if checksum != 5229 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_bookmark_domain: UniFFI API checksum mismatch")
 		}
@@ -380,7 +380,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host()
 		})
-		if checksum != 24849 {
+		if checksum != 18558 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host: UniFFI API checksum mismatch")
 		}
@@ -389,7 +389,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_decode_bookmark_view_host()
 		})
-		if checksum != 43160 {
+		if checksum != 50445 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_decode_bookmark_view_host: UniFFI API checksum mismatch")
 		}
@@ -398,7 +398,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_decode_create_bookmark_body_host()
 		})
-		if checksum != 38556 {
+		if checksum != 53453 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_decode_create_bookmark_body_host: UniFFI API checksum mismatch")
 		}
@@ -407,7 +407,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_decode_error_view_host()
 		})
-		if checksum != 61868 {
+		if checksum != 50613 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_decode_error_view_host: UniFFI API checksum mismatch")
 		}
@@ -416,7 +416,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_decode_ok_view_host()
 		})
-		if checksum != 4847 {
+		if checksum != 58203 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_decode_ok_view_host: UniFFI API checksum mismatch")
 		}
@@ -425,7 +425,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_encode_bookmark_list_view_host()
 		})
-		if checksum != 30061 {
+		if checksum != 3468 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_encode_bookmark_list_view_host: UniFFI API checksum mismatch")
 		}
@@ -434,7 +434,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_encode_bookmark_view_host()
 		})
-		if checksum != 15406 {
+		if checksum != 3412 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_encode_bookmark_view_host: UniFFI API checksum mismatch")
 		}
@@ -443,7 +443,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_encode_create_bookmark_body_host()
 		})
-		if checksum != 26230 {
+		if checksum != 32751 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_encode_create_bookmark_body_host: UniFFI API checksum mismatch")
 		}
@@ -452,7 +452,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_encode_error_view_host()
 		})
-		if checksum != 43185 {
+		if checksum != 53270 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_encode_error_view_host: UniFFI API checksum mismatch")
 		}
@@ -461,7 +461,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_encode_ok_view_host()
 		})
-		if checksum != 24274 {
+		if checksum != 40379 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_encode_ok_view_host: UniFFI API checksum mismatch")
 		}
@@ -470,7 +470,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_contract_agent_tools_json_host()
 		})
-		if checksum != 55203 {
+		if checksum != 34340 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_contract_agent_tools_json_host: UniFFI API checksum mismatch")
 		}
@@ -479,7 +479,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_contract_idl_json_host()
 		})
-		if checksum != 46317 {
+		if checksum != 54026 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_contract_idl_json_host: UniFFI API checksum mismatch")
 		}
@@ -488,7 +488,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_contract_json_schema_host()
 		})
-		if checksum != 36717 {
+		if checksum != 19651 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_contract_json_schema_host: UniFFI API checksum mismatch")
 		}
@@ -497,7 +497,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_contract_openapi_json_host()
 		})
-		if checksum != 53391 {
+		if checksum != 19048 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_contract_openapi_json_host: UniFFI API checksum mismatch")
 		}
@@ -506,7 +506,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_contract_operations_host()
 		})
-		if checksum != 46330 {
+		if checksum != 31532 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_contract_operations_host: UniFFI API checksum mismatch")
 		}
@@ -515,7 +515,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_format_path()
 		})
-		if checksum != 23867 {
+		if checksum != 25491 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_format_path: UniFFI API checksum mismatch")
 		}
@@ -524,7 +524,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_route_of()
 		})
-		if checksum != 31303 {
+		if checksum != 13138 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_route_of: UniFFI API checksum mismatch")
 		}
@@ -533,7 +533,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_route_with()
 		})
-		if checksum != 44525 {
+		if checksum != 42176 {
 			// If this happens try cleaning and rebuilding your project
 			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_route_with: UniFFI API checksum mismatch")
 		}
@@ -1002,140 +1002,140 @@ func (_ FfiDestroyerOkView) Destroy(value OkView) {
 }
 
 // Discoverable command entry exposed over UniFFI.
-type WireCommandSpec struct {
+type PactumCommandSpec struct {
 	Name       string
 	Reply      string
-	Fields     []WireFieldSchema
-	Invariants []WireInvariantSpec
+	Fields     []PactumFieldSchema
+	Invariants []PactumInvariantSpec
 }
 
-func (r *WireCommandSpec) Destroy() {
+func (r *PactumCommandSpec) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Name)
 	FfiDestroyerString{}.Destroy(r.Reply)
-	FfiDestroyerSequenceWireFieldSchema{}.Destroy(r.Fields)
-	FfiDestroyerSequenceWireInvariantSpec{}.Destroy(r.Invariants)
+	FfiDestroyerSequencePactumFieldSchema{}.Destroy(r.Fields)
+	FfiDestroyerSequencePactumInvariantSpec{}.Destroy(r.Invariants)
 }
 
-type FfiConverterWireCommandSpec struct{}
+type FfiConverterPactumCommandSpec struct{}
 
-var FfiConverterWireCommandSpecINSTANCE = FfiConverterWireCommandSpec{}
+var FfiConverterPactumCommandSpecINSTANCE = FfiConverterPactumCommandSpec{}
 
-func (c FfiConverterWireCommandSpec) Lift(rb RustBufferI) WireCommandSpec {
-	return LiftFromRustBuffer[WireCommandSpec](c, rb)
+func (c FfiConverterPactumCommandSpec) Lift(rb RustBufferI) PactumCommandSpec {
+	return LiftFromRustBuffer[PactumCommandSpec](c, rb)
 }
 
-func (c FfiConverterWireCommandSpec) Read(reader io.Reader) WireCommandSpec {
-	return WireCommandSpec{
+func (c FfiConverterPactumCommandSpec) Read(reader io.Reader) PactumCommandSpec {
+	return PactumCommandSpec{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterSequenceWireFieldSchemaINSTANCE.Read(reader),
-		FfiConverterSequenceWireInvariantSpecINSTANCE.Read(reader),
+		FfiConverterSequencePactumFieldSchemaINSTANCE.Read(reader),
+		FfiConverterSequencePactumInvariantSpecINSTANCE.Read(reader),
 	}
 }
 
-func (c FfiConverterWireCommandSpec) Lower(value WireCommandSpec) C.RustBuffer {
-	return LowerIntoRustBuffer[WireCommandSpec](c, value)
+func (c FfiConverterPactumCommandSpec) Lower(value PactumCommandSpec) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumCommandSpec](c, value)
 }
 
-func (c FfiConverterWireCommandSpec) LowerExternal(value WireCommandSpec) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireCommandSpec](c, value))
+func (c FfiConverterPactumCommandSpec) LowerExternal(value PactumCommandSpec) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumCommandSpec](c, value))
 }
 
-func (c FfiConverterWireCommandSpec) Write(writer io.Writer, value WireCommandSpec) {
+func (c FfiConverterPactumCommandSpec) Write(writer io.Writer, value PactumCommandSpec) {
 	FfiConverterStringINSTANCE.Write(writer, value.Name)
 	FfiConverterStringINSTANCE.Write(writer, value.Reply)
-	FfiConverterSequenceWireFieldSchemaINSTANCE.Write(writer, value.Fields)
-	FfiConverterSequenceWireInvariantSpecINSTANCE.Write(writer, value.Invariants)
+	FfiConverterSequencePactumFieldSchemaINSTANCE.Write(writer, value.Fields)
+	FfiConverterSequencePactumInvariantSpecINSTANCE.Write(writer, value.Invariants)
 }
 
-type FfiDestroyerWireCommandSpec struct{}
+type FfiDestroyerPactumCommandSpec struct{}
 
-func (_ FfiDestroyerWireCommandSpec) Destroy(value WireCommandSpec) {
+func (_ FfiDestroyerPactumCommandSpec) Destroy(value PactumCommandSpec) {
 	value.Destroy()
 }
 
 // Discoverable field schema exposed over UniFFI.
-type WireFieldSchema struct {
+type PactumFieldSchema struct {
 	Name        string
 	TypeName    string
 	Optional    bool
 	Normalizers []string
-	Invariants  []WireInvariantSpec
+	Invariants  []PactumInvariantSpec
 }
 
-func (r *WireFieldSchema) Destroy() {
+func (r *PactumFieldSchema) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Name)
 	FfiDestroyerString{}.Destroy(r.TypeName)
 	FfiDestroyerBool{}.Destroy(r.Optional)
 	FfiDestroyerSequenceString{}.Destroy(r.Normalizers)
-	FfiDestroyerSequenceWireInvariantSpec{}.Destroy(r.Invariants)
+	FfiDestroyerSequencePactumInvariantSpec{}.Destroy(r.Invariants)
 }
 
-type FfiConverterWireFieldSchema struct{}
+type FfiConverterPactumFieldSchema struct{}
 
-var FfiConverterWireFieldSchemaINSTANCE = FfiConverterWireFieldSchema{}
+var FfiConverterPactumFieldSchemaINSTANCE = FfiConverterPactumFieldSchema{}
 
-func (c FfiConverterWireFieldSchema) Lift(rb RustBufferI) WireFieldSchema {
-	return LiftFromRustBuffer[WireFieldSchema](c, rb)
+func (c FfiConverterPactumFieldSchema) Lift(rb RustBufferI) PactumFieldSchema {
+	return LiftFromRustBuffer[PactumFieldSchema](c, rb)
 }
 
-func (c FfiConverterWireFieldSchema) Read(reader io.Reader) WireFieldSchema {
-	return WireFieldSchema{
+func (c FfiConverterPactumFieldSchema) Read(reader io.Reader) PactumFieldSchema {
+	return PactumFieldSchema{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterSequenceStringINSTANCE.Read(reader),
-		FfiConverterSequenceWireInvariantSpecINSTANCE.Read(reader),
+		FfiConverterSequencePactumInvariantSpecINSTANCE.Read(reader),
 	}
 }
 
-func (c FfiConverterWireFieldSchema) Lower(value WireFieldSchema) C.RustBuffer {
-	return LowerIntoRustBuffer[WireFieldSchema](c, value)
+func (c FfiConverterPactumFieldSchema) Lower(value PactumFieldSchema) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumFieldSchema](c, value)
 }
 
-func (c FfiConverterWireFieldSchema) LowerExternal(value WireFieldSchema) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireFieldSchema](c, value))
+func (c FfiConverterPactumFieldSchema) LowerExternal(value PactumFieldSchema) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumFieldSchema](c, value))
 }
 
-func (c FfiConverterWireFieldSchema) Write(writer io.Writer, value WireFieldSchema) {
+func (c FfiConverterPactumFieldSchema) Write(writer io.Writer, value PactumFieldSchema) {
 	FfiConverterStringINSTANCE.Write(writer, value.Name)
 	FfiConverterStringINSTANCE.Write(writer, value.TypeName)
 	FfiConverterBoolINSTANCE.Write(writer, value.Optional)
 	FfiConverterSequenceStringINSTANCE.Write(writer, value.Normalizers)
-	FfiConverterSequenceWireInvariantSpecINSTANCE.Write(writer, value.Invariants)
+	FfiConverterSequencePactumInvariantSpecINSTANCE.Write(writer, value.Invariants)
 }
 
-type FfiDestroyerWireFieldSchema struct{}
+type FfiDestroyerPactumFieldSchema struct{}
 
-func (_ FfiDestroyerWireFieldSchema) Destroy(value WireFieldSchema) {
+func (_ FfiDestroyerPactumFieldSchema) Destroy(value PactumFieldSchema) {
 	value.Destroy()
 }
 
 // Discoverable invariant spec exposed over UniFFI.
-type WireInvariantSpec struct {
+type PactumInvariantSpec struct {
 	Code   string
 	Field  *string
 	Kind   string
 	Detail string
 }
 
-func (r *WireInvariantSpec) Destroy() {
+func (r *PactumInvariantSpec) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Code)
 	FfiDestroyerOptionalString{}.Destroy(r.Field)
 	FfiDestroyerString{}.Destroy(r.Kind)
 	FfiDestroyerString{}.Destroy(r.Detail)
 }
 
-type FfiConverterWireInvariantSpec struct{}
+type FfiConverterPactumInvariantSpec struct{}
 
-var FfiConverterWireInvariantSpecINSTANCE = FfiConverterWireInvariantSpec{}
+var FfiConverterPactumInvariantSpecINSTANCE = FfiConverterPactumInvariantSpec{}
 
-func (c FfiConverterWireInvariantSpec) Lift(rb RustBufferI) WireInvariantSpec {
-	return LiftFromRustBuffer[WireInvariantSpec](c, rb)
+func (c FfiConverterPactumInvariantSpec) Lift(rb RustBufferI) PactumInvariantSpec {
+	return LiftFromRustBuffer[PactumInvariantSpec](c, rb)
 }
 
-func (c FfiConverterWireInvariantSpec) Read(reader io.Reader) WireInvariantSpec {
-	return WireInvariantSpec{
+func (c FfiConverterPactumInvariantSpec) Read(reader io.Reader) PactumInvariantSpec {
+	return PactumInvariantSpec{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
@@ -1143,78 +1143,78 @@ func (c FfiConverterWireInvariantSpec) Read(reader io.Reader) WireInvariantSpec 
 	}
 }
 
-func (c FfiConverterWireInvariantSpec) Lower(value WireInvariantSpec) C.RustBuffer {
-	return LowerIntoRustBuffer[WireInvariantSpec](c, value)
+func (c FfiConverterPactumInvariantSpec) Lower(value PactumInvariantSpec) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumInvariantSpec](c, value)
 }
 
-func (c FfiConverterWireInvariantSpec) LowerExternal(value WireInvariantSpec) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireInvariantSpec](c, value))
+func (c FfiConverterPactumInvariantSpec) LowerExternal(value PactumInvariantSpec) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumInvariantSpec](c, value))
 }
 
-func (c FfiConverterWireInvariantSpec) Write(writer io.Writer, value WireInvariantSpec) {
+func (c FfiConverterPactumInvariantSpec) Write(writer io.Writer, value PactumInvariantSpec) {
 	FfiConverterStringINSTANCE.Write(writer, value.Code)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Field)
 	FfiConverterStringINSTANCE.Write(writer, value.Kind)
 	FfiConverterStringINSTANCE.Write(writer, value.Detail)
 }
 
-type FfiDestroyerWireInvariantSpec struct{}
+type FfiDestroyerPactumInvariantSpec struct{}
 
-func (_ FfiDestroyerWireInvariantSpec) Destroy(value WireInvariantSpec) {
+func (_ FfiDestroyerPactumInvariantSpec) Destroy(value PactumInvariantSpec) {
 	value.Destroy()
 }
 
 // One field or cross-field invariant failure exposed over UniFFI.
-type WireIssue struct {
+type PactumIssue struct {
 	Field  string
 	Code   string
 	Reason string
 }
 
-func (r *WireIssue) Destroy() {
+func (r *PactumIssue) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Field)
 	FfiDestroyerString{}.Destroy(r.Code)
 	FfiDestroyerString{}.Destroy(r.Reason)
 }
 
-type FfiConverterWireIssue struct{}
+type FfiConverterPactumIssue struct{}
 
-var FfiConverterWireIssueINSTANCE = FfiConverterWireIssue{}
+var FfiConverterPactumIssueINSTANCE = FfiConverterPactumIssue{}
 
-func (c FfiConverterWireIssue) Lift(rb RustBufferI) WireIssue {
-	return LiftFromRustBuffer[WireIssue](c, rb)
+func (c FfiConverterPactumIssue) Lift(rb RustBufferI) PactumIssue {
+	return LiftFromRustBuffer[PactumIssue](c, rb)
 }
 
-func (c FfiConverterWireIssue) Read(reader io.Reader) WireIssue {
-	return WireIssue{
+func (c FfiConverterPactumIssue) Read(reader io.Reader) PactumIssue {
+	return PactumIssue{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 	}
 }
 
-func (c FfiConverterWireIssue) Lower(value WireIssue) C.RustBuffer {
-	return LowerIntoRustBuffer[WireIssue](c, value)
+func (c FfiConverterPactumIssue) Lower(value PactumIssue) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumIssue](c, value)
 }
 
-func (c FfiConverterWireIssue) LowerExternal(value WireIssue) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireIssue](c, value))
+func (c FfiConverterPactumIssue) LowerExternal(value PactumIssue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumIssue](c, value))
 }
 
-func (c FfiConverterWireIssue) Write(writer io.Writer, value WireIssue) {
+func (c FfiConverterPactumIssue) Write(writer io.Writer, value PactumIssue) {
 	FfiConverterStringINSTANCE.Write(writer, value.Field)
 	FfiConverterStringINSTANCE.Write(writer, value.Code)
 	FfiConverterStringINSTANCE.Write(writer, value.Reason)
 }
 
-type FfiDestroyerWireIssue struct{}
+type FfiDestroyerPactumIssue struct{}
 
-func (_ FfiDestroyerWireIssue) Destroy(value WireIssue) {
+func (_ FfiDestroyerPactumIssue) Destroy(value PactumIssue) {
 	value.Destroy()
 }
 
 // Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
-type WireOperationSpec struct {
+type PactumOperationSpec struct {
 	Name     string
 	Body     *string
 	Response string
@@ -1223,7 +1223,7 @@ type WireOperationSpec struct {
 	Status   *uint16
 }
 
-func (r *WireOperationSpec) Destroy() {
+func (r *PactumOperationSpec) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Name)
 	FfiDestroyerOptionalString{}.Destroy(r.Body)
 	FfiDestroyerString{}.Destroy(r.Response)
@@ -1232,16 +1232,16 @@ func (r *WireOperationSpec) Destroy() {
 	FfiDestroyerOptionalUint16{}.Destroy(r.Status)
 }
 
-type FfiConverterWireOperationSpec struct{}
+type FfiConverterPactumOperationSpec struct{}
 
-var FfiConverterWireOperationSpecINSTANCE = FfiConverterWireOperationSpec{}
+var FfiConverterPactumOperationSpecINSTANCE = FfiConverterPactumOperationSpec{}
 
-func (c FfiConverterWireOperationSpec) Lift(rb RustBufferI) WireOperationSpec {
-	return LiftFromRustBuffer[WireOperationSpec](c, rb)
+func (c FfiConverterPactumOperationSpec) Lift(rb RustBufferI) PactumOperationSpec {
+	return LiftFromRustBuffer[PactumOperationSpec](c, rb)
 }
 
-func (c FfiConverterWireOperationSpec) Read(reader io.Reader) WireOperationSpec {
-	return WireOperationSpec{
+func (c FfiConverterPactumOperationSpec) Read(reader io.Reader) PactumOperationSpec {
+	return PactumOperationSpec{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
@@ -1251,15 +1251,15 @@ func (c FfiConverterWireOperationSpec) Read(reader io.Reader) WireOperationSpec 
 	}
 }
 
-func (c FfiConverterWireOperationSpec) Lower(value WireOperationSpec) C.RustBuffer {
-	return LowerIntoRustBuffer[WireOperationSpec](c, value)
+func (c FfiConverterPactumOperationSpec) Lower(value PactumOperationSpec) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumOperationSpec](c, value)
 }
 
-func (c FfiConverterWireOperationSpec) LowerExternal(value WireOperationSpec) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireOperationSpec](c, value))
+func (c FfiConverterPactumOperationSpec) LowerExternal(value PactumOperationSpec) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumOperationSpec](c, value))
 }
 
-func (c FfiConverterWireOperationSpec) Write(writer io.Writer, value WireOperationSpec) {
+func (c FfiConverterPactumOperationSpec) Write(writer io.Writer, value PactumOperationSpec) {
 	FfiConverterStringINSTANCE.Write(writer, value.Name)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Body)
 	FfiConverterStringINSTANCE.Write(writer, value.Response)
@@ -1268,74 +1268,74 @@ func (c FfiConverterWireOperationSpec) Write(writer io.Writer, value WireOperati
 	FfiConverterOptionalUint16INSTANCE.Write(writer, value.Status)
 }
 
-type FfiDestroyerWireOperationSpec struct{}
+type FfiDestroyerPactumOperationSpec struct{}
 
-func (_ FfiDestroyerWireOperationSpec) Destroy(value WireOperationSpec) {
+func (_ FfiDestroyerPactumOperationSpec) Destroy(value PactumOperationSpec) {
 	value.Destroy()
 }
 
 // Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
-type WireRoute struct {
+type PactumRoute struct {
 	Name      string
 	Method    string
 	Path      string
 	Pattern   string
 	Status    uint16
 	ColonPath string
-	Segments  []WirePathSegment
+	Segments  []PactumPathSegment
 }
 
-func (r *WireRoute) Destroy() {
+func (r *PactumRoute) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Name)
 	FfiDestroyerString{}.Destroy(r.Method)
 	FfiDestroyerString{}.Destroy(r.Path)
 	FfiDestroyerString{}.Destroy(r.Pattern)
 	FfiDestroyerUint16{}.Destroy(r.Status)
 	FfiDestroyerString{}.Destroy(r.ColonPath)
-	FfiDestroyerSequenceWirePathSegment{}.Destroy(r.Segments)
+	FfiDestroyerSequencePactumPathSegment{}.Destroy(r.Segments)
 }
 
-type FfiConverterWireRoute struct{}
+type FfiConverterPactumRoute struct{}
 
-var FfiConverterWireRouteINSTANCE = FfiConverterWireRoute{}
+var FfiConverterPactumRouteINSTANCE = FfiConverterPactumRoute{}
 
-func (c FfiConverterWireRoute) Lift(rb RustBufferI) WireRoute {
-	return LiftFromRustBuffer[WireRoute](c, rb)
+func (c FfiConverterPactumRoute) Lift(rb RustBufferI) PactumRoute {
+	return LiftFromRustBuffer[PactumRoute](c, rb)
 }
 
-func (c FfiConverterWireRoute) Read(reader io.Reader) WireRoute {
-	return WireRoute{
+func (c FfiConverterPactumRoute) Read(reader io.Reader) PactumRoute {
+	return PactumRoute{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint16INSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterSequenceWirePathSegmentINSTANCE.Read(reader),
+		FfiConverterSequencePactumPathSegmentINSTANCE.Read(reader),
 	}
 }
 
-func (c FfiConverterWireRoute) Lower(value WireRoute) C.RustBuffer {
-	return LowerIntoRustBuffer[WireRoute](c, value)
+func (c FfiConverterPactumRoute) Lower(value PactumRoute) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumRoute](c, value)
 }
 
-func (c FfiConverterWireRoute) LowerExternal(value WireRoute) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WireRoute](c, value))
+func (c FfiConverterPactumRoute) LowerExternal(value PactumRoute) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumRoute](c, value))
 }
 
-func (c FfiConverterWireRoute) Write(writer io.Writer, value WireRoute) {
+func (c FfiConverterPactumRoute) Write(writer io.Writer, value PactumRoute) {
 	FfiConverterStringINSTANCE.Write(writer, value.Name)
 	FfiConverterStringINSTANCE.Write(writer, value.Method)
 	FfiConverterStringINSTANCE.Write(writer, value.Path)
 	FfiConverterStringINSTANCE.Write(writer, value.Pattern)
 	FfiConverterUint16INSTANCE.Write(writer, value.Status)
 	FfiConverterStringINSTANCE.Write(writer, value.ColonPath)
-	FfiConverterSequenceWirePathSegmentINSTANCE.Write(writer, value.Segments)
+	FfiConverterSequencePactumPathSegmentINSTANCE.Write(writer, value.Segments)
 }
 
-type FfiDestroyerWireRoute struct{}
+type FfiDestroyerPactumRoute struct{}
 
-func (_ FfiDestroyerWireRoute) Destroy(value WireRoute) {
+func (_ FfiDestroyerPactumRoute) Destroy(value PactumRoute) {
 	value.Destroy()
 }
 
@@ -1375,7 +1375,7 @@ type FfiDestroyerEndpoint struct{}
 func (_ FfiDestroyerEndpoint) Destroy(value Endpoint) {
 }
 
-// Host-facing codec selector. Converts into [`wire::WireFormat`].
+// Host-facing codec selector. Converts into [`pactum::Format`].
 type HostFormat uint
 
 const (
@@ -1413,13 +1413,13 @@ func (_ FfiDestroyerHostFormat) Destroy(value HostFormat) {
 }
 
 // Rich structured error exposed across UniFFI (preserves machine code and field issues).
-type WireBindError struct {
+type PactumBindError struct {
 	err error
 }
 
-// Convenience method to turn *WireBindError into error
+// Convenience method to turn *PactumBindError into error
 // Avoiding treating nil pointer as non nil error interface
-func (err *WireBindError) AsError() error {
+func (err *PactumBindError) AsError() error {
 	if err == nil {
 		return nil
 	} else {
@@ -1427,44 +1427,44 @@ func (err *WireBindError) AsError() error {
 	}
 }
 
-func (err WireBindError) Error() string {
-	return fmt.Sprintf("WireBindError: %s", err.err.Error())
+func (err PactumBindError) Error() string {
+	return fmt.Sprintf("PactumBindError: %s", err.err.Error())
 }
 
-func (err WireBindError) Unwrap() error {
+func (err PactumBindError) Unwrap() error {
 	return err.err
 }
 
 // Err* are used for checking error type with `errors.Is`
-var ErrWireBindErrorFrameTooLarge = fmt.Errorf("WireBindErrorFrameTooLarge")
-var ErrWireBindErrorCodec = fmt.Errorf("WireBindErrorCodec")
-var ErrWireBindErrorInvalid = fmt.Errorf("WireBindErrorInvalid")
+var ErrPactumBindErrorFrameTooLarge = fmt.Errorf("PactumBindErrorFrameTooLarge")
+var ErrPactumBindErrorCodec = fmt.Errorf("PactumBindErrorCodec")
+var ErrPactumBindErrorInvalid = fmt.Errorf("PactumBindErrorInvalid")
 
 // Variant structs
-type WireBindErrorFrameTooLarge struct {
+type PactumBindErrorFrameTooLarge struct {
 	Reason        string
 	MaxFrameBytes uint64
 	ActualBytes   uint64
 }
 
-func NewWireBindErrorFrameTooLarge(
+func NewPactumBindErrorFrameTooLarge(
 	reason string,
 	maxFrameBytes uint64,
 	actualBytes uint64,
-) *WireBindError {
-	return &WireBindError{err: &WireBindErrorFrameTooLarge{
+) *PactumBindError {
+	return &PactumBindError{err: &PactumBindErrorFrameTooLarge{
 		Reason:        reason,
 		MaxFrameBytes: maxFrameBytes,
 		ActualBytes:   actualBytes}}
 }
 
-func (e WireBindErrorFrameTooLarge) destroy() {
+func (e PactumBindErrorFrameTooLarge) destroy() {
 	FfiDestroyerString{}.Destroy(e.Reason)
 	FfiDestroyerUint64{}.Destroy(e.MaxFrameBytes)
 	FfiDestroyerUint64{}.Destroy(e.ActualBytes)
 }
 
-func (err WireBindErrorFrameTooLarge) Error() string {
+func (err PactumBindErrorFrameTooLarge) Error() string {
 	return fmt.Sprint("FrameTooLarge",
 		": ",
 
@@ -1479,26 +1479,26 @@ func (err WireBindErrorFrameTooLarge) Error() string {
 	)
 }
 
-func (self WireBindErrorFrameTooLarge) Is(target error) bool {
-	return target == ErrWireBindErrorFrameTooLarge
+func (self PactumBindErrorFrameTooLarge) Is(target error) bool {
+	return target == ErrPactumBindErrorFrameTooLarge
 }
 
-type WireBindErrorCodec struct {
+type PactumBindErrorCodec struct {
 	Reason string
 }
 
-func NewWireBindErrorCodec(
+func NewPactumBindErrorCodec(
 	reason string,
-) *WireBindError {
-	return &WireBindError{err: &WireBindErrorCodec{
+) *PactumBindError {
+	return &PactumBindError{err: &PactumBindErrorCodec{
 		Reason: reason}}
 }
 
-func (e WireBindErrorCodec) destroy() {
+func (e PactumBindErrorCodec) destroy() {
 	FfiDestroyerString{}.Destroy(e.Reason)
 }
 
-func (err WireBindErrorCodec) Error() string {
+func (err PactumBindErrorCodec) Error() string {
 	return fmt.Sprint("Codec",
 		": ",
 
@@ -1507,34 +1507,34 @@ func (err WireBindErrorCodec) Error() string {
 	)
 }
 
-func (self WireBindErrorCodec) Is(target error) bool {
-	return target == ErrWireBindErrorCodec
+func (self PactumBindErrorCodec) Is(target error) bool {
+	return target == ErrPactumBindErrorCodec
 }
 
-type WireBindErrorInvalid struct {
+type PactumBindErrorInvalid struct {
 	Code   string
 	Reason string
-	Issues []WireIssue
+	Issues []PactumIssue
 }
 
-func NewWireBindErrorInvalid(
+func NewPactumBindErrorInvalid(
 	code string,
 	reason string,
-	issues []WireIssue,
-) *WireBindError {
-	return &WireBindError{err: &WireBindErrorInvalid{
+	issues []PactumIssue,
+) *PactumBindError {
+	return &PactumBindError{err: &PactumBindErrorInvalid{
 		Code:   code,
 		Reason: reason,
 		Issues: issues}}
 }
 
-func (e WireBindErrorInvalid) destroy() {
+func (e PactumBindErrorInvalid) destroy() {
 	FfiDestroyerString{}.Destroy(e.Code)
 	FfiDestroyerString{}.Destroy(e.Reason)
-	FfiDestroyerSequenceWireIssue{}.Destroy(e.Issues)
+	FfiDestroyerSequencePactumIssue{}.Destroy(e.Issues)
 }
 
-func (err WireBindErrorInvalid) Error() string {
+func (err PactumBindErrorInvalid) Error() string {
 	return fmt.Sprint("Invalid",
 		": ",
 
@@ -1549,214 +1549,214 @@ func (err WireBindErrorInvalid) Error() string {
 	)
 }
 
-func (self WireBindErrorInvalid) Is(target error) bool {
-	return target == ErrWireBindErrorInvalid
+func (self PactumBindErrorInvalid) Is(target error) bool {
+	return target == ErrPactumBindErrorInvalid
 }
 
-type FfiConverterWireBindError struct{}
+type FfiConverterPactumBindError struct{}
 
-var FfiConverterWireBindErrorINSTANCE = FfiConverterWireBindError{}
+var FfiConverterPactumBindErrorINSTANCE = FfiConverterPactumBindError{}
 
-func (c FfiConverterWireBindError) Lift(eb RustBufferI) *WireBindError {
-	return LiftFromRustBuffer[*WireBindError](c, eb)
+func (c FfiConverterPactumBindError) Lift(eb RustBufferI) *PactumBindError {
+	return LiftFromRustBuffer[*PactumBindError](c, eb)
 }
 
-func (c FfiConverterWireBindError) Lower(value *WireBindError) C.RustBuffer {
-	return LowerIntoRustBuffer[*WireBindError](c, value)
+func (c FfiConverterPactumBindError) Lower(value *PactumBindError) C.RustBuffer {
+	return LowerIntoRustBuffer[*PactumBindError](c, value)
 }
 
-func (c FfiConverterWireBindError) LowerExternal(value *WireBindError) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[*WireBindError](c, value))
+func (c FfiConverterPactumBindError) LowerExternal(value *PactumBindError) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PactumBindError](c, value))
 }
 
-func (c FfiConverterWireBindError) Read(reader io.Reader) *WireBindError {
+func (c FfiConverterPactumBindError) Read(reader io.Reader) *PactumBindError {
 	errorID := readUint32(reader)
 
 	switch errorID {
 	case 1:
-		return &WireBindError{&WireBindErrorFrameTooLarge{
+		return &PactumBindError{&PactumBindErrorFrameTooLarge{
 			Reason:        FfiConverterStringINSTANCE.Read(reader),
 			MaxFrameBytes: FfiConverterUint64INSTANCE.Read(reader),
 			ActualBytes:   FfiConverterUint64INSTANCE.Read(reader),
 		}}
 	case 2:
-		return &WireBindError{&WireBindErrorCodec{
+		return &PactumBindError{&PactumBindErrorCodec{
 			Reason: FfiConverterStringINSTANCE.Read(reader),
 		}}
 	case 3:
-		return &WireBindError{&WireBindErrorInvalid{
+		return &PactumBindError{&PactumBindErrorInvalid{
 			Code:   FfiConverterStringINSTANCE.Read(reader),
 			Reason: FfiConverterStringINSTANCE.Read(reader),
-			Issues: FfiConverterSequenceWireIssueINSTANCE.Read(reader),
+			Issues: FfiConverterSequencePactumIssueINSTANCE.Read(reader),
 		}}
 	default:
-		panic(fmt.Sprintf("Unknown error code %d in FfiConverterWireBindError.Read()", errorID))
+		panic(fmt.Sprintf("Unknown error code %d in FfiConverterPactumBindError.Read()", errorID))
 	}
 }
 
-func (c FfiConverterWireBindError) Write(writer io.Writer, value *WireBindError) {
+func (c FfiConverterPactumBindError) Write(writer io.Writer, value *PactumBindError) {
 	switch variantValue := value.err.(type) {
-	case *WireBindErrorFrameTooLarge:
+	case *PactumBindErrorFrameTooLarge:
 		writeInt32(writer, 1)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Reason)
 		FfiConverterUint64INSTANCE.Write(writer, variantValue.MaxFrameBytes)
 		FfiConverterUint64INSTANCE.Write(writer, variantValue.ActualBytes)
-	case *WireBindErrorCodec:
+	case *PactumBindErrorCodec:
 		writeInt32(writer, 2)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Reason)
-	case *WireBindErrorInvalid:
+	case *PactumBindErrorInvalid:
 		writeInt32(writer, 3)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Code)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Reason)
-		FfiConverterSequenceWireIssueINSTANCE.Write(writer, variantValue.Issues)
+		FfiConverterSequencePactumIssueINSTANCE.Write(writer, variantValue.Issues)
 	default:
 		_ = variantValue
-		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterWireBindError.Write", value))
+		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterPactumBindError.Write", value))
 	}
 }
 
-type FfiDestroyerWireBindError struct{}
+type FfiDestroyerPactumBindError struct{}
 
-func (_ FfiDestroyerWireBindError) Destroy(value *WireBindError) {
+func (_ FfiDestroyerPactumBindError) Destroy(value *PactumBindError) {
 	switch variantValue := value.err.(type) {
-	case WireBindErrorFrameTooLarge:
+	case PactumBindErrorFrameTooLarge:
 		variantValue.destroy()
-	case WireBindErrorCodec:
+	case PactumBindErrorCodec:
 		variantValue.destroy()
-	case WireBindErrorInvalid:
+	case PactumBindErrorInvalid:
 		variantValue.destroy()
 	default:
 		_ = variantValue
-		panic(fmt.Sprintf("invalid error value `%v` in FfiDestroyerWireBindError.Destroy", value))
+		panic(fmt.Sprintf("invalid error value `%v` in FfiDestroyerPactumBindError.Destroy", value))
 	}
 }
 
 // Parsed path segment AST exposed over UniFFI for custom router adapters.
-type WirePathSegment interface {
+type PactumPathSegment interface {
 	Destroy()
 }
-type WirePathSegmentStatic struct {
+type PactumPathSegmentStatic struct {
 	Value string
 }
 
-func (e WirePathSegmentStatic) Destroy() {
+func (e PactumPathSegmentStatic) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Value)
 }
 
-type WirePathSegmentParam struct {
+type PactumPathSegmentParam struct {
 	Name string
 }
 
-func (e WirePathSegmentParam) Destroy() {
+func (e PactumPathSegmentParam) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Name)
 }
 
-type WirePathSegmentWildcard struct {
+type PactumPathSegmentWildcard struct {
 	Name string
 }
 
-func (e WirePathSegmentWildcard) Destroy() {
+func (e PactumPathSegmentWildcard) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Name)
 }
 
-type FfiConverterWirePathSegment struct{}
+type FfiConverterPactumPathSegment struct{}
 
-var FfiConverterWirePathSegmentINSTANCE = FfiConverterWirePathSegment{}
+var FfiConverterPactumPathSegmentINSTANCE = FfiConverterPactumPathSegment{}
 
-func (c FfiConverterWirePathSegment) Lift(rb RustBufferI) WirePathSegment {
-	return LiftFromRustBuffer[WirePathSegment](c, rb)
+func (c FfiConverterPactumPathSegment) Lift(rb RustBufferI) PactumPathSegment {
+	return LiftFromRustBuffer[PactumPathSegment](c, rb)
 }
 
-func (c FfiConverterWirePathSegment) Lower(value WirePathSegment) C.RustBuffer {
-	return LowerIntoRustBuffer[WirePathSegment](c, value)
+func (c FfiConverterPactumPathSegment) Lower(value PactumPathSegment) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumPathSegment](c, value)
 }
 
-func (c FfiConverterWirePathSegment) LowerExternal(value WirePathSegment) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WirePathSegment](c, value))
+func (c FfiConverterPactumPathSegment) LowerExternal(value PactumPathSegment) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumPathSegment](c, value))
 }
-func (FfiConverterWirePathSegment) Read(reader io.Reader) WirePathSegment {
+func (FfiConverterPactumPathSegment) Read(reader io.Reader) PactumPathSegment {
 	id := readInt32(reader)
 	switch id {
 	case 1:
-		return WirePathSegmentStatic{
+		return PactumPathSegmentStatic{
 			FfiConverterStringINSTANCE.Read(reader),
 		}
 	case 2:
-		return WirePathSegmentParam{
+		return PactumPathSegmentParam{
 			FfiConverterStringINSTANCE.Read(reader),
 		}
 	case 3:
-		return WirePathSegmentWildcard{
+		return PactumPathSegmentWildcard{
 			FfiConverterStringINSTANCE.Read(reader),
 		}
 	default:
-		panic(fmt.Sprintf("invalid enum value %v in FfiConverterWirePathSegment.Read()", id))
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPactumPathSegment.Read()", id))
 	}
 }
 
-func (FfiConverterWirePathSegment) Write(writer io.Writer, value WirePathSegment) {
+func (FfiConverterPactumPathSegment) Write(writer io.Writer, value PactumPathSegment) {
 	switch variant_value := value.(type) {
-	case WirePathSegmentStatic:
+	case PactumPathSegmentStatic:
 		writeInt32(writer, 1)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Value)
-	case WirePathSegmentParam:
+	case PactumPathSegmentParam:
 		writeInt32(writer, 2)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Name)
-	case WirePathSegmentWildcard:
+	case PactumPathSegmentWildcard:
 		writeInt32(writer, 3)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Name)
 	default:
 		_ = variant_value
-		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterWirePathSegment.Write", value))
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPactumPathSegment.Write", value))
 	}
 }
 
-type FfiDestroyerWirePathSegment struct{}
+type FfiDestroyerPactumPathSegment struct{}
 
-func (_ FfiDestroyerWirePathSegment) Destroy(value WirePathSegment) {
+func (_ FfiDestroyerPactumPathSegment) Destroy(value PactumPathSegment) {
 	value.Destroy()
 }
 
 // Syntax preset for rendering parameterized paths and trailing wildcards across routers.
-type WirePathStyle uint
+type PactumPathStyle uint
 
 const (
-	WirePathStyleBrace         WirePathStyle = 1
-	WirePathStyleBraceStar     WirePathStyle = 2
-	WirePathStyleBraceDots     WirePathStyle = 3
-	WirePathStyleBracePath     WirePathStyle = 4
-	WirePathStyleColonStar     WirePathStyle = 5
-	WirePathStyleColonWildcard WirePathStyle = 6
-	WirePathStyleAngle         WirePathStyle = 7
+	PactumPathStyleBrace         PactumPathStyle = 1
+	PactumPathStyleBraceStar     PactumPathStyle = 2
+	PactumPathStyleBraceDots     PactumPathStyle = 3
+	PactumPathStyleBracePath     PactumPathStyle = 4
+	PactumPathStyleColonStar     PactumPathStyle = 5
+	PactumPathStyleColonWildcard PactumPathStyle = 6
+	PactumPathStyleAngle         PactumPathStyle = 7
 )
 
-type FfiConverterWirePathStyle struct{}
+type FfiConverterPactumPathStyle struct{}
 
-var FfiConverterWirePathStyleINSTANCE = FfiConverterWirePathStyle{}
+var FfiConverterPactumPathStyleINSTANCE = FfiConverterPactumPathStyle{}
 
-func (c FfiConverterWirePathStyle) Lift(rb RustBufferI) WirePathStyle {
-	return LiftFromRustBuffer[WirePathStyle](c, rb)
+func (c FfiConverterPactumPathStyle) Lift(rb RustBufferI) PactumPathStyle {
+	return LiftFromRustBuffer[PactumPathStyle](c, rb)
 }
 
-func (c FfiConverterWirePathStyle) Lower(value WirePathStyle) C.RustBuffer {
-	return LowerIntoRustBuffer[WirePathStyle](c, value)
+func (c FfiConverterPactumPathStyle) Lower(value PactumPathStyle) C.RustBuffer {
+	return LowerIntoRustBuffer[PactumPathStyle](c, value)
 }
 
-func (c FfiConverterWirePathStyle) LowerExternal(value WirePathStyle) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[WirePathStyle](c, value))
+func (c FfiConverterPactumPathStyle) LowerExternal(value PactumPathStyle) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PactumPathStyle](c, value))
 }
-func (FfiConverterWirePathStyle) Read(reader io.Reader) WirePathStyle {
+func (FfiConverterPactumPathStyle) Read(reader io.Reader) PactumPathStyle {
 	id := readInt32(reader)
-	return WirePathStyle(id)
+	return PactumPathStyle(id)
 }
 
-func (FfiConverterWirePathStyle) Write(writer io.Writer, value WirePathStyle) {
+func (FfiConverterPactumPathStyle) Write(writer io.Writer, value PactumPathStyle) {
 	writeInt32(writer, int32(value))
 }
 
-type FfiDestroyerWirePathStyle struct{}
+type FfiDestroyerPactumPathStyle struct{}
 
-func (_ FfiDestroyerWirePathStyle) Destroy(value WirePathStyle) {
+func (_ FfiDestroyerPactumPathStyle) Destroy(value PactumPathStyle) {
 }
 
 type FfiConverterOptionalUint16 struct{}
@@ -1935,242 +1935,242 @@ func (FfiDestroyerSequenceBookmarkView) Destroy(sequence []BookmarkView) {
 	}
 }
 
-type FfiConverterSequenceWireFieldSchema struct{}
+type FfiConverterSequencePactumFieldSchema struct{}
 
-var FfiConverterSequenceWireFieldSchemaINSTANCE = FfiConverterSequenceWireFieldSchema{}
+var FfiConverterSequencePactumFieldSchemaINSTANCE = FfiConverterSequencePactumFieldSchema{}
 
-func (c FfiConverterSequenceWireFieldSchema) Lift(rb RustBufferI) []WireFieldSchema {
-	return LiftFromRustBuffer[[]WireFieldSchema](c, rb)
+func (c FfiConverterSequencePactumFieldSchema) Lift(rb RustBufferI) []PactumFieldSchema {
+	return LiftFromRustBuffer[[]PactumFieldSchema](c, rb)
 }
 
-func (c FfiConverterSequenceWireFieldSchema) Read(reader io.Reader) []WireFieldSchema {
+func (c FfiConverterSequencePactumFieldSchema) Read(reader io.Reader) []PactumFieldSchema {
 	length := readInt32(reader)
 	if length == 0 {
 		return nil
 	}
-	result := make([]WireFieldSchema, 0, length)
+	result := make([]PactumFieldSchema, 0, length)
 	for i := int32(0); i < length; i++ {
-		result = append(result, FfiConverterWireFieldSchemaINSTANCE.Read(reader))
+		result = append(result, FfiConverterPactumFieldSchemaINSTANCE.Read(reader))
 	}
 	return result
 }
 
-func (c FfiConverterSequenceWireFieldSchema) Lower(value []WireFieldSchema) C.RustBuffer {
-	return LowerIntoRustBuffer[[]WireFieldSchema](c, value)
+func (c FfiConverterSequencePactumFieldSchema) Lower(value []PactumFieldSchema) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PactumFieldSchema](c, value)
 }
 
-func (c FfiConverterSequenceWireFieldSchema) LowerExternal(value []WireFieldSchema) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[[]WireFieldSchema](c, value))
+func (c FfiConverterSequencePactumFieldSchema) LowerExternal(value []PactumFieldSchema) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PactumFieldSchema](c, value))
 }
 
-func (c FfiConverterSequenceWireFieldSchema) Write(writer io.Writer, value []WireFieldSchema) {
+func (c FfiConverterSequencePactumFieldSchema) Write(writer io.Writer, value []PactumFieldSchema) {
 	if len(value) > math.MaxInt32 {
-		panic("[]WireFieldSchema is too large to fit into Int32")
+		panic("[]PactumFieldSchema is too large to fit into Int32")
 	}
 
 	writeInt32(writer, int32(len(value)))
 	for _, item := range value {
-		FfiConverterWireFieldSchemaINSTANCE.Write(writer, item)
+		FfiConverterPactumFieldSchemaINSTANCE.Write(writer, item)
 	}
 }
 
-type FfiDestroyerSequenceWireFieldSchema struct{}
+type FfiDestroyerSequencePactumFieldSchema struct{}
 
-func (FfiDestroyerSequenceWireFieldSchema) Destroy(sequence []WireFieldSchema) {
+func (FfiDestroyerSequencePactumFieldSchema) Destroy(sequence []PactumFieldSchema) {
 	for _, value := range sequence {
-		FfiDestroyerWireFieldSchema{}.Destroy(value)
+		FfiDestroyerPactumFieldSchema{}.Destroy(value)
 	}
 }
 
-type FfiConverterSequenceWireInvariantSpec struct{}
+type FfiConverterSequencePactumInvariantSpec struct{}
 
-var FfiConverterSequenceWireInvariantSpecINSTANCE = FfiConverterSequenceWireInvariantSpec{}
+var FfiConverterSequencePactumInvariantSpecINSTANCE = FfiConverterSequencePactumInvariantSpec{}
 
-func (c FfiConverterSequenceWireInvariantSpec) Lift(rb RustBufferI) []WireInvariantSpec {
-	return LiftFromRustBuffer[[]WireInvariantSpec](c, rb)
+func (c FfiConverterSequencePactumInvariantSpec) Lift(rb RustBufferI) []PactumInvariantSpec {
+	return LiftFromRustBuffer[[]PactumInvariantSpec](c, rb)
 }
 
-func (c FfiConverterSequenceWireInvariantSpec) Read(reader io.Reader) []WireInvariantSpec {
+func (c FfiConverterSequencePactumInvariantSpec) Read(reader io.Reader) []PactumInvariantSpec {
 	length := readInt32(reader)
 	if length == 0 {
 		return nil
 	}
-	result := make([]WireInvariantSpec, 0, length)
+	result := make([]PactumInvariantSpec, 0, length)
 	for i := int32(0); i < length; i++ {
-		result = append(result, FfiConverterWireInvariantSpecINSTANCE.Read(reader))
+		result = append(result, FfiConverterPactumInvariantSpecINSTANCE.Read(reader))
 	}
 	return result
 }
 
-func (c FfiConverterSequenceWireInvariantSpec) Lower(value []WireInvariantSpec) C.RustBuffer {
-	return LowerIntoRustBuffer[[]WireInvariantSpec](c, value)
+func (c FfiConverterSequencePactumInvariantSpec) Lower(value []PactumInvariantSpec) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PactumInvariantSpec](c, value)
 }
 
-func (c FfiConverterSequenceWireInvariantSpec) LowerExternal(value []WireInvariantSpec) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[[]WireInvariantSpec](c, value))
+func (c FfiConverterSequencePactumInvariantSpec) LowerExternal(value []PactumInvariantSpec) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PactumInvariantSpec](c, value))
 }
 
-func (c FfiConverterSequenceWireInvariantSpec) Write(writer io.Writer, value []WireInvariantSpec) {
+func (c FfiConverterSequencePactumInvariantSpec) Write(writer io.Writer, value []PactumInvariantSpec) {
 	if len(value) > math.MaxInt32 {
-		panic("[]WireInvariantSpec is too large to fit into Int32")
+		panic("[]PactumInvariantSpec is too large to fit into Int32")
 	}
 
 	writeInt32(writer, int32(len(value)))
 	for _, item := range value {
-		FfiConverterWireInvariantSpecINSTANCE.Write(writer, item)
+		FfiConverterPactumInvariantSpecINSTANCE.Write(writer, item)
 	}
 }
 
-type FfiDestroyerSequenceWireInvariantSpec struct{}
+type FfiDestroyerSequencePactumInvariantSpec struct{}
 
-func (FfiDestroyerSequenceWireInvariantSpec) Destroy(sequence []WireInvariantSpec) {
+func (FfiDestroyerSequencePactumInvariantSpec) Destroy(sequence []PactumInvariantSpec) {
 	for _, value := range sequence {
-		FfiDestroyerWireInvariantSpec{}.Destroy(value)
+		FfiDestroyerPactumInvariantSpec{}.Destroy(value)
 	}
 }
 
-type FfiConverterSequenceWireIssue struct{}
+type FfiConverterSequencePactumIssue struct{}
 
-var FfiConverterSequenceWireIssueINSTANCE = FfiConverterSequenceWireIssue{}
+var FfiConverterSequencePactumIssueINSTANCE = FfiConverterSequencePactumIssue{}
 
-func (c FfiConverterSequenceWireIssue) Lift(rb RustBufferI) []WireIssue {
-	return LiftFromRustBuffer[[]WireIssue](c, rb)
+func (c FfiConverterSequencePactumIssue) Lift(rb RustBufferI) []PactumIssue {
+	return LiftFromRustBuffer[[]PactumIssue](c, rb)
 }
 
-func (c FfiConverterSequenceWireIssue) Read(reader io.Reader) []WireIssue {
+func (c FfiConverterSequencePactumIssue) Read(reader io.Reader) []PactumIssue {
 	length := readInt32(reader)
 	if length == 0 {
 		return nil
 	}
-	result := make([]WireIssue, 0, length)
+	result := make([]PactumIssue, 0, length)
 	for i := int32(0); i < length; i++ {
-		result = append(result, FfiConverterWireIssueINSTANCE.Read(reader))
+		result = append(result, FfiConverterPactumIssueINSTANCE.Read(reader))
 	}
 	return result
 }
 
-func (c FfiConverterSequenceWireIssue) Lower(value []WireIssue) C.RustBuffer {
-	return LowerIntoRustBuffer[[]WireIssue](c, value)
+func (c FfiConverterSequencePactumIssue) Lower(value []PactumIssue) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PactumIssue](c, value)
 }
 
-func (c FfiConverterSequenceWireIssue) LowerExternal(value []WireIssue) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[[]WireIssue](c, value))
+func (c FfiConverterSequencePactumIssue) LowerExternal(value []PactumIssue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PactumIssue](c, value))
 }
 
-func (c FfiConverterSequenceWireIssue) Write(writer io.Writer, value []WireIssue) {
+func (c FfiConverterSequencePactumIssue) Write(writer io.Writer, value []PactumIssue) {
 	if len(value) > math.MaxInt32 {
-		panic("[]WireIssue is too large to fit into Int32")
+		panic("[]PactumIssue is too large to fit into Int32")
 	}
 
 	writeInt32(writer, int32(len(value)))
 	for _, item := range value {
-		FfiConverterWireIssueINSTANCE.Write(writer, item)
+		FfiConverterPactumIssueINSTANCE.Write(writer, item)
 	}
 }
 
-type FfiDestroyerSequenceWireIssue struct{}
+type FfiDestroyerSequencePactumIssue struct{}
 
-func (FfiDestroyerSequenceWireIssue) Destroy(sequence []WireIssue) {
+func (FfiDestroyerSequencePactumIssue) Destroy(sequence []PactumIssue) {
 	for _, value := range sequence {
-		FfiDestroyerWireIssue{}.Destroy(value)
+		FfiDestroyerPactumIssue{}.Destroy(value)
 	}
 }
 
-type FfiConverterSequenceWireOperationSpec struct{}
+type FfiConverterSequencePactumOperationSpec struct{}
 
-var FfiConverterSequenceWireOperationSpecINSTANCE = FfiConverterSequenceWireOperationSpec{}
+var FfiConverterSequencePactumOperationSpecINSTANCE = FfiConverterSequencePactumOperationSpec{}
 
-func (c FfiConverterSequenceWireOperationSpec) Lift(rb RustBufferI) []WireOperationSpec {
-	return LiftFromRustBuffer[[]WireOperationSpec](c, rb)
+func (c FfiConverterSequencePactumOperationSpec) Lift(rb RustBufferI) []PactumOperationSpec {
+	return LiftFromRustBuffer[[]PactumOperationSpec](c, rb)
 }
 
-func (c FfiConverterSequenceWireOperationSpec) Read(reader io.Reader) []WireOperationSpec {
+func (c FfiConverterSequencePactumOperationSpec) Read(reader io.Reader) []PactumOperationSpec {
 	length := readInt32(reader)
 	if length == 0 {
 		return nil
 	}
-	result := make([]WireOperationSpec, 0, length)
+	result := make([]PactumOperationSpec, 0, length)
 	for i := int32(0); i < length; i++ {
-		result = append(result, FfiConverterWireOperationSpecINSTANCE.Read(reader))
+		result = append(result, FfiConverterPactumOperationSpecINSTANCE.Read(reader))
 	}
 	return result
 }
 
-func (c FfiConverterSequenceWireOperationSpec) Lower(value []WireOperationSpec) C.RustBuffer {
-	return LowerIntoRustBuffer[[]WireOperationSpec](c, value)
+func (c FfiConverterSequencePactumOperationSpec) Lower(value []PactumOperationSpec) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PactumOperationSpec](c, value)
 }
 
-func (c FfiConverterSequenceWireOperationSpec) LowerExternal(value []WireOperationSpec) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[[]WireOperationSpec](c, value))
+func (c FfiConverterSequencePactumOperationSpec) LowerExternal(value []PactumOperationSpec) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PactumOperationSpec](c, value))
 }
 
-func (c FfiConverterSequenceWireOperationSpec) Write(writer io.Writer, value []WireOperationSpec) {
+func (c FfiConverterSequencePactumOperationSpec) Write(writer io.Writer, value []PactumOperationSpec) {
 	if len(value) > math.MaxInt32 {
-		panic("[]WireOperationSpec is too large to fit into Int32")
+		panic("[]PactumOperationSpec is too large to fit into Int32")
 	}
 
 	writeInt32(writer, int32(len(value)))
 	for _, item := range value {
-		FfiConverterWireOperationSpecINSTANCE.Write(writer, item)
+		FfiConverterPactumOperationSpecINSTANCE.Write(writer, item)
 	}
 }
 
-type FfiDestroyerSequenceWireOperationSpec struct{}
+type FfiDestroyerSequencePactumOperationSpec struct{}
 
-func (FfiDestroyerSequenceWireOperationSpec) Destroy(sequence []WireOperationSpec) {
+func (FfiDestroyerSequencePactumOperationSpec) Destroy(sequence []PactumOperationSpec) {
 	for _, value := range sequence {
-		FfiDestroyerWireOperationSpec{}.Destroy(value)
+		FfiDestroyerPactumOperationSpec{}.Destroy(value)
 	}
 }
 
-type FfiConverterSequenceWirePathSegment struct{}
+type FfiConverterSequencePactumPathSegment struct{}
 
-var FfiConverterSequenceWirePathSegmentINSTANCE = FfiConverterSequenceWirePathSegment{}
+var FfiConverterSequencePactumPathSegmentINSTANCE = FfiConverterSequencePactumPathSegment{}
 
-func (c FfiConverterSequenceWirePathSegment) Lift(rb RustBufferI) []WirePathSegment {
-	return LiftFromRustBuffer[[]WirePathSegment](c, rb)
+func (c FfiConverterSequencePactumPathSegment) Lift(rb RustBufferI) []PactumPathSegment {
+	return LiftFromRustBuffer[[]PactumPathSegment](c, rb)
 }
 
-func (c FfiConverterSequenceWirePathSegment) Read(reader io.Reader) []WirePathSegment {
+func (c FfiConverterSequencePactumPathSegment) Read(reader io.Reader) []PactumPathSegment {
 	length := readInt32(reader)
 	if length == 0 {
 		return nil
 	}
-	result := make([]WirePathSegment, 0, length)
+	result := make([]PactumPathSegment, 0, length)
 	for i := int32(0); i < length; i++ {
-		result = append(result, FfiConverterWirePathSegmentINSTANCE.Read(reader))
+		result = append(result, FfiConverterPactumPathSegmentINSTANCE.Read(reader))
 	}
 	return result
 }
 
-func (c FfiConverterSequenceWirePathSegment) Lower(value []WirePathSegment) C.RustBuffer {
-	return LowerIntoRustBuffer[[]WirePathSegment](c, value)
+func (c FfiConverterSequencePactumPathSegment) Lower(value []PactumPathSegment) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PactumPathSegment](c, value)
 }
 
-func (c FfiConverterSequenceWirePathSegment) LowerExternal(value []WirePathSegment) ExternalCRustBuffer {
-	return RustBufferFromC(LowerIntoRustBuffer[[]WirePathSegment](c, value))
+func (c FfiConverterSequencePactumPathSegment) LowerExternal(value []PactumPathSegment) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PactumPathSegment](c, value))
 }
 
-func (c FfiConverterSequenceWirePathSegment) Write(writer io.Writer, value []WirePathSegment) {
+func (c FfiConverterSequencePactumPathSegment) Write(writer io.Writer, value []PactumPathSegment) {
 	if len(value) > math.MaxInt32 {
-		panic("[]WirePathSegment is too large to fit into Int32")
+		panic("[]PactumPathSegment is too large to fit into Int32")
 	}
 
 	writeInt32(writer, int32(len(value)))
 	for _, item := range value {
-		FfiConverterWirePathSegmentINSTANCE.Write(writer, item)
+		FfiConverterPactumPathSegmentINSTANCE.Write(writer, item)
 	}
 }
 
-type FfiDestroyerSequenceWirePathSegment struct{}
+type FfiDestroyerSequencePactumPathSegment struct{}
 
-func (FfiDestroyerSequenceWirePathSegment) Destroy(sequence []WirePathSegment) {
+func (FfiDestroyerSequencePactumPathSegment) Destroy(sequence []PactumPathSegment) {
 	for _, value := range sequence {
-		FfiDestroyerWirePathSegment{}.Destroy(value)
+		FfiDestroyerPactumPathSegment{}.Destroy(value)
 	}
 }
 
-// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `wire`).
+// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `pactum`).
 func BookmarkDomain(url string) string {
 	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
@@ -2180,7 +2180,7 @@ func BookmarkDomain(url string) string {
 }
 
 func DecodeBookmarkListViewHost(bytes []byte, format HostFormat) (BookmarkListView, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_decode_bookmark_list_view_host(FfiConverterBytesINSTANCE.Lower(bytes), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2194,7 +2194,7 @@ func DecodeBookmarkListViewHost(bytes []byte, format HostFormat) (BookmarkListVi
 }
 
 func DecodeBookmarkViewHost(bytes []byte, format HostFormat) (BookmarkView, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_decode_bookmark_view_host(FfiConverterBytesINSTANCE.Lower(bytes), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2208,7 +2208,7 @@ func DecodeBookmarkViewHost(bytes []byte, format HostFormat) (BookmarkView, erro
 }
 
 func DecodeCreateBookmarkBodyHost(bytes []byte, format HostFormat) (CreateBookmarkBody, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_decode_create_bookmark_body_host(FfiConverterBytesINSTANCE.Lower(bytes), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2222,7 +2222,7 @@ func DecodeCreateBookmarkBodyHost(bytes []byte, format HostFormat) (CreateBookma
 }
 
 func DecodeErrorViewHost(bytes []byte, format HostFormat) (ErrorView, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_decode_error_view_host(FfiConverterBytesINSTANCE.Lower(bytes), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2236,7 +2236,7 @@ func DecodeErrorViewHost(bytes []byte, format HostFormat) (ErrorView, error) {
 }
 
 func DecodeOkViewHost(bytes []byte, format HostFormat) (OkView, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_decode_ok_view_host(FfiConverterBytesINSTANCE.Lower(bytes), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2250,7 +2250,7 @@ func DecodeOkViewHost(bytes []byte, format HostFormat) (OkView, error) {
 }
 
 func EncodeBookmarkListViewHost(value BookmarkListView, format HostFormat) ([]byte, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_encode_bookmark_list_view_host(FfiConverterBookmarkListViewINSTANCE.Lower(value), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2264,7 +2264,7 @@ func EncodeBookmarkListViewHost(value BookmarkListView, format HostFormat) ([]by
 }
 
 func EncodeBookmarkViewHost(value BookmarkView, format HostFormat) ([]byte, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_encode_bookmark_view_host(FfiConverterBookmarkViewINSTANCE.Lower(value), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2278,7 +2278,7 @@ func EncodeBookmarkViewHost(value BookmarkView, format HostFormat) ([]byte, erro
 }
 
 func EncodeCreateBookmarkBodyHost(value CreateBookmarkBody, format HostFormat) ([]byte, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_encode_create_bookmark_body_host(FfiConverterCreateBookmarkBodyINSTANCE.Lower(value), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2292,7 +2292,7 @@ func EncodeCreateBookmarkBodyHost(value CreateBookmarkBody, format HostFormat) (
 }
 
 func EncodeErrorViewHost(value ErrorView, format HostFormat) ([]byte, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_encode_error_view_host(FfiConverterErrorViewINSTANCE.Lower(value), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2306,7 +2306,7 @@ func EncodeErrorViewHost(value ErrorView, format HostFormat) ([]byte, error) {
 }
 
 func EncodeOkViewHost(value OkView, format HostFormat) ([]byte, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_encode_ok_view_host(FfiConverterOkViewINSTANCE.Lower(value), FfiConverterHostFormatINSTANCE.Lower(format), _uniffiStatus),
 		}
@@ -2320,7 +2320,7 @@ func EncodeOkViewHost(value OkView, format HostFormat) ([]byte, error) {
 }
 
 func ContractAgentToolsJsonHost() (string, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_contract_agent_tools_json_host(_uniffiStatus),
 		}
@@ -2334,7 +2334,7 @@ func ContractAgentToolsJsonHost() (string, error) {
 }
 
 func ContractIdlJsonHost() (string, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_contract_idl_json_host(_uniffiStatus),
 		}
@@ -2348,7 +2348,7 @@ func ContractIdlJsonHost() (string, error) {
 }
 
 func ContractJsonSchemaHost() (string, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_contract_json_schema_host(_uniffiStatus),
 		}
@@ -2362,7 +2362,7 @@ func ContractJsonSchemaHost() (string, error) {
 }
 
 func ContractOpenapiJsonHost() (string, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_contract_openapi_json_host(_uniffiStatus),
 		}
@@ -2375,8 +2375,8 @@ func ContractOpenapiJsonHost() (string, error) {
 	}
 }
 
-func ContractOperationsHost() []WireOperationSpec {
-	return FfiConverterSequenceWireOperationSpecINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+func ContractOperationsHost() []PactumOperationSpec {
+	return FfiConverterSequencePactumOperationSpecINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_contract_operations_host(_uniffiStatus),
 		}
@@ -2384,7 +2384,7 @@ func ContractOperationsHost() []WireOperationSpec {
 }
 
 func FormatPath(endpoint Endpoint, args []string) (string, error) {
-	_uniffiRV, _uniffiErr := rustCallWithError[*WireBindError](FfiConverterWireBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_format_path(FfiConverterEndpointINSTANCE.Lower(endpoint), FfiConverterSequenceStringINSTANCE.Lower(args), _uniffiStatus),
 		}
@@ -2397,18 +2397,18 @@ func FormatPath(endpoint Endpoint, args []string) (string, error) {
 	}
 }
 
-func RouteOf(endpoint Endpoint) WireRoute {
-	return FfiConverterWireRouteINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+func RouteOf(endpoint Endpoint) PactumRoute {
+	return FfiConverterPactumRouteINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
 			inner: C.uniffi_bookmarks_contract_fn_func_route_of(FfiConverterEndpointINSTANCE.Lower(endpoint), _uniffiStatus),
 		}
 	}))
 }
 
-func RouteWith(endpoint Endpoint, style WirePathStyle) WireRoute {
-	return FfiConverterWireRouteINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+func RouteWith(endpoint Endpoint, style PactumPathStyle) PactumRoute {
+	return FfiConverterPactumRouteINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
-			inner: C.uniffi_bookmarks_contract_fn_func_route_with(FfiConverterEndpointINSTANCE.Lower(endpoint), FfiConverterWirePathStyleINSTANCE.Lower(style), _uniffiStatus),
+			inner: C.uniffi_bookmarks_contract_fn_func_route_with(FfiConverterEndpointINSTANCE.Lower(endpoint), FfiConverterPactumPathStyleINSTANCE.Lower(style), _uniffiStatus),
 		}
 	}))
 }

@@ -1,7 +1,7 @@
 //! Pure Kanban domain logic shared across server and clients.
 //! Zero IO, zero transport types, zero FFI dependencies.
 
-use wire::{define_rule, WireError};
+use pactum::{define_rule, Error};
 
 /// Maximum concurrent cards allowed in the `"doing"` column.
 pub const DOING_WIP_LIMIT: u32 = 3;
@@ -29,41 +29,41 @@ pub fn validate_new_card(
     column: &str,
     assignee: Option<String>,
     doing_count: u32,
-) -> Result<(String, String, Option<String>), WireError> {
+) -> Result<(String, String, Option<String>), Error> {
     let trimmed_title = title.trim().to_string();
     let title_len = trimmed_title.chars().count();
     if title_len == 0 {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "title",
             "STRING_TOO_SHORT",
             "title must be at least 1 character",
         ));
     }
     if title_len > 120 {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "title",
             "STRING_TOO_LONG",
             "title must be at most 120 characters",
         ));
     }
 
-    let col = column_id::parse(column.to_string()).map_err(WireError::from_issues)?;
+    let col = column_id::parse(column.to_string()).map_err(Error::from_issues)?;
     let normalized_assignee = match assignee {
         Some(raw) if !raw.trim().is_empty() => {
-            Some(assignee_handle::parse(raw).map_err(WireError::from_issues)?)
+            Some(assignee_handle::parse(raw).map_err(Error::from_issues)?)
         }
         _ => None,
     };
 
     if col == "doing" && normalized_assignee.is_none() {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "assignee",
             "ASSIGNEE_REQUIRED",
             "cards in doing must have an assignee",
         ));
     }
     if col == "doing" && doing_count >= DOING_WIP_LIMIT {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "column",
             "WIP_LIMIT_REACHED",
             "doing column is at its 3-card WIP limit",
@@ -79,19 +79,19 @@ pub fn validate_card_move(
     to_column: &str,
     assignee: Option<String>,
     doing_count: u32,
-) -> Result<String, WireError> {
-    let from = column_id::parse(from_column.to_string()).map_err(WireError::from_issues)?;
-    let to = column_id::parse(to_column.to_string()).map_err(WireError::from_issues)?;
+) -> Result<String, Error> {
+    let from = column_id::parse(from_column.to_string()).map_err(Error::from_issues)?;
+    let to = column_id::parse(to_column.to_string()).map_err(Error::from_issues)?;
 
     if from == to {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "column",
             "SAME_COLUMN",
             "card is already in that column",
         ));
     }
     if from == "todo" && to == "done" {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "column",
             "SKIP_DOING",
             "cards must pass through doing before done",
@@ -99,14 +99,14 @@ pub fn validate_card_move(
     }
     let has_assignee = assignee.as_deref().is_some_and(|a| !a.trim().is_empty());
     if to == "doing" && !has_assignee {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "assignee",
             "ASSIGNEE_REQUIRED",
             "assign the card before moving it to doing",
         ));
     }
     if to == "doing" && doing_count >= DOING_WIP_LIMIT {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "column",
             "WIP_LIMIT_REACHED",
             "doing column is at its 3-card WIP limit",

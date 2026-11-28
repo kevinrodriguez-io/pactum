@@ -2139,164 +2139,164 @@ static class _UniFFILib {
     static void uniffiCheckApiChecksums() {
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_board_command_catalog_host();
-            if (checksum != 45431) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_board_command_catalog_host` checksum `45431`, library returned `{checksum}`");
+            if (checksum != 31303) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_board_command_catalog_host` checksum `31303`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_board_command_host();
-            if (checksum != 7453) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_command_host` checksum `7453`, library returned `{checksum}`");
+            if (checksum != 33328) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_command_host` checksum `33328`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_board_event_host();
-            if (checksum != 53334) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_event_host` checksum `53334`, library returned `{checksum}`");
+            if (checksum != 51993) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_event_host` checksum `51993`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_board_reply_host();
-            if (checksum != 16121) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_reply_host` checksum `16121`, library returned `{checksum}`");
+            if (checksum != 47530) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_reply_host` checksum `47530`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_board_server_frame_host();
-            if (checksum != 34009) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_server_frame_host` checksum `34009`, library returned `{checksum}`");
+            if (checksum != 3126) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_board_server_frame_host` checksum `3126`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_card_list_view_host();
-            if (checksum != 56160) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_card_list_view_host` checksum `56160`, library returned `{checksum}`");
+            if (checksum != 4648) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_card_list_view_host` checksum `4648`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_card_view_host();
-            if (checksum != 49513) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_card_view_host` checksum `49513`, library returned `{checksum}`");
+            if (checksum != 3328) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_card_view_host` checksum `3328`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_create_card_body_host();
-            if (checksum != 31077) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_create_card_body_host` checksum `31077`, library returned `{checksum}`");
+            if (checksum != 41115) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_create_card_body_host` checksum `41115`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_error_view_host();
-            if (checksum != 6635) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_error_view_host` checksum `6635`, library returned `{checksum}`");
+            if (checksum != 56299) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_error_view_host` checksum `56299`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_decode_ok_view_host();
-            if (checksum != 35719) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_ok_view_host` checksum `35719`, library returned `{checksum}`");
+            if (checksum != 47149) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_decode_ok_view_host` checksum `47149`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_board_command_host();
-            if (checksum != 40283) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_command_host` checksum `40283`, library returned `{checksum}`");
+            if (checksum != 8588) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_command_host` checksum `8588`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_board_event_host();
-            if (checksum != 63159) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_event_host` checksum `63159`, library returned `{checksum}`");
+            if (checksum != 11393) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_event_host` checksum `11393`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_board_reply_host();
-            if (checksum != 47529) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_reply_host` checksum `47529`, library returned `{checksum}`");
+            if (checksum != 64240) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_reply_host` checksum `64240`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_board_server_frame_host();
-            if (checksum != 39100) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_server_frame_host` checksum `39100`, library returned `{checksum}`");
+            if (checksum != 42009) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_board_server_frame_host` checksum `42009`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_card_list_view_host();
-            if (checksum != 28345) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_card_list_view_host` checksum `28345`, library returned `{checksum}`");
+            if (checksum != 37612) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_card_list_view_host` checksum `37612`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_card_view_host();
-            if (checksum != 2918) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_card_view_host` checksum `2918`, library returned `{checksum}`");
+            if (checksum != 56923) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_card_view_host` checksum `56923`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_create_card_body_host();
-            if (checksum != 64570) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_create_card_body_host` checksum `64570`, library returned `{checksum}`");
+            if (checksum != 15071) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_create_card_body_host` checksum `15071`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_error_view_host();
-            if (checksum != 44507) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_error_view_host` checksum `44507`, library returned `{checksum}`");
+            if (checksum != 12542) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_error_view_host` checksum `12542`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_encode_ok_view_host();
-            if (checksum != 47577) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_ok_view_host` checksum `47577`, library returned `{checksum}`");
+            if (checksum != 38540) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_encode_ok_view_host` checksum `38540`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_agent_tools_json_host();
-            if (checksum != 6982) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_agent_tools_json_host` checksum `6982`, library returned `{checksum}`");
+            if (checksum != 63281) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_agent_tools_json_host` checksum `63281`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_idl_json_host();
-            if (checksum != 58620) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_idl_json_host` checksum `58620`, library returned `{checksum}`");
+            if (checksum != 33318) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_idl_json_host` checksum `33318`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_json_schema_host();
-            if (checksum != 62418) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_json_schema_host` checksum `62418`, library returned `{checksum}`");
+            if (checksum != 4717) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_json_schema_host` checksum `4717`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_openapi_json_host();
-            if (checksum != 18516) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_openapi_json_host` checksum `18516`, library returned `{checksum}`");
+            if (checksum != 50056) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_openapi_json_host` checksum `50056`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_operations_host();
-            if (checksum != 32172) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_operations_host` checksum `32172`, library returned `{checksum}`");
+            if (checksum != 62098) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_operations_host` checksum `62098`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_format_path();
-            if (checksum != 4417) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_format_path` checksum `4417`, library returned `{checksum}`");
+            if (checksum != 21917) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_format_path` checksum `21917`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_route_of();
-            if (checksum != 36993) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_route_of` checksum `36993`, library returned `{checksum}`");
+            if (checksum != 159) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_route_of` checksum `159`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_route_with();
-            if (checksum != 15221) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_route_with` checksum `15221`, library returned `{checksum}`");
+            if (checksum != 16010) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_route_with` checksum `16010`, library returned `{checksum}`");
             }
         }
         {
@@ -2307,14 +2307,14 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_validate_card_draft();
-            if (checksum != 32640) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_validate_card_draft` checksum `32640`, library returned `{checksum}`");
+            if (checksum != 23988) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_validate_card_draft` checksum `23988`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_validate_card_move();
-            if (checksum != 61821) {
-                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_validate_card_move` checksum `61821`, library returned `{checksum}`");
+            if (checksum != 41725) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_validate_card_move` checksum `41725`, library returned `{checksum}`");
             }
         }
         {
@@ -2696,39 +2696,39 @@ class FfiConverterTypeOkView: FfiConverterRustBuffer<OkView> {
 /// <summary>
 /// Discoverable command entry exposed over UniFFI.
 /// </summary>
-internal record WireCommandSpec (
+internal record PactumCommandSpec (
     string Name, 
     string Reply, 
-    WireFieldSchema[] Fields, 
-    WireInvariantSpec[] Invariants
+    PactumFieldSchema[] Fields, 
+    PactumInvariantSpec[] Invariants
 ) {
 }
 
-class FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer<WireCommandSpec> {
-    public static FfiConverterTypeWireCommandSpec INSTANCE = new FfiConverterTypeWireCommandSpec();
+class FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCommandSpec> {
+    public static FfiConverterTypePactumCommandSpec INSTANCE = new FfiConverterTypePactumCommandSpec();
 
-    public override WireCommandSpec Read(BigEndianStream stream) {
-        return new WireCommandSpec(
+    public override PactumCommandSpec Read(BigEndianStream stream) {
+        return new PactumCommandSpec(
             Name: FfiConverterString.INSTANCE.Read(stream),
             Reply: FfiConverterString.INSTANCE.Read(stream),
-            Fields: FfiConverterSequenceTypeWireFieldSchema.INSTANCE.Read(stream),
-            Invariants: FfiConverterSequenceTypeWireInvariantSpec.INSTANCE.Read(stream)
+            Fields: FfiConverterSequenceTypePactumFieldSchema.INSTANCE.Read(stream),
+            Invariants: FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Read(stream)
         );
     }
 
-    public override int AllocationSize(WireCommandSpec value) {
+    public override int AllocationSize(PactumCommandSpec value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Name)
             + FfiConverterString.INSTANCE.AllocationSize(value.Reply)
-            + FfiConverterSequenceTypeWireFieldSchema.INSTANCE.AllocationSize(value.Fields)
-            + FfiConverterSequenceTypeWireInvariantSpec.INSTANCE.AllocationSize(value.Invariants);
+            + FfiConverterSequenceTypePactumFieldSchema.INSTANCE.AllocationSize(value.Fields)
+            + FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.AllocationSize(value.Invariants);
     }
 
-    public override void Write(WireCommandSpec value, BigEndianStream stream) {
+    public override void Write(PactumCommandSpec value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Name, stream);
             FfiConverterString.INSTANCE.Write(value.Reply, stream);
-            FfiConverterSequenceTypeWireFieldSchema.INSTANCE.Write(value.Fields, stream);
-            FfiConverterSequenceTypeWireInvariantSpec.INSTANCE.Write(value.Invariants, stream);
+            FfiConverterSequenceTypePactumFieldSchema.INSTANCE.Write(value.Fields, stream);
+            FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Write(value.Invariants, stream);
     }
 }
 
@@ -2737,43 +2737,43 @@ class FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer<WireCommandSpec> {
 /// <summary>
 /// Discoverable field schema exposed over UniFFI.
 /// </summary>
-internal record WireFieldSchema (
+internal record PactumFieldSchema (
     string Name, 
     string TypeName, 
     bool Optional, 
     string[] Normalizers, 
-    WireInvariantSpec[] Invariants
+    PactumInvariantSpec[] Invariants
 ) {
 }
 
-class FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldSchema> {
-    public static FfiConverterTypeWireFieldSchema INSTANCE = new FfiConverterTypeWireFieldSchema();
+class FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFieldSchema> {
+    public static FfiConverterTypePactumFieldSchema INSTANCE = new FfiConverterTypePactumFieldSchema();
 
-    public override WireFieldSchema Read(BigEndianStream stream) {
-        return new WireFieldSchema(
+    public override PactumFieldSchema Read(BigEndianStream stream) {
+        return new PactumFieldSchema(
             Name: FfiConverterString.INSTANCE.Read(stream),
             TypeName: FfiConverterString.INSTANCE.Read(stream),
             Optional: FfiConverterBoolean.INSTANCE.Read(stream),
             Normalizers: FfiConverterSequenceString.INSTANCE.Read(stream),
-            Invariants: FfiConverterSequenceTypeWireInvariantSpec.INSTANCE.Read(stream)
+            Invariants: FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Read(stream)
         );
     }
 
-    public override int AllocationSize(WireFieldSchema value) {
+    public override int AllocationSize(PactumFieldSchema value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Name)
             + FfiConverterString.INSTANCE.AllocationSize(value.TypeName)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Optional)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Normalizers)
-            + FfiConverterSequenceTypeWireInvariantSpec.INSTANCE.AllocationSize(value.Invariants);
+            + FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.AllocationSize(value.Invariants);
     }
 
-    public override void Write(WireFieldSchema value, BigEndianStream stream) {
+    public override void Write(PactumFieldSchema value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Name, stream);
             FfiConverterString.INSTANCE.Write(value.TypeName, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Optional, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.Normalizers, stream);
-            FfiConverterSequenceTypeWireInvariantSpec.INSTANCE.Write(value.Invariants, stream);
+            FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Write(value.Invariants, stream);
     }
 }
 
@@ -2782,7 +2782,7 @@ class FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldSchema> {
 /// <summary>
 /// Discoverable invariant spec exposed over UniFFI.
 /// </summary>
-internal record WireInvariantSpec (
+internal record PactumInvariantSpec (
     string Code, 
     string? Field, 
     string Kind, 
@@ -2790,11 +2790,11 @@ internal record WireInvariantSpec (
 ) {
 }
 
-class FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpec> {
-    public static FfiConverterTypeWireInvariantSpec INSTANCE = new FfiConverterTypeWireInvariantSpec();
+class FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<PactumInvariantSpec> {
+    public static FfiConverterTypePactumInvariantSpec INSTANCE = new FfiConverterTypePactumInvariantSpec();
 
-    public override WireInvariantSpec Read(BigEndianStream stream) {
-        return new WireInvariantSpec(
+    public override PactumInvariantSpec Read(BigEndianStream stream) {
+        return new PactumInvariantSpec(
             Code: FfiConverterString.INSTANCE.Read(stream),
             Field: FfiConverterOptionalString.INSTANCE.Read(stream),
             Kind: FfiConverterString.INSTANCE.Read(stream),
@@ -2802,7 +2802,7 @@ class FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpe
         );
     }
 
-    public override int AllocationSize(WireInvariantSpec value) {
+    public override int AllocationSize(PactumInvariantSpec value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Code)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Field)
@@ -2810,7 +2810,7 @@ class FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpe
             + FfiConverterString.INSTANCE.AllocationSize(value.Detail);
     }
 
-    public override void Write(WireInvariantSpec value, BigEndianStream stream) {
+    public override void Write(PactumInvariantSpec value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Code, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Field, stream);
             FfiConverterString.INSTANCE.Write(value.Kind, stream);
@@ -2823,32 +2823,32 @@ class FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpe
 /// <summary>
 /// One field or cross-field invariant failure exposed over UniFFI.
 /// </summary>
-internal record WireIssue (
+internal record PactumIssue (
     string Field, 
     string Code, 
     string Reason
 ) {
 }
 
-class FfiConverterTypeWireIssue: FfiConverterRustBuffer<WireIssue> {
-    public static FfiConverterTypeWireIssue INSTANCE = new FfiConverterTypeWireIssue();
+class FfiConverterTypePactumIssue: FfiConverterRustBuffer<PactumIssue> {
+    public static FfiConverterTypePactumIssue INSTANCE = new FfiConverterTypePactumIssue();
 
-    public override WireIssue Read(BigEndianStream stream) {
-        return new WireIssue(
+    public override PactumIssue Read(BigEndianStream stream) {
+        return new PactumIssue(
             Field: FfiConverterString.INSTANCE.Read(stream),
             Code: FfiConverterString.INSTANCE.Read(stream),
             Reason: FfiConverterString.INSTANCE.Read(stream)
         );
     }
 
-    public override int AllocationSize(WireIssue value) {
+    public override int AllocationSize(PactumIssue value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Field)
             + FfiConverterString.INSTANCE.AllocationSize(value.Code)
             + FfiConverterString.INSTANCE.AllocationSize(value.Reason);
     }
 
-    public override void Write(WireIssue value, BigEndianStream stream) {
+    public override void Write(PactumIssue value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Field, stream);
             FfiConverterString.INSTANCE.Write(value.Code, stream);
             FfiConverterString.INSTANCE.Write(value.Reason, stream);
@@ -2860,7 +2860,7 @@ class FfiConverterTypeWireIssue: FfiConverterRustBuffer<WireIssue> {
 /// <summary>
 /// Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
 /// </summary>
-internal record WireOperationSpec (
+internal record PactumOperationSpec (
     string Name, 
     string? Body, 
     string Response, 
@@ -2870,11 +2870,11 @@ internal record WireOperationSpec (
 ) {
 }
 
-class FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpec> {
-    public static FfiConverterTypeWireOperationSpec INSTANCE = new FfiConverterTypeWireOperationSpec();
+class FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<PactumOperationSpec> {
+    public static FfiConverterTypePactumOperationSpec INSTANCE = new FfiConverterTypePactumOperationSpec();
 
-    public override WireOperationSpec Read(BigEndianStream stream) {
-        return new WireOperationSpec(
+    public override PactumOperationSpec Read(BigEndianStream stream) {
+        return new PactumOperationSpec(
             Name: FfiConverterString.INSTANCE.Read(stream),
             Body: FfiConverterOptionalString.INSTANCE.Read(stream),
             Response: FfiConverterString.INSTANCE.Read(stream),
@@ -2884,7 +2884,7 @@ class FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpe
         );
     }
 
-    public override int AllocationSize(WireOperationSpec value) {
+    public override int AllocationSize(PactumOperationSpec value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Name)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Body)
@@ -2894,7 +2894,7 @@ class FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpe
             + FfiConverterOptionalUInt16.INSTANCE.AllocationSize(value.Status);
     }
 
-    public override void Write(WireOperationSpec value, BigEndianStream stream) {
+    public override void Write(PactumOperationSpec value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Name, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Body, stream);
             FfiConverterString.INSTANCE.Write(value.Response, stream);
@@ -2909,33 +2909,33 @@ class FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpe
 /// <summary>
 /// Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
 /// </summary>
-internal record WireRoute (
+internal record PactumRoute (
     string Name, 
     string Method, 
     string Path, 
     string Pattern, 
     ushort Status, 
     string ColonPath, 
-    WirePathSegment[] Segments
+    PactumPathSegment[] Segments
 ) {
 }
 
-class FfiConverterTypeWireRoute: FfiConverterRustBuffer<WireRoute> {
-    public static FfiConverterTypeWireRoute INSTANCE = new FfiConverterTypeWireRoute();
+class FfiConverterTypePactumRoute: FfiConverterRustBuffer<PactumRoute> {
+    public static FfiConverterTypePactumRoute INSTANCE = new FfiConverterTypePactumRoute();
 
-    public override WireRoute Read(BigEndianStream stream) {
-        return new WireRoute(
+    public override PactumRoute Read(BigEndianStream stream) {
+        return new PactumRoute(
             Name: FfiConverterString.INSTANCE.Read(stream),
             Method: FfiConverterString.INSTANCE.Read(stream),
             Path: FfiConverterString.INSTANCE.Read(stream),
             Pattern: FfiConverterString.INSTANCE.Read(stream),
             Status: FfiConverterUInt16.INSTANCE.Read(stream),
             ColonPath: FfiConverterString.INSTANCE.Read(stream),
-            Segments: FfiConverterSequenceTypeWirePathSegment.INSTANCE.Read(stream)
+            Segments: FfiConverterSequenceTypePactumPathSegment.INSTANCE.Read(stream)
         );
     }
 
-    public override int AllocationSize(WireRoute value) {
+    public override int AllocationSize(PactumRoute value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Name)
             + FfiConverterString.INSTANCE.AllocationSize(value.Method)
@@ -2943,17 +2943,17 @@ class FfiConverterTypeWireRoute: FfiConverterRustBuffer<WireRoute> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Pattern)
             + FfiConverterUInt16.INSTANCE.AllocationSize(value.Status)
             + FfiConverterString.INSTANCE.AllocationSize(value.ColonPath)
-            + FfiConverterSequenceTypeWirePathSegment.INSTANCE.AllocationSize(value.Segments);
+            + FfiConverterSequenceTypePactumPathSegment.INSTANCE.AllocationSize(value.Segments);
     }
 
-    public override void Write(WireRoute value, BigEndianStream stream) {
+    public override void Write(PactumRoute value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Name, stream);
             FfiConverterString.INSTANCE.Write(value.Method, stream);
             FfiConverterString.INSTANCE.Write(value.Path, stream);
             FfiConverterString.INSTANCE.Write(value.Pattern, stream);
             FfiConverterUInt16.INSTANCE.Write(value.Status, stream);
             FfiConverterString.INSTANCE.Write(value.ColonPath, stream);
-            FfiConverterSequenceTypeWirePathSegment.INSTANCE.Write(value.Segments, stream);
+            FfiConverterSequenceTypePactumPathSegment.INSTANCE.Write(value.Segments, stream);
     }
 }
 
@@ -3285,7 +3285,7 @@ class FfiConverterTypeEndpoint: FfiConverterRustBuffer<Endpoint> {
 
 
 /// <summary>
-/// Host-facing codec selector. Converts into [`wire::WireFormat`].
+/// Host-facing codec selector. Converts into [`pactum::Format`].
 /// </summary>
 internal enum HostFormat: int {
     Binary,
@@ -3326,14 +3326,14 @@ class FfiConverterTypeHostFormat: FfiConverterRustBuffer<HostFormat> {
 /// <summary>
 /// Rich structured error exposed across UniFFI (preserves machine code and field issues).
 /// </summary>
-internal class WireBindException: UniffiException {
-    WireBindException() : base() {}
-    WireBindException(String @Message) : base(@Message) {}
+internal class PactumBindException: UniffiException {
+    PactumBindException() : base() {}
+    PactumBindException(String @Message) : base(@Message) {}
 
     // Each variant is a nested class
     
     
-    public class FrameTooLarge : WireBindException {
+    public class FrameTooLarge : PactumBindException {
         // Members
         public string @reason;
         public ulong @maxFrameBytes;
@@ -3357,7 +3357,7 @@ internal class WireBindException: UniffiException {
     }
     
     
-    public class Codec : WireBindException {
+    public class Codec : PactumBindException {
         // Members
         public string @reason;
 
@@ -3371,17 +3371,17 @@ internal class WireBindException: UniffiException {
     }
     
     
-    public class Invalid : WireBindException {
+    public class Invalid : PactumBindException {
         // Members
         public string @code;
         public string @reason;
-        public WireIssue[] @issues;
+        public PactumIssue[] @issues;
 
         // Constructor
         public Invalid(
                 string @code, 
                 string @reason, 
-                WireIssue[] @issues) : base(
+                PactumIssue[] @issues) : base(
                 "@code" + "=" + @code+ ", " +
                 "@reason" + "=" + @reason+ ", " +
                 "@issues" + "=" + @issues) {
@@ -3398,73 +3398,73 @@ internal class WireBindException: UniffiException {
     
 }
 
-class FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException>, CallStatusErrorHandler<WireBindException> {
-    public static FfiConverterTypeWireBindError INSTANCE = new FfiConverterTypeWireBindError();
+class FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBindException>, CallStatusErrorHandler<PactumBindException> {
+    public static FfiConverterTypePactumBindError INSTANCE = new FfiConverterTypePactumBindError();
 
-    public override WireBindException Read(BigEndianStream stream) {
+    public override PactumBindException Read(BigEndianStream stream) {
         var value = stream.ReadInt();
         switch (value) {
             case 1:
-                return new WireBindException.FrameTooLarge(
+                return new PactumBindException.FrameTooLarge(
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterUInt64.INSTANCE.Read(stream),
                     FfiConverterUInt64.INSTANCE.Read(stream));
             case 2:
-                return new WireBindException.Codec(
+                return new PactumBindException.Codec(
                     FfiConverterString.INSTANCE.Read(stream));
             case 3:
-                return new WireBindException.Invalid(
+                return new PactumBindException.Invalid(
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
-                    FfiConverterSequenceTypeWireIssue.INSTANCE.Read(stream));
+                    FfiConverterSequenceTypePactumIssue.INSTANCE.Read(stream));
             default:
-                throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeWireBindError.Read()", value));
+                throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypePactumBindError.Read()", value));
         }
     }
 
-    public override int AllocationSize(WireBindException value) {
+    public override int AllocationSize(PactumBindException value) {
         switch (value) {
 
-            case WireBindException.FrameTooLarge variant_value:
+            case PactumBindException.FrameTooLarge variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@reason)
                     + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.@maxFrameBytes)
                     + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.@actualBytes);
 
-            case WireBindException.Codec variant_value:
+            case PactumBindException.Codec variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@reason);
 
-            case WireBindException.Invalid variant_value:
+            case PactumBindException.Invalid variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@code)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@reason)
-                    + FfiConverterSequenceTypeWireIssue.INSTANCE.AllocationSize(variant_value.@issues);
+                    + FfiConverterSequenceTypePactumIssue.INSTANCE.AllocationSize(variant_value.@issues);
             default:
-                throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeWireBindError.AllocationSize()", value));
+                throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypePactumBindError.AllocationSize()", value));
         }
     }
 
-    public override void Write(WireBindException value, BigEndianStream stream) {
+    public override void Write(PactumBindException value, BigEndianStream stream) {
         switch (value) {
-            case WireBindException.FrameTooLarge variant_value:
+            case PactumBindException.FrameTooLarge variant_value:
                 stream.WriteInt(1);
                 FfiConverterString.INSTANCE.Write(variant_value.@reason, stream);
                 FfiConverterUInt64.INSTANCE.Write(variant_value.@maxFrameBytes, stream);
                 FfiConverterUInt64.INSTANCE.Write(variant_value.@actualBytes, stream);
                 break;
-            case WireBindException.Codec variant_value:
+            case PactumBindException.Codec variant_value:
                 stream.WriteInt(2);
                 FfiConverterString.INSTANCE.Write(variant_value.@reason, stream);
                 break;
-            case WireBindException.Invalid variant_value:
+            case PactumBindException.Invalid variant_value:
                 stream.WriteInt(3);
                 FfiConverterString.INSTANCE.Write(variant_value.@code, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.@reason, stream);
-                FfiConverterSequenceTypeWireIssue.INSTANCE.Write(variant_value.@issues, stream);
+                FfiConverterSequenceTypePactumIssue.INSTANCE.Write(variant_value.@issues, stream);
                 break;
             default:
-                throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeWireBindError.Write()", value));
+                throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypePactumBindError.Write()", value));
         }
     }
 }
@@ -3476,79 +3476,79 @@ class FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException>,
 /// <summary>
 /// Parsed path segment AST exposed over UniFFI for custom router adapters.
 /// </summary>
-internal record WirePathSegment {
+internal record PactumPathSegment {
     
     public record Static (
         string Value
-    ) : WirePathSegment {}
+    ) : PactumPathSegment {}
     
     public record Param (
         string Name
-    ) : WirePathSegment {}
+    ) : PactumPathSegment {}
     
     public record Wildcard (
         string Name
-    ) : WirePathSegment {}
+    ) : PactumPathSegment {}
     
 
     
 }
 
-class FfiConverterTypeWirePathSegment : FfiConverterRustBuffer<WirePathSegment>{
-    public static FfiConverterRustBuffer<WirePathSegment> INSTANCE = new FfiConverterTypeWirePathSegment();
+class FfiConverterTypePactumPathSegment : FfiConverterRustBuffer<PactumPathSegment>{
+    public static FfiConverterRustBuffer<PactumPathSegment> INSTANCE = new FfiConverterTypePactumPathSegment();
 
-    public override WirePathSegment Read(BigEndianStream stream) {
+    public override PactumPathSegment Read(BigEndianStream stream) {
         var value = stream.ReadInt();
         switch (value) {
             case 1:
-                return new WirePathSegment.Static(
+                return new PactumPathSegment.Static(
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 2:
-                return new WirePathSegment.Param(
+                return new PactumPathSegment.Param(
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 3:
-                return new WirePathSegment.Wildcard(
+                return new PactumPathSegment.Wildcard(
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             default:
-                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWirePathSegment.Read()", value));
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePactumPathSegment.Read()", value));
         }
     }
 
-    public override int AllocationSize(WirePathSegment value) {
+    public override int AllocationSize(PactumPathSegment value) {
         switch (value) {
-            case WirePathSegment.Static variant_value:
+            case PactumPathSegment.Static variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Value);
-            case WirePathSegment.Param variant_value:
+            case PactumPathSegment.Param variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Name);
-            case WirePathSegment.Wildcard variant_value:
+            case PactumPathSegment.Wildcard variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Name);
             default:
-                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWirePathSegment.AllocationSize()", value));
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePactumPathSegment.AllocationSize()", value));
         }
     }
 
-    public override void Write(WirePathSegment value, BigEndianStream stream) {
+    public override void Write(PactumPathSegment value, BigEndianStream stream) {
         switch (value) {
-            case WirePathSegment.Static variant_value:
+            case PactumPathSegment.Static variant_value:
                 stream.WriteInt(1);
                 FfiConverterString.INSTANCE.Write(variant_value.Value, stream);
                 break;
-            case WirePathSegment.Param variant_value:
+            case PactumPathSegment.Param variant_value:
                 stream.WriteInt(2);
                 FfiConverterString.INSTANCE.Write(variant_value.Name, stream);
                 break;
-            case WirePathSegment.Wildcard variant_value:
+            case PactumPathSegment.Wildcard variant_value:
                 stream.WriteInt(3);
                 FfiConverterString.INSTANCE.Write(variant_value.Name, stream);
                 break;
             default:
-                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWirePathSegment.Write()", value));
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePactumPathSegment.Write()", value));
         }
     }
 }
@@ -3562,7 +3562,7 @@ class FfiConverterTypeWirePathSegment : FfiConverterRustBuffer<WirePathSegment>{
 /// <summary>
 /// Syntax preset for rendering parameterized paths and trailing wildcards across routers.
 /// </summary>
-internal enum WirePathStyle: int {
+internal enum PactumPathStyle: int {
     Brace,
     BraceStar,
     BraceDots,
@@ -3572,37 +3572,37 @@ internal enum WirePathStyle: int {
     Angle
 }
 
-class FfiConverterTypeWirePathStyle: FfiConverterRustBuffer<WirePathStyle> {
-    public static FfiConverterTypeWirePathStyle INSTANCE = new FfiConverterTypeWirePathStyle();
+class FfiConverterTypePactumPathStyle: FfiConverterRustBuffer<PactumPathStyle> {
+    public static FfiConverterTypePactumPathStyle INSTANCE = new FfiConverterTypePactumPathStyle();
 
-    public override WirePathStyle Read(BigEndianStream stream) {
+    public override PactumPathStyle Read(BigEndianStream stream) {
         var value = stream.ReadInt();
         switch (value) {
-            case 1: return WirePathStyle.Brace;
-            case 2: return WirePathStyle.BraceStar;
-            case 3: return WirePathStyle.BraceDots;
-            case 4: return WirePathStyle.BracePath;
-            case 5: return WirePathStyle.ColonStar;
-            case 6: return WirePathStyle.ColonWildcard;
-            case 7: return WirePathStyle.Angle;
-            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWirePathStyle.Read()", value));
+            case 1: return PactumPathStyle.Brace;
+            case 2: return PactumPathStyle.BraceStar;
+            case 3: return PactumPathStyle.BraceDots;
+            case 4: return PactumPathStyle.BracePath;
+            case 5: return PactumPathStyle.ColonStar;
+            case 6: return PactumPathStyle.ColonWildcard;
+            case 7: return PactumPathStyle.Angle;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePactumPathStyle.Read()", value));
         }
     }
 
-    public override int AllocationSize(WirePathStyle value) {
+    public override int AllocationSize(PactumPathStyle value) {
         return 4;
     }
 
-    public override void Write(WirePathStyle value, BigEndianStream stream) {
+    public override void Write(PactumPathStyle value, BigEndianStream stream) {
         switch (value) {
-            case WirePathStyle.Brace: stream.WriteInt(1); break;
-            case WirePathStyle.BraceStar: stream.WriteInt(2); break;
-            case WirePathStyle.BraceDots: stream.WriteInt(3); break;
-            case WirePathStyle.BracePath: stream.WriteInt(4); break;
-            case WirePathStyle.ColonStar: stream.WriteInt(5); break;
-            case WirePathStyle.ColonWildcard: stream.WriteInt(6); break;
-            case WirePathStyle.Angle: stream.WriteInt(7); break;
-            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeWirePathStyle.Write()", value));
+            case PactumPathStyle.Brace: stream.WriteInt(1); break;
+            case PactumPathStyle.BraceStar: stream.WriteInt(2); break;
+            case PactumPathStyle.BraceDots: stream.WriteInt(3); break;
+            case PactumPathStyle.BracePath: stream.WriteInt(4); break;
+            case PactumPathStyle.ColonStar: stream.WriteInt(5); break;
+            case PactumPathStyle.ColonWildcard: stream.WriteInt(6); break;
+            case PactumPathStyle.Angle: stream.WriteInt(7); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePactumPathStyle.Write()", value));
         }
     }
 }
@@ -3766,24 +3766,24 @@ class FfiConverterSequenceTypeCardView: FfiConverterRustBuffer<CardView[]> {
 
 
 
-class FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<WireCommandSpec[]> {
-    public static FfiConverterSequenceTypeWireCommandSpec INSTANCE = new FfiConverterSequenceTypeWireCommandSpec();
+class FfiConverterSequenceTypePactumCommandSpec: FfiConverterRustBuffer<PactumCommandSpec[]> {
+    public static FfiConverterSequenceTypePactumCommandSpec INSTANCE = new FfiConverterSequenceTypePactumCommandSpec();
 
-    public override WireCommandSpec[]  Read(BigEndianStream stream) {
+    public override PactumCommandSpec[]  Read(BigEndianStream stream) {
         var length = stream.ReadInt();
         if (length == 0) {
             return [];
         }
 
-        var result = new WireCommandSpec[length];
-        var readFn = FfiConverterTypeWireCommandSpec.INSTANCE.Read;
+        var result = new PactumCommandSpec[length];
+        var readFn = FfiConverterTypePactumCommandSpec.INSTANCE.Read;
         for (int i = 0; i < length; i++) {
             result[i] = readFn(stream);
         }
         return result;
     }
 
-    public override int AllocationSize(WireCommandSpec[]  value) {
+    public override int AllocationSize(PactumCommandSpec[]  value) {
         var sizeForLength = 4;
 
         // details/1-empty-list-as-default-method-parameter.md
@@ -3791,12 +3791,12 @@ class FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<WireComman
             return sizeForLength;
         }
 
-        var allocationSizeFn = FfiConverterTypeWireCommandSpec.INSTANCE.AllocationSize;
+        var allocationSizeFn = FfiConverterTypePactumCommandSpec.INSTANCE.AllocationSize;
         var sizeForItems = value.Sum(item => allocationSizeFn(item));
         return sizeForLength + sizeForItems;
     }
 
-    public override void Write(WireCommandSpec[] value, BigEndianStream stream) {
+    public override void Write(PactumCommandSpec[] value, BigEndianStream stream) {
         // details/1-empty-list-as-default-method-parameter.md
         if (value == null) {
             stream.WriteInt(0);
@@ -3804,7 +3804,7 @@ class FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<WireComman
         }
 
         stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWireCommandSpec.INSTANCE.Write;
+        var writerFn = FfiConverterTypePactumCommandSpec.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -3812,24 +3812,24 @@ class FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<WireComman
 
 
 
-class FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldSchema[]> {
-    public static FfiConverterSequenceTypeWireFieldSchema INSTANCE = new FfiConverterSequenceTypeWireFieldSchema();
+class FfiConverterSequenceTypePactumFieldSchema: FfiConverterRustBuffer<PactumFieldSchema[]> {
+    public static FfiConverterSequenceTypePactumFieldSchema INSTANCE = new FfiConverterSequenceTypePactumFieldSchema();
 
-    public override WireFieldSchema[]  Read(BigEndianStream stream) {
+    public override PactumFieldSchema[]  Read(BigEndianStream stream) {
         var length = stream.ReadInt();
         if (length == 0) {
             return [];
         }
 
-        var result = new WireFieldSchema[length];
-        var readFn = FfiConverterTypeWireFieldSchema.INSTANCE.Read;
+        var result = new PactumFieldSchema[length];
+        var readFn = FfiConverterTypePactumFieldSchema.INSTANCE.Read;
         for (int i = 0; i < length; i++) {
             result[i] = readFn(stream);
         }
         return result;
     }
 
-    public override int AllocationSize(WireFieldSchema[]  value) {
+    public override int AllocationSize(PactumFieldSchema[]  value) {
         var sizeForLength = 4;
 
         // details/1-empty-list-as-default-method-parameter.md
@@ -3837,12 +3837,12 @@ class FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldS
             return sizeForLength;
         }
 
-        var allocationSizeFn = FfiConverterTypeWireFieldSchema.INSTANCE.AllocationSize;
+        var allocationSizeFn = FfiConverterTypePactumFieldSchema.INSTANCE.AllocationSize;
         var sizeForItems = value.Sum(item => allocationSizeFn(item));
         return sizeForLength + sizeForItems;
     }
 
-    public override void Write(WireFieldSchema[] value, BigEndianStream stream) {
+    public override void Write(PactumFieldSchema[] value, BigEndianStream stream) {
         // details/1-empty-list-as-default-method-parameter.md
         if (value == null) {
             stream.WriteInt(0);
@@ -3850,7 +3850,7 @@ class FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldS
         }
 
         stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWireFieldSchema.INSTANCE.Write;
+        var writerFn = FfiConverterTypePactumFieldSchema.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -3858,24 +3858,24 @@ class FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldS
 
 
 
-class FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpec[]> {
-    public static FfiConverterSequenceTypeWireInvariantSpec INSTANCE = new FfiConverterSequenceTypeWireInvariantSpec();
+class FfiConverterSequenceTypePactumInvariantSpec: FfiConverterRustBuffer<PactumInvariantSpec[]> {
+    public static FfiConverterSequenceTypePactumInvariantSpec INSTANCE = new FfiConverterSequenceTypePactumInvariantSpec();
 
-    public override WireInvariantSpec[]  Read(BigEndianStream stream) {
+    public override PactumInvariantSpec[]  Read(BigEndianStream stream) {
         var length = stream.ReadInt();
         if (length == 0) {
             return [];
         }
 
-        var result = new WireInvariantSpec[length];
-        var readFn = FfiConverterTypeWireInvariantSpec.INSTANCE.Read;
+        var result = new PactumInvariantSpec[length];
+        var readFn = FfiConverterTypePactumInvariantSpec.INSTANCE.Read;
         for (int i = 0; i < length; i++) {
             result[i] = readFn(stream);
         }
         return result;
     }
 
-    public override int AllocationSize(WireInvariantSpec[]  value) {
+    public override int AllocationSize(PactumInvariantSpec[]  value) {
         var sizeForLength = 4;
 
         // details/1-empty-list-as-default-method-parameter.md
@@ -3883,12 +3883,12 @@ class FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
             return sizeForLength;
         }
 
-        var allocationSizeFn = FfiConverterTypeWireInvariantSpec.INSTANCE.AllocationSize;
+        var allocationSizeFn = FfiConverterTypePactumInvariantSpec.INSTANCE.AllocationSize;
         var sizeForItems = value.Sum(item => allocationSizeFn(item));
         return sizeForLength + sizeForItems;
     }
 
-    public override void Write(WireInvariantSpec[] value, BigEndianStream stream) {
+    public override void Write(PactumInvariantSpec[] value, BigEndianStream stream) {
         // details/1-empty-list-as-default-method-parameter.md
         if (value == null) {
             stream.WriteInt(0);
@@ -3896,7 +3896,7 @@ class FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
         }
 
         stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWireInvariantSpec.INSTANCE.Write;
+        var writerFn = FfiConverterTypePactumInvariantSpec.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -3904,24 +3904,24 @@ class FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
 
 
 
-class FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<WireIssue[]> {
-    public static FfiConverterSequenceTypeWireIssue INSTANCE = new FfiConverterSequenceTypeWireIssue();
+class FfiConverterSequenceTypePactumIssue: FfiConverterRustBuffer<PactumIssue[]> {
+    public static FfiConverterSequenceTypePactumIssue INSTANCE = new FfiConverterSequenceTypePactumIssue();
 
-    public override WireIssue[]  Read(BigEndianStream stream) {
+    public override PactumIssue[]  Read(BigEndianStream stream) {
         var length = stream.ReadInt();
         if (length == 0) {
             return [];
         }
 
-        var result = new WireIssue[length];
-        var readFn = FfiConverterTypeWireIssue.INSTANCE.Read;
+        var result = new PactumIssue[length];
+        var readFn = FfiConverterTypePactumIssue.INSTANCE.Read;
         for (int i = 0; i < length; i++) {
             result[i] = readFn(stream);
         }
         return result;
     }
 
-    public override int AllocationSize(WireIssue[]  value) {
+    public override int AllocationSize(PactumIssue[]  value) {
         var sizeForLength = 4;
 
         // details/1-empty-list-as-default-method-parameter.md
@@ -3929,12 +3929,12 @@ class FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<WireIssue[]> {
             return sizeForLength;
         }
 
-        var allocationSizeFn = FfiConverterTypeWireIssue.INSTANCE.AllocationSize;
+        var allocationSizeFn = FfiConverterTypePactumIssue.INSTANCE.AllocationSize;
         var sizeForItems = value.Sum(item => allocationSizeFn(item));
         return sizeForLength + sizeForItems;
     }
 
-    public override void Write(WireIssue[] value, BigEndianStream stream) {
+    public override void Write(PactumIssue[] value, BigEndianStream stream) {
         // details/1-empty-list-as-default-method-parameter.md
         if (value == null) {
             stream.WriteInt(0);
@@ -3942,7 +3942,7 @@ class FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<WireIssue[]> {
         }
 
         stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWireIssue.INSTANCE.Write;
+        var writerFn = FfiConverterTypePactumIssue.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -3950,24 +3950,24 @@ class FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<WireIssue[]> {
 
 
 
-class FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpec[]> {
-    public static FfiConverterSequenceTypeWireOperationSpec INSTANCE = new FfiConverterSequenceTypeWireOperationSpec();
+class FfiConverterSequenceTypePactumOperationSpec: FfiConverterRustBuffer<PactumOperationSpec[]> {
+    public static FfiConverterSequenceTypePactumOperationSpec INSTANCE = new FfiConverterSequenceTypePactumOperationSpec();
 
-    public override WireOperationSpec[]  Read(BigEndianStream stream) {
+    public override PactumOperationSpec[]  Read(BigEndianStream stream) {
         var length = stream.ReadInt();
         if (length == 0) {
             return [];
         }
 
-        var result = new WireOperationSpec[length];
-        var readFn = FfiConverterTypeWireOperationSpec.INSTANCE.Read;
+        var result = new PactumOperationSpec[length];
+        var readFn = FfiConverterTypePactumOperationSpec.INSTANCE.Read;
         for (int i = 0; i < length; i++) {
             result[i] = readFn(stream);
         }
         return result;
     }
 
-    public override int AllocationSize(WireOperationSpec[]  value) {
+    public override int AllocationSize(PactumOperationSpec[]  value) {
         var sizeForLength = 4;
 
         // details/1-empty-list-as-default-method-parameter.md
@@ -3975,12 +3975,12 @@ class FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
             return sizeForLength;
         }
 
-        var allocationSizeFn = FfiConverterTypeWireOperationSpec.INSTANCE.AllocationSize;
+        var allocationSizeFn = FfiConverterTypePactumOperationSpec.INSTANCE.AllocationSize;
         var sizeForItems = value.Sum(item => allocationSizeFn(item));
         return sizeForLength + sizeForItems;
     }
 
-    public override void Write(WireOperationSpec[] value, BigEndianStream stream) {
+    public override void Write(PactumOperationSpec[] value, BigEndianStream stream) {
         // details/1-empty-list-as-default-method-parameter.md
         if (value == null) {
             stream.WriteInt(0);
@@ -3988,7 +3988,7 @@ class FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
         }
 
         stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWireOperationSpec.INSTANCE.Write;
+        var writerFn = FfiConverterTypePactumOperationSpec.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -3996,24 +3996,24 @@ class FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
 
 
 
-class FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<WirePathSegment[]> {
-    public static FfiConverterSequenceTypeWirePathSegment INSTANCE = new FfiConverterSequenceTypeWirePathSegment();
+class FfiConverterSequenceTypePactumPathSegment: FfiConverterRustBuffer<PactumPathSegment[]> {
+    public static FfiConverterSequenceTypePactumPathSegment INSTANCE = new FfiConverterSequenceTypePactumPathSegment();
 
-    public override WirePathSegment[]  Read(BigEndianStream stream) {
+    public override PactumPathSegment[]  Read(BigEndianStream stream) {
         var length = stream.ReadInt();
         if (length == 0) {
             return [];
         }
 
-        var result = new WirePathSegment[length];
-        var readFn = FfiConverterTypeWirePathSegment.INSTANCE.Read;
+        var result = new PactumPathSegment[length];
+        var readFn = FfiConverterTypePactumPathSegment.INSTANCE.Read;
         for (int i = 0; i < length; i++) {
             result[i] = readFn(stream);
         }
         return result;
     }
 
-    public override int AllocationSize(WirePathSegment[]  value) {
+    public override int AllocationSize(PactumPathSegment[]  value) {
         var sizeForLength = 4;
 
         // details/1-empty-list-as-default-method-parameter.md
@@ -4021,12 +4021,12 @@ class FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<WirePathSe
             return sizeForLength;
         }
 
-        var allocationSizeFn = FfiConverterTypeWirePathSegment.INSTANCE.AllocationSize;
+        var allocationSizeFn = FfiConverterTypePactumPathSegment.INSTANCE.AllocationSize;
         var sizeForItems = value.Sum(item => allocationSizeFn(item));
         return sizeForLength + sizeForItems;
     }
 
-    public override void Write(WirePathSegment[] value, BigEndianStream stream) {
+    public override void Write(PactumPathSegment[] value, BigEndianStream stream) {
         // details/1-empty-list-as-default-method-parameter.md
         if (value == null) {
             stream.WriteInt(0);
@@ -4034,247 +4034,247 @@ class FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<WirePathSe
         }
 
         stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypeWirePathSegment.INSTANCE.Write;
+        var writerFn = FfiConverterTypePactumPathSegment.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
 #pragma warning restore 8625
 internal static class KanbanContractMethods {
-    public static WireCommandSpec[] BoardCommandCatalogHost() {
-        return FfiConverterSequenceTypeWireCommandSpec.INSTANCE.Lift(
+    public static PactumCommandSpec[] BoardCommandCatalogHost() {
+        return FfiConverterSequenceTypePactumCommandSpec.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_board_command_catalog_host( ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static BoardCommand DecodeBoardCommandHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeBoardCommand.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_board_command_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static BoardEvent DecodeBoardEventHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeBoardEvent.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_board_event_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static BoardReply DecodeBoardReplyHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeBoardReply.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_board_reply_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static BoardServerFrame DecodeBoardServerFrameHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeBoardServerFrame.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_board_server_frame_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static CardListView DecodeCardListViewHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeCardListView.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_card_list_view_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static CardView DecodeCardViewHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeCardView.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_card_view_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static CreateCardBody DecodeCreateCardBodyHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeCreateCardBody.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_create_card_body_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static ErrorView DecodeErrorViewHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeErrorView.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_error_view_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static OkView DecodeOkViewHost(byte[] @bytes, HostFormat @format) {
         return FfiConverterTypeOkView.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_decode_ok_view_host(FfiConverterByteArray.INSTANCE.Lower(@bytes), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeBoardCommandHost(BoardCommand @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_board_command_host(FfiConverterTypeBoardCommand.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeBoardEventHost(BoardEvent @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_board_event_host(FfiConverterTypeBoardEvent.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeBoardReplyHost(BoardReply @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_board_reply_host(FfiConverterTypeBoardReply.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeBoardServerFrameHost(BoardServerFrame @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_board_server_frame_host(FfiConverterTypeBoardServerFrame.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeCardListViewHost(CardListView @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_card_list_view_host(FfiConverterTypeCardListView.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeCardViewHost(CardView @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_card_view_host(FfiConverterTypeCardView.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeCreateCardBodyHost(CreateCardBody @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_create_card_body_host(FfiConverterTypeCreateCardBody.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeErrorViewHost(ErrorView @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_error_view_host(FfiConverterTypeErrorView.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static byte[] EncodeOkViewHost(OkView @value, HostFormat @format) {
         return FfiConverterByteArray.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_encode_ok_view_host(FfiConverterTypeOkView.INSTANCE.Lower(@value), FfiConverterTypeHostFormat.INSTANCE.Lower(@format), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static string ContractAgentToolsJsonHost() {
         return FfiConverterString.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_contract_agent_tools_json_host( ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static string ContractIdlJsonHost() {
         return FfiConverterString.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_contract_idl_json_host( ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static string ContractJsonSchemaHost() {
         return FfiConverterString.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_contract_json_schema_host( ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static string ContractOpenapiJsonHost() {
         return FfiConverterString.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_contract_openapi_json_host( ref _status)
 ));
     }
 
 
-    public static WireOperationSpec[] ContractOperationsHost() {
-        return FfiConverterSequenceTypeWireOperationSpec.INSTANCE.Lift(
+    public static PactumOperationSpec[] ContractOperationsHost() {
+        return FfiConverterSequenceTypePactumOperationSpec.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_contract_operations_host( ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static string FormatPath(Endpoint @endpoint, string[] @args) {
         return FfiConverterString.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_format_path(FfiConverterTypeEndpoint.INSTANCE.Lower(@endpoint), FfiConverterSequenceString.INSTANCE.Lower(@args), ref _status)
 ));
     }
 
 
-    public static WireRoute RouteOf(Endpoint @endpoint) {
-        return FfiConverterTypeWireRoute.INSTANCE.Lift(
+    public static PactumRoute RouteOf(Endpoint @endpoint) {
+        return FfiConverterTypePactumRoute.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_route_of(FfiConverterTypeEndpoint.INSTANCE.Lower(@endpoint), ref _status)
 ));
     }
 
 
-    public static WireRoute RouteWith(Endpoint @endpoint, WirePathStyle @style) {
-        return FfiConverterTypeWireRoute.INSTANCE.Lift(
+    public static PactumRoute RouteWith(Endpoint @endpoint, PactumPathStyle @style) {
+        return FfiConverterTypePactumRoute.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
-    _UniFFILib.uniffi_kanban_contract_fn_func_route_with(FfiConverterTypeEndpoint.INSTANCE.Lower(@endpoint), FfiConverterTypeWirePathStyle.INSTANCE.Lower(@style), ref _status)
+    _UniFFILib.uniffi_kanban_contract_fn_func_route_with(FfiConverterTypeEndpoint.INSTANCE.Lower(@endpoint), FfiConverterTypePactumPathStyle.INSTANCE.Lower(@style), ref _status)
 ));
     }
 
@@ -4287,19 +4287,19 @@ internal static class KanbanContractMethods {
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static CreateCardBody ValidateCardDraft(string @title, string @column, string? @assignee, uint @doingCount) {
         return FfiConverterTypeCreateCardBody.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_validate_card_draft(FfiConverterString.INSTANCE.Lower(@title), FfiConverterString.INSTANCE.Lower(@column), FfiConverterOptionalString.INSTANCE.Lower(@assignee), FfiConverterUInt32.INSTANCE.Lower(@doingCount), ref _status)
 ));
     }
 
 
-    /// <exception cref="WireBindException"></exception>
+    /// <exception cref="PactumBindException"></exception>
     public static string ValidateCardMove(string @fromColumn, string @toColumn, string? @assignee, uint @doingCount) {
         return FfiConverterString.INSTANCE.Lift(
-    _UniffiHelpers.RustCallWithError(FfiConverterTypeWireBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_validate_card_move(FfiConverterString.INSTANCE.Lower(@fromColumn), FfiConverterString.INSTANCE.Lower(@toColumn), FfiConverterOptionalString.INSTANCE.Lower(@assignee), FfiConverterUInt32.INSTANCE.Lower(@doingCount), ref _status)
 ));
     }

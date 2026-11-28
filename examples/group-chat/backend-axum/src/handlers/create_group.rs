@@ -3,12 +3,12 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::Json;
 use group_chat_contract::{decode_create_group_body, encode_group_view, GroupView};
-use wire::WireFormat;
+use pactum::Format;
 
 use crate::state::App;
 
 pub async fn create_group(State(app): State<App>, body: axum::body::Bytes) -> impl IntoResponse {
-    let parsed = match decode_create_group_body(&body, WireFormat::Json) {
+    let parsed = match decode_create_group_body(&body, Format::Json) {
         Ok(value) => value,
         Err(error) => {
             return (
@@ -39,7 +39,7 @@ pub async fn create_group(State(app): State<App>, body: axum::body::Bytes) -> im
         title: parsed.title,
         topic: parsed.topic,
     };
-    match encode_group_view(view, WireFormat::Json) {
+    match encode_group_view(view, Format::Json) {
         Ok(bytes) => (StatusCode::CREATED, bytes).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

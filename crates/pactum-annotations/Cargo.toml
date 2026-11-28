@@ -1,0 +1,20 @@
+[package]
+name = "pactum-annotations"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+description = "Declarative field normalization and validation for pactum contracts"
+keywords = ["contract", "validation", "normalization", "schema"]
+categories = ["data-structures", "encoding"]
+
+[dependencies]
+pactum-annotations-macros = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

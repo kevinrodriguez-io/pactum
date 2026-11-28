@@ -30,7 +30,7 @@
   <circle cx="96" cy="115" r="8" fill="#EA580C"/>
 
   <!-- Wordmark & tagline -->
-  <text x="248" y="102" fill="#0F172A" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5">wire</text>
+  <text x="248" y="102" fill="#0F172A" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5">pactum</text>
   <text x="250" y="136" fill="#475569" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="500">Transport-free Rust contracts, shared business logic &amp; polyglot codecs</text>
 
   <!-- Feature pills -->

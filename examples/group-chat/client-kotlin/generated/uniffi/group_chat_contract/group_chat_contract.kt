@@ -883,91 +883,91 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_create_group_body_host() != 26636) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_create_group_body_host() != 59136) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_command_host() != 22120) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_command_host() != 46887) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_event_host() != 6731) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_event_host() != 29259) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_joined_view_host() != 64720) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_joined_view_host() != 50034) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_list_view_host() != 495) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_list_view_host() != 14862) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_message_ack_host() != 13378) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_message_ack_host() != 28519) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_reply_host() != 12961) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_reply_host() != 63819) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_server_frame_host() != 9259) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_server_frame_host() != 32488) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_view_host() != 51478) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_group_view_host() != 23021) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_decode_ok_view_host() != 20822) {
+    if (lib.uniffi_group_chat_contract_checksum_func_decode_ok_view_host() != 21816) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_create_group_body_host() != 59032) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_create_group_body_host() != 13856) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_command_host() != 13297) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_command_host() != 60515) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_event_host() != 27706) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_event_host() != 32699) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_joined_view_host() != 2967) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_joined_view_host() != 50626) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_list_view_host() != 10973) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_list_view_host() != 9037) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_message_ack_host() != 60431) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_message_ack_host() != 18631) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_reply_host() != 58858) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_reply_host() != 15759) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_server_frame_host() != 11251) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_server_frame_host() != 49786) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_view_host() != 56051) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_group_view_host() != 732) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_encode_ok_view_host() != 42755) {
+    if (lib.uniffi_group_chat_contract_checksum_func_encode_ok_view_host() != 26530) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_group_command_catalog_host() != 11082) {
+    if (lib.uniffi_group_chat_contract_checksum_func_group_command_catalog_host() != 23816) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_contract_agent_tools_json_host() != 11448) {
+    if (lib.uniffi_group_chat_contract_checksum_func_contract_agent_tools_json_host() != 37734) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_contract_idl_json_host() != 42559) {
+    if (lib.uniffi_group_chat_contract_checksum_func_contract_idl_json_host() != 28528) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_contract_json_schema_host() != 64083) {
+    if (lib.uniffi_group_chat_contract_checksum_func_contract_json_schema_host() != 33702) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_contract_openapi_json_host() != 56710) {
+    if (lib.uniffi_group_chat_contract_checksum_func_contract_openapi_json_host() != 30651) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_contract_operations_host() != 65375) {
+    if (lib.uniffi_group_chat_contract_checksum_func_contract_operations_host() != 53548) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_format_path() != 2163) {
+    if (lib.uniffi_group_chat_contract_checksum_func_format_path() != 14198) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_route_of() != 9868) {
+    if (lib.uniffi_group_chat_contract_checksum_func_route_of() != 48836) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_group_chat_contract_checksum_func_route_with() != 20848) {
+    if (lib.uniffi_group_chat_contract_checksum_func_route_with() != 36056) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1458,14 +1458,14 @@ public object FfiConverterTypeOkView: FfiConverterRustBuffer<OkView> {
 /**
  * Discoverable command entry exposed over UniFFI.
  */
-data class WireCommandSpec (
+data class PactumCommandSpec (
     var `name`: kotlin.String
     , 
     var `reply`: kotlin.String
     , 
-    var `fields`: List<WireFieldSchema>
+    var `fields`: List<PactumFieldSchema>
     , 
-    var `invariants`: List<WireInvariantSpec>
+    var `invariants`: List<PactumInvariantSpec>
     
 ){
     
@@ -1479,28 +1479,28 @@ data class WireCommandSpec (
 /**
  * @suppress
  */
-public object FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer<WireCommandSpec> {
-    override fun read(buf: ByteBuffer): WireCommandSpec {
-        return WireCommandSpec(
+public object FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCommandSpec> {
+    override fun read(buf: ByteBuffer): PactumCommandSpec {
+        return PactumCommandSpec(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterSequenceTypeWireFieldSchema.read(buf),
-            FfiConverterSequenceTypeWireInvariantSpec.read(buf),
+            FfiConverterSequenceTypePactumFieldSchema.read(buf),
+            FfiConverterSequenceTypePactumInvariantSpec.read(buf),
         )
     }
 
-    override fun allocationSize(value: WireCommandSpec) = (
+    override fun allocationSize(value: PactumCommandSpec) = (
             FfiConverterString.allocationSize(value.`name`) +
             FfiConverterString.allocationSize(value.`reply`) +
-            FfiConverterSequenceTypeWireFieldSchema.allocationSize(value.`fields`) +
-            FfiConverterSequenceTypeWireInvariantSpec.allocationSize(value.`invariants`)
+            FfiConverterSequenceTypePactumFieldSchema.allocationSize(value.`fields`) +
+            FfiConverterSequenceTypePactumInvariantSpec.allocationSize(value.`invariants`)
     )
 
-    override fun write(value: WireCommandSpec, buf: ByteBuffer) {
+    override fun write(value: PactumCommandSpec, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`reply`, buf)
-            FfiConverterSequenceTypeWireFieldSchema.write(value.`fields`, buf)
-            FfiConverterSequenceTypeWireInvariantSpec.write(value.`invariants`, buf)
+            FfiConverterSequenceTypePactumFieldSchema.write(value.`fields`, buf)
+            FfiConverterSequenceTypePactumInvariantSpec.write(value.`invariants`, buf)
     }
 }
 
@@ -1509,7 +1509,7 @@ public object FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer<WireComman
 /**
  * Discoverable field schema exposed over UniFFI.
  */
-data class WireFieldSchema (
+data class PactumFieldSchema (
     var `name`: kotlin.String
     , 
     var `typeName`: kotlin.String
@@ -1518,7 +1518,7 @@ data class WireFieldSchema (
     , 
     var `normalizers`: List<kotlin.String>
     , 
-    var `invariants`: List<WireInvariantSpec>
+    var `invariants`: List<PactumInvariantSpec>
     
 ){
     
@@ -1532,31 +1532,31 @@ data class WireFieldSchema (
 /**
  * @suppress
  */
-public object FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldSchema> {
-    override fun read(buf: ByteBuffer): WireFieldSchema {
-        return WireFieldSchema(
+public object FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFieldSchema> {
+    override fun read(buf: ByteBuffer): PactumFieldSchema {
+        return PactumFieldSchema(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
-            FfiConverterSequenceTypeWireInvariantSpec.read(buf),
+            FfiConverterSequenceTypePactumInvariantSpec.read(buf),
         )
     }
 
-    override fun allocationSize(value: WireFieldSchema) = (
+    override fun allocationSize(value: PactumFieldSchema) = (
             FfiConverterString.allocationSize(value.`name`) +
             FfiConverterString.allocationSize(value.`typeName`) +
             FfiConverterBoolean.allocationSize(value.`optional`) +
             FfiConverterSequenceString.allocationSize(value.`normalizers`) +
-            FfiConverterSequenceTypeWireInvariantSpec.allocationSize(value.`invariants`)
+            FfiConverterSequenceTypePactumInvariantSpec.allocationSize(value.`invariants`)
     )
 
-    override fun write(value: WireFieldSchema, buf: ByteBuffer) {
+    override fun write(value: PactumFieldSchema, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`typeName`, buf)
             FfiConverterBoolean.write(value.`optional`, buf)
             FfiConverterSequenceString.write(value.`normalizers`, buf)
-            FfiConverterSequenceTypeWireInvariantSpec.write(value.`invariants`, buf)
+            FfiConverterSequenceTypePactumInvariantSpec.write(value.`invariants`, buf)
     }
 }
 
@@ -1565,7 +1565,7 @@ public object FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldS
 /**
  * Discoverable invariant spec exposed over UniFFI.
  */
-data class WireInvariantSpec (
+data class PactumInvariantSpec (
     var `code`: kotlin.String
     , 
     var `field`: kotlin.String?
@@ -1586,9 +1586,9 @@ data class WireInvariantSpec (
 /**
  * @suppress
  */
-public object FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpec> {
-    override fun read(buf: ByteBuffer): WireInvariantSpec {
-        return WireInvariantSpec(
+public object FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<PactumInvariantSpec> {
+    override fun read(buf: ByteBuffer): PactumInvariantSpec {
+        return PactumInvariantSpec(
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
@@ -1596,14 +1596,14 @@ public object FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
         )
     }
 
-    override fun allocationSize(value: WireInvariantSpec) = (
+    override fun allocationSize(value: PactumInvariantSpec) = (
             FfiConverterString.allocationSize(value.`code`) +
             FfiConverterOptionalString.allocationSize(value.`field`) +
             FfiConverterString.allocationSize(value.`kind`) +
             FfiConverterString.allocationSize(value.`detail`)
     )
 
-    override fun write(value: WireInvariantSpec, buf: ByteBuffer) {
+    override fun write(value: PactumInvariantSpec, buf: ByteBuffer) {
             FfiConverterString.write(value.`code`, buf)
             FfiConverterOptionalString.write(value.`field`, buf)
             FfiConverterString.write(value.`kind`, buf)
@@ -1616,7 +1616,7 @@ public object FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInva
 /**
  * One field or cross-field invariant failure exposed over UniFFI.
  */
-data class WireIssue (
+data class PactumIssue (
     var `field`: kotlin.String
     , 
     var `code`: kotlin.String
@@ -1635,22 +1635,22 @@ data class WireIssue (
 /**
  * @suppress
  */
-public object FfiConverterTypeWireIssue: FfiConverterRustBuffer<WireIssue> {
-    override fun read(buf: ByteBuffer): WireIssue {
-        return WireIssue(
+public object FfiConverterTypePactumIssue: FfiConverterRustBuffer<PactumIssue> {
+    override fun read(buf: ByteBuffer): PactumIssue {
+        return PactumIssue(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
         )
     }
 
-    override fun allocationSize(value: WireIssue) = (
+    override fun allocationSize(value: PactumIssue) = (
             FfiConverterString.allocationSize(value.`field`) +
             FfiConverterString.allocationSize(value.`code`) +
             FfiConverterString.allocationSize(value.`reason`)
     )
 
-    override fun write(value: WireIssue, buf: ByteBuffer) {
+    override fun write(value: PactumIssue, buf: ByteBuffer) {
             FfiConverterString.write(value.`field`, buf)
             FfiConverterString.write(value.`code`, buf)
             FfiConverterString.write(value.`reason`, buf)
@@ -1662,7 +1662,7 @@ public object FfiConverterTypeWireIssue: FfiConverterRustBuffer<WireIssue> {
 /**
  * Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
  */
-data class WireOperationSpec (
+data class PactumOperationSpec (
     var `name`: kotlin.String
     , 
     var `body`: kotlin.String?
@@ -1687,9 +1687,9 @@ data class WireOperationSpec (
 /**
  * @suppress
  */
-public object FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpec> {
-    override fun read(buf: ByteBuffer): WireOperationSpec {
-        return WireOperationSpec(
+public object FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<PactumOperationSpec> {
+    override fun read(buf: ByteBuffer): PactumOperationSpec {
+        return PactumOperationSpec(
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
@@ -1699,7 +1699,7 @@ public object FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
         )
     }
 
-    override fun allocationSize(value: WireOperationSpec) = (
+    override fun allocationSize(value: PactumOperationSpec) = (
             FfiConverterString.allocationSize(value.`name`) +
             FfiConverterOptionalString.allocationSize(value.`body`) +
             FfiConverterString.allocationSize(value.`response`) +
@@ -1708,7 +1708,7 @@ public object FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
             FfiConverterOptionalUShort.allocationSize(value.`status`)
     )
 
-    override fun write(value: WireOperationSpec, buf: ByteBuffer) {
+    override fun write(value: PactumOperationSpec, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterOptionalString.write(value.`body`, buf)
             FfiConverterString.write(value.`response`, buf)
@@ -1723,7 +1723,7 @@ public object FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOper
 /**
  * Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
  */
-data class WireRoute (
+data class PactumRoute (
     var `name`: kotlin.String
     , 
     var `method`: kotlin.String
@@ -1736,7 +1736,7 @@ data class WireRoute (
     , 
     var `colonPath`: kotlin.String
     , 
-    var `segments`: List<WirePathSegment>
+    var `segments`: List<PactumPathSegment>
     
 ){
     
@@ -1750,37 +1750,37 @@ data class WireRoute (
 /**
  * @suppress
  */
-public object FfiConverterTypeWireRoute: FfiConverterRustBuffer<WireRoute> {
-    override fun read(buf: ByteBuffer): WireRoute {
-        return WireRoute(
+public object FfiConverterTypePactumRoute: FfiConverterRustBuffer<PactumRoute> {
+    override fun read(buf: ByteBuffer): PactumRoute {
+        return PactumRoute(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterUShort.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterSequenceTypeWirePathSegment.read(buf),
+            FfiConverterSequenceTypePactumPathSegment.read(buf),
         )
     }
 
-    override fun allocationSize(value: WireRoute) = (
+    override fun allocationSize(value: PactumRoute) = (
             FfiConverterString.allocationSize(value.`name`) +
             FfiConverterString.allocationSize(value.`method`) +
             FfiConverterString.allocationSize(value.`path`) +
             FfiConverterString.allocationSize(value.`pattern`) +
             FfiConverterUShort.allocationSize(value.`status`) +
             FfiConverterString.allocationSize(value.`colonPath`) +
-            FfiConverterSequenceTypeWirePathSegment.allocationSize(value.`segments`)
+            FfiConverterSequenceTypePactumPathSegment.allocationSize(value.`segments`)
     )
 
-    override fun write(value: WireRoute, buf: ByteBuffer) {
+    override fun write(value: PactumRoute, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`method`, buf)
             FfiConverterString.write(value.`path`, buf)
             FfiConverterString.write(value.`pattern`, buf)
             FfiConverterUShort.write(value.`status`, buf)
             FfiConverterString.write(value.`colonPath`, buf)
-            FfiConverterSequenceTypeWirePathSegment.write(value.`segments`, buf)
+            FfiConverterSequenceTypePactumPathSegment.write(value.`segments`, buf)
     }
 }
 
@@ -2359,7 +2359,7 @@ public object FfiConverterTypeGroupServerFrame : FfiConverterRustBuffer<GroupSer
 
 
 /**
- * Host-facing codec selector. Converts into [`wire::WireFormat`].
+ * Host-facing codec selector. Converts into [`pactum::Format`].
  */
 
 enum class HostFormat {
@@ -2400,7 +2400,7 @@ public object FfiConverterTypeHostFormat: FfiConverterRustBuffer<HostFormat> {
 /**
  * Rich structured error exposed across UniFFI (preserves machine code and field issues).
  */
-sealed class WireBindException: kotlin.Exception() {
+sealed class PactumBindException: kotlin.Exception() {
     
     class FrameTooLarge(
         
@@ -2409,7 +2409,7 @@ sealed class WireBindException: kotlin.Exception() {
         val `maxFrameBytes`: kotlin.ULong, 
         
         val `actualBytes`: kotlin.ULong
-        ) : WireBindException() {
+        ) : PactumBindException() {
         override val message
             get() = "reason=${ `reason` }, maxFrameBytes=${ `maxFrameBytes` }, actualBytes=${ `actualBytes` }"
     }
@@ -2417,7 +2417,7 @@ sealed class WireBindException: kotlin.Exception() {
     class Codec(
         
         val `reason`: kotlin.String
-        ) : WireBindException() {
+        ) : PactumBindException() {
         override val message
             get() = "reason=${ `reason` }"
     }
@@ -2428,8 +2428,8 @@ sealed class WireBindException: kotlin.Exception() {
         
         val `reason`: kotlin.String, 
         
-        val `issues`: List<WireIssue>
-        ) : WireBindException() {
+        val `issues`: List<PactumIssue>
+        ) : PactumBindException() {
         override val message
             get() = "code=${ `code` }, reason=${ `reason` }, issues=${ `issues` }"
     }
@@ -2438,8 +2438,8 @@ sealed class WireBindException: kotlin.Exception() {
     
 
 
-    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<WireBindException> {
-        override fun lift(error_buf: RustBuffer.ByValue): WireBindException = FfiConverterTypeWireBindError.lift(error_buf)
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<PactumBindException> {
+        override fun lift(error_buf: RustBuffer.ByValue): PactumBindException = FfiConverterTypePactumBindError.lift(error_buf)
     }
 
     
@@ -2448,71 +2448,71 @@ sealed class WireBindException: kotlin.Exception() {
 /**
  * @suppress
  */
-public object FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException> {
-    override fun read(buf: ByteBuffer): WireBindException {
+public object FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBindException> {
+    override fun read(buf: ByteBuffer): PactumBindException {
         
 
         return when(buf.getInt()) {
-            1 -> WireBindException.FrameTooLarge(
+            1 -> PactumBindException.FrameTooLarge(
                 FfiConverterString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            2 -> WireBindException.Codec(
+            2 -> PactumBindException.Codec(
                 FfiConverterString.read(buf),
                 )
-            3 -> WireBindException.Invalid(
+            3 -> PactumBindException.Invalid(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
-                FfiConverterSequenceTypeWireIssue.read(buf),
+                FfiConverterSequenceTypePactumIssue.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
 
-    override fun allocationSize(value: WireBindException): ULong {
+    override fun allocationSize(value: PactumBindException): ULong {
         return when(value) {
-            is WireBindException.FrameTooLarge -> (
+            is PactumBindException.FrameTooLarge -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`reason`)
                 + FfiConverterULong.allocationSize(value.`maxFrameBytes`)
                 + FfiConverterULong.allocationSize(value.`actualBytes`)
             )
-            is WireBindException.Codec -> (
+            is PactumBindException.Codec -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`reason`)
             )
-            is WireBindException.Invalid -> (
+            is PactumBindException.Invalid -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`code`)
                 + FfiConverterString.allocationSize(value.`reason`)
-                + FfiConverterSequenceTypeWireIssue.allocationSize(value.`issues`)
+                + FfiConverterSequenceTypePactumIssue.allocationSize(value.`issues`)
             )
         }
     }
 
-    override fun write(value: WireBindException, buf: ByteBuffer) {
+    override fun write(value: PactumBindException, buf: ByteBuffer) {
         when(value) {
-            is WireBindException.FrameTooLarge -> {
+            is PactumBindException.FrameTooLarge -> {
                 buf.putInt(1)
                 FfiConverterString.write(value.`reason`, buf)
                 FfiConverterULong.write(value.`maxFrameBytes`, buf)
                 FfiConverterULong.write(value.`actualBytes`, buf)
                 Unit
             }
-            is WireBindException.Codec -> {
+            is PactumBindException.Codec -> {
                 buf.putInt(2)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
-            is WireBindException.Invalid -> {
+            is PactumBindException.Invalid -> {
                 buf.putInt(3)
                 FfiConverterString.write(value.`code`, buf)
                 FfiConverterString.write(value.`reason`, buf)
-                FfiConverterSequenceTypeWireIssue.write(value.`issues`, buf)
+                FfiConverterSequenceTypePactumIssue.write(value.`issues`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2525,10 +2525,10 @@ public object FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindExc
 /**
  * Parsed path segment AST exposed over UniFFI for custom router adapters.
  */
-sealed class WirePathSegment {
+sealed class PactumPathSegment {
     
     data class Static(
-        val `value`: kotlin.String) : WirePathSegment()
+        val `value`: kotlin.String) : PactumPathSegment()
         
     {
         
@@ -2537,7 +2537,7 @@ sealed class WirePathSegment {
     }
     
     data class Param(
-        val `name`: kotlin.String) : WirePathSegment()
+        val `name`: kotlin.String) : PactumPathSegment()
         
     {
         
@@ -2546,7 +2546,7 @@ sealed class WirePathSegment {
     }
     
     data class Wildcard(
-        val `name`: kotlin.String) : WirePathSegment()
+        val `name`: kotlin.String) : PactumPathSegment()
         
     {
         
@@ -2567,38 +2567,38 @@ sealed class WirePathSegment {
 /**
  * @suppress
  */
-public object FfiConverterTypeWirePathSegment : FfiConverterRustBuffer<WirePathSegment>{
-    override fun read(buf: ByteBuffer): WirePathSegment {
+public object FfiConverterTypePactumPathSegment : FfiConverterRustBuffer<PactumPathSegment>{
+    override fun read(buf: ByteBuffer): PactumPathSegment {
         return when(buf.getInt()) {
-            1 -> WirePathSegment.Static(
+            1 -> PactumPathSegment.Static(
                 FfiConverterString.read(buf),
                 )
-            2 -> WirePathSegment.Param(
+            2 -> PactumPathSegment.Param(
                 FfiConverterString.read(buf),
                 )
-            3 -> WirePathSegment.Wildcard(
+            3 -> PactumPathSegment.Wildcard(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
 
-    override fun allocationSize(value: WirePathSegment) = when(value) {
-        is WirePathSegment.Static -> {
+    override fun allocationSize(value: PactumPathSegment) = when(value) {
+        is PactumPathSegment.Static -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`value`)
             )
         }
-        is WirePathSegment.Param -> {
+        is PactumPathSegment.Param -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`name`)
             )
         }
-        is WirePathSegment.Wildcard -> {
+        is PactumPathSegment.Wildcard -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
@@ -2607,19 +2607,19 @@ public object FfiConverterTypeWirePathSegment : FfiConverterRustBuffer<WirePathS
         }
     }
 
-    override fun write(value: WirePathSegment, buf: ByteBuffer) {
+    override fun write(value: PactumPathSegment, buf: ByteBuffer) {
         when(value) {
-            is WirePathSegment.Static -> {
+            is PactumPathSegment.Static -> {
                 buf.putInt(1)
                 FfiConverterString.write(value.`value`, buf)
                 Unit
             }
-            is WirePathSegment.Param -> {
+            is PactumPathSegment.Param -> {
                 buf.putInt(2)
                 FfiConverterString.write(value.`name`, buf)
                 Unit
             }
-            is WirePathSegment.Wildcard -> {
+            is PactumPathSegment.Wildcard -> {
                 buf.putInt(3)
                 FfiConverterString.write(value.`name`, buf)
                 Unit
@@ -2636,7 +2636,7 @@ public object FfiConverterTypeWirePathSegment : FfiConverterRustBuffer<WirePathS
  * Syntax preset for rendering parameterized paths and trailing wildcards across routers.
  */
 
-enum class WirePathStyle {
+enum class PactumPathStyle {
     
     BRACE,
     BRACE_STAR,
@@ -2656,16 +2656,16 @@ enum class WirePathStyle {
 /**
  * @suppress
  */
-public object FfiConverterTypeWirePathStyle: FfiConverterRustBuffer<WirePathStyle> {
+public object FfiConverterTypePactumPathStyle: FfiConverterRustBuffer<PactumPathStyle> {
     override fun read(buf: ByteBuffer) = try {
-        WirePathStyle.values()[buf.getInt() - 1]
+        PactumPathStyle.values()[buf.getInt() - 1]
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
 
-    override fun allocationSize(value: WirePathStyle) = 4UL
+    override fun allocationSize(value: PactumPathStyle) = 4UL
 
-    override fun write(value: WirePathStyle, buf: ByteBuffer) {
+    override fun write(value: PactumPathStyle, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -2798,24 +2798,24 @@ public object FfiConverterSequenceTypeGroupView: FfiConverterRustBuffer<List<Gro
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<List<WireCommandSpec>> {
-    override fun read(buf: ByteBuffer): List<WireCommandSpec> {
+public object FfiConverterSequenceTypePactumCommandSpec: FfiConverterRustBuffer<List<PactumCommandSpec>> {
+    override fun read(buf: ByteBuffer): List<PactumCommandSpec> {
         val len = buf.getInt()
-        return List<WireCommandSpec>(len) {
-            FfiConverterTypeWireCommandSpec.read(buf)
+        return List<PactumCommandSpec>(len) {
+            FfiConverterTypePactumCommandSpec.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<WireCommandSpec>): ULong {
+    override fun allocationSize(value: List<PactumCommandSpec>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWireCommandSpec.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypePactumCommandSpec.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<WireCommandSpec>, buf: ByteBuffer) {
+    override fun write(value: List<PactumCommandSpec>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeWireCommandSpec.write(it, buf)
+            FfiConverterTypePactumCommandSpec.write(it, buf)
         }
     }
 }
@@ -2826,24 +2826,24 @@ public object FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<List<WireFieldSchema>> {
-    override fun read(buf: ByteBuffer): List<WireFieldSchema> {
+public object FfiConverterSequenceTypePactumFieldSchema: FfiConverterRustBuffer<List<PactumFieldSchema>> {
+    override fun read(buf: ByteBuffer): List<PactumFieldSchema> {
         val len = buf.getInt()
-        return List<WireFieldSchema>(len) {
-            FfiConverterTypeWireFieldSchema.read(buf)
+        return List<PactumFieldSchema>(len) {
+            FfiConverterTypePactumFieldSchema.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<WireFieldSchema>): ULong {
+    override fun allocationSize(value: List<PactumFieldSchema>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWireFieldSchema.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypePactumFieldSchema.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<WireFieldSchema>, buf: ByteBuffer) {
+    override fun write(value: List<PactumFieldSchema>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeWireFieldSchema.write(it, buf)
+            FfiConverterTypePactumFieldSchema.write(it, buf)
         }
     }
 }
@@ -2854,24 +2854,24 @@ public object FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<List<WireInvariantSpec>> {
-    override fun read(buf: ByteBuffer): List<WireInvariantSpec> {
+public object FfiConverterSequenceTypePactumInvariantSpec: FfiConverterRustBuffer<List<PactumInvariantSpec>> {
+    override fun read(buf: ByteBuffer): List<PactumInvariantSpec> {
         val len = buf.getInt()
-        return List<WireInvariantSpec>(len) {
-            FfiConverterTypeWireInvariantSpec.read(buf)
+        return List<PactumInvariantSpec>(len) {
+            FfiConverterTypePactumInvariantSpec.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<WireInvariantSpec>): ULong {
+    override fun allocationSize(value: List<PactumInvariantSpec>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWireInvariantSpec.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypePactumInvariantSpec.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<WireInvariantSpec>, buf: ByteBuffer) {
+    override fun write(value: List<PactumInvariantSpec>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeWireInvariantSpec.write(it, buf)
+            FfiConverterTypePactumInvariantSpec.write(it, buf)
         }
     }
 }
@@ -2882,24 +2882,24 @@ public object FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<List<WireIssue>> {
-    override fun read(buf: ByteBuffer): List<WireIssue> {
+public object FfiConverterSequenceTypePactumIssue: FfiConverterRustBuffer<List<PactumIssue>> {
+    override fun read(buf: ByteBuffer): List<PactumIssue> {
         val len = buf.getInt()
-        return List<WireIssue>(len) {
-            FfiConverterTypeWireIssue.read(buf)
+        return List<PactumIssue>(len) {
+            FfiConverterTypePactumIssue.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<WireIssue>): ULong {
+    override fun allocationSize(value: List<PactumIssue>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWireIssue.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypePactumIssue.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<WireIssue>, buf: ByteBuffer) {
+    override fun write(value: List<PactumIssue>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeWireIssue.write(it, buf)
+            FfiConverterTypePactumIssue.write(it, buf)
         }
     }
 }
@@ -2910,24 +2910,24 @@ public object FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer<List<Wir
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<List<WireOperationSpec>> {
-    override fun read(buf: ByteBuffer): List<WireOperationSpec> {
+public object FfiConverterSequenceTypePactumOperationSpec: FfiConverterRustBuffer<List<PactumOperationSpec>> {
+    override fun read(buf: ByteBuffer): List<PactumOperationSpec> {
         val len = buf.getInt()
-        return List<WireOperationSpec>(len) {
-            FfiConverterTypeWireOperationSpec.read(buf)
+        return List<PactumOperationSpec>(len) {
+            FfiConverterTypePactumOperationSpec.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<WireOperationSpec>): ULong {
+    override fun allocationSize(value: List<PactumOperationSpec>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWireOperationSpec.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypePactumOperationSpec.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<WireOperationSpec>, buf: ByteBuffer) {
+    override fun write(value: List<PactumOperationSpec>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeWireOperationSpec.write(it, buf)
+            FfiConverterTypePactumOperationSpec.write(it, buf)
         }
     }
 }
@@ -2938,30 +2938,30 @@ public object FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<List<WirePathSegment>> {
-    override fun read(buf: ByteBuffer): List<WirePathSegment> {
+public object FfiConverterSequenceTypePactumPathSegment: FfiConverterRustBuffer<List<PactumPathSegment>> {
+    override fun read(buf: ByteBuffer): List<PactumPathSegment> {
         val len = buf.getInt()
-        return List<WirePathSegment>(len) {
-            FfiConverterTypeWirePathSegment.read(buf)
+        return List<PactumPathSegment>(len) {
+            FfiConverterTypePactumPathSegment.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<WirePathSegment>): ULong {
+    override fun allocationSize(value: List<PactumPathSegment>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeWirePathSegment.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypePactumPathSegment.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<WirePathSegment>, buf: ByteBuffer) {
+    override fun write(value: List<PactumPathSegment>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeWirePathSegment.write(it, buf)
+            FfiConverterTypePactumPathSegment.write(it, buf)
         }
     }
 }
-    @Throws(WireBindException::class) fun `decodeCreateGroupBodyHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): CreateGroupBody {
+    @Throws(PactumBindException::class) fun `decodeCreateGroupBodyHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): CreateGroupBody {
             return FfiConverterTypeCreateGroupBody.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_create_group_body_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -2970,9 +2970,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupCommandHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupCommand {
+    @Throws(PactumBindException::class) fun `decodeGroupCommandHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupCommand {
             return FfiConverterTypeGroupCommand.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_command_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -2981,9 +2981,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupEventHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupEvent {
+    @Throws(PactumBindException::class) fun `decodeGroupEventHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupEvent {
             return FfiConverterTypeGroupEvent.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_event_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -2992,9 +2992,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupJoinedViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupJoinedView {
+    @Throws(PactumBindException::class) fun `decodeGroupJoinedViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupJoinedView {
             return FfiConverterTypeGroupJoinedView.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_joined_view_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3003,9 +3003,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupListViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupListView {
+    @Throws(PactumBindException::class) fun `decodeGroupListViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupListView {
             return FfiConverterTypeGroupListView.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_list_view_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3014,9 +3014,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupMessageAckHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupMessageAck {
+    @Throws(PactumBindException::class) fun `decodeGroupMessageAckHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupMessageAck {
             return FfiConverterTypeGroupMessageAck.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_message_ack_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3025,9 +3025,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupReplyHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupReply {
+    @Throws(PactumBindException::class) fun `decodeGroupReplyHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupReply {
             return FfiConverterTypeGroupReply.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_reply_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3036,9 +3036,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupServerFrameHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupServerFrame {
+    @Throws(PactumBindException::class) fun `decodeGroupServerFrameHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupServerFrame {
             return FfiConverterTypeGroupServerFrame.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_server_frame_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3047,9 +3047,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeGroupViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupView {
+    @Throws(PactumBindException::class) fun `decodeGroupViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): GroupView {
             return FfiConverterTypeGroupView.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_group_view_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3058,9 +3058,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `decodeOkViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): OkView {
+    @Throws(PactumBindException::class) fun `decodeOkViewHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): OkView {
             return FfiConverterTypeOkView.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_decode_ok_view_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3069,9 +3069,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeCreateGroupBodyHost`(`value`: CreateGroupBody, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeCreateGroupBodyHost`(`value`: CreateGroupBody, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_create_group_body_host(
     
         FfiConverterTypeCreateGroupBody.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3080,9 +3080,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupCommandHost`(`value`: GroupCommand, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupCommandHost`(`value`: GroupCommand, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_command_host(
     
         FfiConverterTypeGroupCommand.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3091,9 +3091,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupEventHost`(`value`: GroupEvent, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupEventHost`(`value`: GroupEvent, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_event_host(
     
         FfiConverterTypeGroupEvent.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3102,9 +3102,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupJoinedViewHost`(`value`: GroupJoinedView, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupJoinedViewHost`(`value`: GroupJoinedView, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_joined_view_host(
     
         FfiConverterTypeGroupJoinedView.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3113,9 +3113,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupListViewHost`(`value`: GroupListView, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupListViewHost`(`value`: GroupListView, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_list_view_host(
     
         FfiConverterTypeGroupListView.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3124,9 +3124,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupMessageAckHost`(`value`: GroupMessageAck, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupMessageAckHost`(`value`: GroupMessageAck, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_message_ack_host(
     
         FfiConverterTypeGroupMessageAck.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3135,9 +3135,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupReplyHost`(`value`: GroupReply, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupReplyHost`(`value`: GroupReply, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_reply_host(
     
         FfiConverterTypeGroupReply.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3146,9 +3146,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupServerFrameHost`(`value`: GroupServerFrame, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupServerFrameHost`(`value`: GroupServerFrame, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_server_frame_host(
     
         FfiConverterTypeGroupServerFrame.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3157,9 +3157,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeGroupViewHost`(`value`: GroupView, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeGroupViewHost`(`value`: GroupView, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_group_view_host(
     
         FfiConverterTypeGroupView.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3168,9 +3168,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `encodeOkViewHost`(`value`: OkView, `format`: HostFormat): kotlin.ByteArray {
+    @Throws(PactumBindException::class) fun `encodeOkViewHost`(`value`: OkView, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_encode_ok_view_host(
     
         FfiConverterTypeOkView.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
@@ -3178,8 +3178,8 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     )
     }
     
- fun `groupCommandCatalogHost`(): List<WireCommandSpec> {
-            return FfiConverterSequenceTypeWireCommandSpec.lift(
+ fun `groupCommandCatalogHost`(): List<PactumCommandSpec> {
+            return FfiConverterSequenceTypePactumCommandSpec.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_group_command_catalog_host(
     
@@ -3189,9 +3189,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `contractAgentToolsJsonHost`(): kotlin.String {
+    @Throws(PactumBindException::class) fun `contractAgentToolsJsonHost`(): kotlin.String {
             return FfiConverterString.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_contract_agent_tools_json_host(
     
         _status)
@@ -3200,9 +3200,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `contractIdlJsonHost`(): kotlin.String {
+    @Throws(PactumBindException::class) fun `contractIdlJsonHost`(): kotlin.String {
             return FfiConverterString.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_contract_idl_json_host(
     
         _status)
@@ -3211,9 +3211,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `contractJsonSchemaHost`(): kotlin.String {
+    @Throws(PactumBindException::class) fun `contractJsonSchemaHost`(): kotlin.String {
             return FfiConverterString.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_contract_json_schema_host(
     
         _status)
@@ -3222,9 +3222,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `contractOpenapiJsonHost`(): kotlin.String {
+    @Throws(PactumBindException::class) fun `contractOpenapiJsonHost`(): kotlin.String {
             return FfiConverterString.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_contract_openapi_json_host(
     
         _status)
@@ -3232,8 +3232,8 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     )
     }
     
- fun `contractOperationsHost`(): List<WireOperationSpec> {
-            return FfiConverterSequenceTypeWireOperationSpec.lift(
+ fun `contractOperationsHost`(): List<PactumOperationSpec> {
+            return FfiConverterSequenceTypePactumOperationSpec.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_contract_operations_host(
     
@@ -3243,9 +3243,9 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     }
     
 
-    @Throws(WireBindException::class) fun `formatPath`(`endpoint`: Endpoint, `args`: List<kotlin.String>): kotlin.String {
+    @Throws(PactumBindException::class) fun `formatPath`(`endpoint`: Endpoint, `args`: List<kotlin.String>): kotlin.String {
             return FfiConverterString.lift(
-    uniffiRustCallWithError(WireBindException) { _status ->
+    uniffiRustCallWithError(PactumBindException) { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_format_path(
     
         FfiConverterTypeEndpoint.lower(`endpoint`),FfiConverterSequenceString.lower(`args`),_status)
@@ -3253,8 +3253,8 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     )
     }
     
- fun `routeOf`(`endpoint`: Endpoint): WireRoute {
-            return FfiConverterTypeWireRoute.lift(
+ fun `routeOf`(`endpoint`: Endpoint): PactumRoute {
+            return FfiConverterTypePactumRoute.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_route_of(
     
@@ -3263,12 +3263,12 @@ public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<Li
     )
     }
     
- fun `routeWith`(`endpoint`: Endpoint, `style`: WirePathStyle): WireRoute {
-            return FfiConverterTypeWireRoute.lift(
+ fun `routeWith`(`endpoint`: Endpoint, `style`: PactumPathStyle): PactumRoute {
+            return FfiConverterTypePactumRoute.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_group_chat_contract_fn_func_route_with(
     
-        FfiConverterTypeEndpoint.lower(`endpoint`),FfiConverterTypeWirePathStyle.lower(`style`),_status)
+        FfiConverterTypeEndpoint.lower(`endpoint`),FfiConverterTypePactumPathStyle.lower(`style`),_status)
 }
     )
     }

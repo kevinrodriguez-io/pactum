@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 serde = { workspace = true }
-wire = { workspace = true }
+pactum = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

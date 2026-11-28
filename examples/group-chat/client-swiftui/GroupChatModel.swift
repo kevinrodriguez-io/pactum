@@ -24,7 +24,7 @@ final class GroupChatModel: ObservableObject {
             let bytes = try encodeGroupCommandHost(value: command, format: .json)
             let text = String(decoding: bytes, as: UTF8.self)
             task?.send(.string(text)) { _ in }
-        } catch let error as WireBindError {
+        } catch let error as PactumBindError {
             lines.append("validation error: \(error)")
         } catch {
             lines.append(error.localizedDescription)

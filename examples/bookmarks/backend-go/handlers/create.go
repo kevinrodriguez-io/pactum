@@ -14,7 +14,7 @@ func (server *Server) Create(w http.ResponseWriter, request *http.Request) {
 	body, err := contract.DecodeCreateBookmarkBodyHost(raw, contract.HostFormatJson)
 	if err != nil {
 		errView := contract.ErrorView{Code: "CODEC", Reason: err.Error()}
-		var invalid *contract.WireBindErrorInvalid
+		var invalid *contract.PactumBindErrorInvalid
 		if errors.As(err, &invalid) {
 			errView = contract.ErrorView{Code: invalid.Code, Reason: invalid.Reason}
 		}

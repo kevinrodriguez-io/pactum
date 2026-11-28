@@ -5,7 +5,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kevinrodriguez-io/wire"
+    "url": "https://github.com/kevinrodriguez-io/pactum"
   },
   "scripts": {
     "bindings": "bash ../../../scripts/wasm-bindings.sh dev",

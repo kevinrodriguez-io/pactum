@@ -14,12 +14,12 @@ cargo test --workspace --quiet
 echo "== cargo clippy =="
 cargo clippy --workspace --all-targets -- -D warnings
 
-echo "== wire-core feature isolation =="
-cargo check -p wire-core --no-default-features --features json
-cargo check -p wire-core --no-default-features --features msgpack
+echo "== pactum-core feature isolation =="
+cargo check -p pactum-core --no-default-features --features json
+cargo check -p pactum-core --no-default-features --features msgpack
 
-echo "== cargo-wire check =="
-cargo run -p wire-cli -- check
+echo "== cargo-pactum check =="
+cargo run -p cargo-pactum -- check
 
 echo "== build host native artifacts for python & node =="
 cargo build -p todos-contract --features uniffi --quiet
@@ -74,8 +74,8 @@ echo "== peer-chat node (live WS) =="
 
 echo "== group-chat axum (live HTTP) =="
 cargo build -p group-chat-axum --quiet
-rm -f /tmp/wire-group.sqlite
-SQLITE_PATH=/tmp/wire-group.sqlite PORT=3193 ./target/debug/group-chat-axum >/tmp/wire-group.log 2>&1 &
+rm -f /tmp/pactum-group.sqlite
+SQLITE_PATH=/tmp/pactum-group.sqlite PORT=3193 ./target/debug/group-chat-axum >/tmp/pactum-group.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -90,12 +90,12 @@ echo "group-chat ok"
 echo "== bookmarks go (live HTTP) =="
 cargo build -p bookmarks-contract --features uniffi --quiet
 (cd examples/bookmarks/backend-go && go build -o /tmp/bookmarks .)
-rm -f /tmp/wire-bookmarks.sqlite
-SQLITE_PATH=/tmp/wire-bookmarks.sqlite PORT=3194 /tmp/bookmarks >/tmp/wire-bookmarks.log 2>&1 &
+rm -f /tmp/pactum-bookmarks.sqlite
+SQLITE_PATH=/tmp/pactum-bookmarks.sqlite PORT=3194 /tmp/bookmarks >/tmp/pactum-bookmarks.log 2>&1 &
 pid=$!
 code=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  code=$(curl -s -o /tmp/wire-bm -w '%{http_code}' -X POST http://127.0.0.1:3194/api/bookmarks -H 'content-type: application/json' --data '{"url":"http://nope","title":"x","tags":["a"],"rating":3}' || true)
+  code=$(curl -s -o /tmp/pactum-bm -w '%{http_code}' -X POST http://127.0.0.1:3194/api/bookmarks -H 'content-type: application/json' --data '{"url":"http://nope","title":"x","tags":["a"],"rating":3}' || true)
   if [ "$code" = "422" ]; then
     break
   fi
@@ -106,13 +106,13 @@ kill "$pid" || true
 wait "$pid" || true
 test "$code" = "422"
 test "$oa_code" = "200"
-grep -q "INVALID_URL" /tmp/wire-bm
+grep -q "INVALID_URL" /tmp/pactum-bm
 echo "bookmarks ok"
 
 echo "== contacts zero-WASM OpenAPI consumer (live HTTP) =="
 cargo build -p contacts-axum --quiet
-rm -f /tmp/wire-contacts.sqlite
-SQLITE_PATH=/tmp/wire-contacts.sqlite PORT=3195 ./target/debug/contacts-axum >/tmp/wire-contacts.log 2>&1 &
+rm -f /tmp/pactum-contacts.sqlite
+SQLITE_PATH=/tmp/pactum-contacts.sqlite PORT=3195 ./target/debug/contacts-axum >/tmp/pactum-contacts.log 2>&1 &
 pid=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   curl -sf http://127.0.0.1:3195/openapi.json >/dev/null && break

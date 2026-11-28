@@ -1,12 +1,12 @@
-//! Shared Todo business logic exported alongside the contract (outside `wire::contract!`).
+//! Shared Todo business logic exported alongside the contract (outside `pactum::contract!`).
 
 use serde::{Deserialize, Serialize};
-use wire::{check_ymd, export, validate_model, WireError, WireModel};
+use pactum::{check_ymd, export, validate_model, Error, Model};
 
 use crate::CreateTodoBody;
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct TodoUrgency {
     pub score: u8,
@@ -21,7 +21,7 @@ pub fn validate_todo_draft(
     priority: &str,
     due_date: Option<String>,
     notes: &str,
-) -> Result<CreateTodoBody, WireError> {
+) -> Result<CreateTodoBody, Error> {
     let normalized_due = due_date.filter(|d| !d.trim().is_empty());
     validate_model(CreateTodoBody {
         title: title.to_string(),
@@ -39,12 +39,12 @@ pub fn evaluate_todo_urgency(
     due_date: Option<String>,
     today_ymd: &str,
     completed: bool,
-) -> Result<TodoUrgency, WireError> {
+) -> Result<TodoUrgency, Error> {
     let today = check_ymd("todayYmd", today_ymd.trim())
-        .map_err(|err| WireError::from_issues(vec![err]))?;
+        .map_err(|err| Error::from_issues(vec![err]))?;
     let priority_norm = priority.trim().to_ascii_lowercase();
     if !matches!(priority_norm.as_str(), "low" | "medium" | "high") {
-        return Err(WireError::field_invalid(
+        return Err(Error::field_invalid(
             "priority",
             "INVALID_PRIORITY",
             "priority must be low, medium, or high",
@@ -54,7 +54,7 @@ pub fn evaluate_todo_urgency(
     let due = match due_date.filter(|d| !d.trim().is_empty()) {
         Some(raw) => Some(
             check_ymd("dueDate", raw.trim())
-                .map_err(|err| WireError::from_issues(vec![err]))?,
+                .map_err(|err| Error::from_issues(vec![err]))?,
         ),
         None => None,
     };

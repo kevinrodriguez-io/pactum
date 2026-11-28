@@ -1,12 +1,13 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/wire-annotations",
-    "crates/wire-annotations-macros",
-    "crates/wire-core",
-    "crates/wire-macros",
-    "crates/wire",
-    "crates/wire-cli",
+    "crates/pactum-syntax",
+    "crates/pactum-annotations-macros",
+    "crates/pactum-annotations",
+    "crates/pactum-core",
+    "crates/pactum-macros",
+    "crates/pactum",
+    "crates/cargo-pactum",
     "uniffi-bindgen",
     "examples/peer-chat/contract",
     "examples/peer-chat/bindings-node",
@@ -24,14 +25,16 @@ members = [
 edition = "2021"
 rust-version = "1.90"
 license = "Apache-2.0"
-repository = "https://github.com/kevinrodriguez-io/wire"
+repository = "https://github.com/kevinrodriguez-io/pactum"
+homepage = "https://github.com/kevinrodriguez-io/pactum"
 
 [workspace.dependencies]
-wire-annotations = { path = "crates/wire-annotations", version = "0.1.0" }
-wire-annotations-macros = { path = "crates/wire-annotations-macros", version = "0.1.0" }
-wire-core = { path = "crates/wire-core", version = "0.1.0" }
-wire-macros = { path = "crates/wire-macros", version = "0.1.0" }
-wire = { path = "crates/wire", version = "0.1.0" }
+pactum-syntax = { path = "crates/pactum-syntax", version = "0.1.0" }
+pactum-annotations-macros = { path = "crates/pactum-annotations-macros", version = "0.1.0" }
+pactum-annotations = { path = "crates/pactum-annotations", version = "0.1.0" }
+pactum-core = { path = "crates/pactum-core", version = "0.1.0" }
+pactum-macros = { path = "crates/pactum-macros", version = "0.1.0" }
+pactum = { path = "crates/pactum", version = "0.1.0" }
 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

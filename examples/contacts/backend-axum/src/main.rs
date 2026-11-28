@@ -14,7 +14,7 @@ use contacts_contract::{
 };
 use rusqlite::Connection;
 use tower_http::cors::CorsLayer;
-use wire::WireFormat;
+use pactum::Format;
 
 #[derive(Clone)]
 struct App {
@@ -81,7 +81,7 @@ async fn list_contacts(State(app): State<App>) -> impl IntoResponse {
         .collect::<Result<Vec<_>, _>>()
         .expect("rows");
 
-    let bytes = encode_contact_list_view(ContactListView { contacts }, WireFormat::Json)
+    let bytes = encode_contact_list_view(ContactListView { contacts }, Format::Json)
         .expect("encode");
     (
         StatusCode::OK,
@@ -91,7 +91,7 @@ async fn list_contacts(State(app): State<App>) -> impl IntoResponse {
 }
 
 async fn create_contact(State(app): State<App>, body: Bytes) -> impl IntoResponse {
-    let input = match decode_create_contact_body(&body, WireFormat::Json) {
+    let input = match decode_create_contact_body(&body, Format::Json) {
         Ok(v) => v,
         Err(err) => {
             let payload = serde_json::to_vec(&ErrorView {
@@ -129,7 +129,7 @@ async fn create_contact(State(app): State<App>, body: Bytes) -> impl IntoRespons
         reach_at: input.reach_at,
         tags: input.tags,
     };
-    let bytes = encode_contact_view(view, WireFormat::Json).expect("encode");
+    let bytes = encode_contact_view(view, Format::Json).expect("encode");
     (
         StatusCode::CREATED,
         [(header::CONTENT_TYPE, "application/json")],
@@ -142,7 +142,7 @@ async fn delete_contact(State(app): State<App>, Path(id): Path<i64>) -> impl Int
     let deleted = db
         .execute("DELETE FROM contacts WHERE id = ?1", [id])
         .expect("delete");
-    let bytes = encode_ok_view(OkView { ok: deleted > 0 }, WireFormat::Json).expect("encode");
+    let bytes = encode_ok_view(OkView { ok: deleted > 0 }, Format::Json).expect("encode");
     (
         StatusCode::OK,
         [(header::CONTENT_TYPE, "application/json")],

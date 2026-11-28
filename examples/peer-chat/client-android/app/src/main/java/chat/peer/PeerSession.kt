@@ -11,7 +11,7 @@ import uniffi.peer_chat_contract.HostFormat
 import uniffi.peer_chat_contract.PeerCommand
 import uniffi.peer_chat_contract.PeerEvent
 import uniffi.peer_chat_contract.PeerServerFrame
-import uniffi.peer_chat_contract.WireBindException
+import uniffi.peer_chat_contract.PactumBindException
 import uniffi.peer_chat_contract.decodePeerEventHost
 import uniffi.peer_chat_contract.decodePeerServerFrameHost
 import uniffi.peer_chat_contract.encodePeerCommandHost
@@ -88,9 +88,9 @@ class PeerSession(
         try {
             val text = encodePeerCommandHost(command, HostFormat.JSON).toString(Charsets.UTF_8)
             if (open) socket?.send(text) else pending.addLast(text)
-        } catch (err: WireBindException.Invalid) {
+        } catch (err: PactumBindException.Invalid) {
             onLine("${err.code}: ${err.reason}")
-        } catch (err: WireBindException) {
+        } catch (err: PactumBindException) {
             onLine(err.message ?: "wire error")
         }
     }

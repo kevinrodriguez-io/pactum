@@ -1,0 +1,28 @@
+[package]
+name = "pactum"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+description = "Transport-free Rust wire contracts & shared pure business logic: annotate, validate, encode, decode"
+keywords = ["contract", "validation", "openapi", "uniffi", "msgpack"]
+categories = ["encoding", "data-structures", "web-programming"]
+
+[features]
+default = ["msgpack", "json"]
+msgpack = ["pactum-core/msgpack"]
+json = ["pactum-core/json"]
+
+[dependencies]
+pactum-annotations = { workspace = true }
+pactum-core = { workspace = true }
+pactum-macros = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+rmp-serde = { workspace = true }
+serde_json = { workspace = true }

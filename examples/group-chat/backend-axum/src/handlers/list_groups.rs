@@ -1,7 +1,7 @@
 use axum::extract::State;
 use axum::http::StatusCode;
 use group_chat_contract::{encode_group_list_view, GroupListView, GroupView};
-use wire::WireFormat;
+use pactum::Format;
 
 use crate::state::App;
 
@@ -21,6 +21,6 @@ pub async fn list_groups(State(app): State<App>) -> Result<Vec<u8>, StatusCode> 
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    encode_group_list_view(GroupListView { groups }, WireFormat::Json)
+    encode_group_list_view(GroupListView { groups }, Format::Json)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }

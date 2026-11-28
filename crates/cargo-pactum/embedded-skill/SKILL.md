@@ -1,0 +1,137 @@
+---
+name: pactum
+description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, adding models/commands/operations/rules, or sharing client/server validation and domain logic.
+license: Apache-2.0
+compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.1"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
+metadata:
+  version: "0.4.0"
+  verified-on: "2026-11-28"
+---
+
+# Pactum contracts & shared business logic
+
+Rust owns the values that cross the wire, the invariants on those values, and deterministic pure business rules shared across clients and servers. The host owns routing, controllers, auth, and databases.
+
+## Non-negotiable rules
+
+1. **Contract and logic crates stay free of IO.** No HTTP, WebSocket, database, or async-runtime crates in `*-contract` (`contract`) or `*-logic` (`logic`) crates. Lint with `cargo pactum check`.
+2. **Do not generate handlers.** Author types, `#[norm]` / `#[check]` / `#[constraint]`, `define_rule!`, `#[pactum_rule]`, `#[reply(Type)]`, `pactum::contract!`, and pure `#[pactum::export] pub fn` (or `#[uniffi::export]`) domain rules (in `src/logic.rs` or a `*-logic` crate). Never add `Controller`, `dispatch`, routers, or `ws_channel`.
+3. **Share pure business logic in Rust instead of duplicating it.** Put live form/draft validators (`pactum::validate_model`), workflow transitions, scoring/pricing, and parsers outside `pactum::contract!`. Prefer `#[pactum::export]` (handles UniFFI + NAPI + `pactum::Error` bridging); direct `#[uniffi::export]` also works alongside `pactum::setup_uniffi!()` for UniFFI-only stacks.
+4. **Pin FFI crates exactly** when bindings are in scope: `uniffi = "=0.31.2"`, matching `cargo pactum bindgen`. Pure-Rust deps use SemVer ranges locked by `Cargo.lock`. See [references/versions.md](references/versions.md).
+5. **One reply type per command.** `#[reply(EmojiAck)]` is verified at compile time. Use `#[export(reply_enum = PeerReply)]` for a generated reply union, or a single response enum.
+6. **Single `pactum` dependency in contracts & logic crates.** Re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `describe`, `contract`, `Error`, `Format`, and `validate_model`.
+7. **Export typed `Endpoint` metadata, never router glue.** Annotate HTTP operations in `pactum::contract!` with `@ METHOD "/path/{id}" = status` (trailing wildcards `{*rest}`; `:id` / `*rest` inputs also normalize). `contract!` emits `Endpoint`, `route_of`, `route_with`, traversal-safe `format_path`, and OpenAPI 3.1 (`{*rest}` -> `{rest}` with `"x-pactum-wildcard": true`).
+
+## Quick setup (new or existing projects)
+
+Install the CLI once: `cargo install cargo-pactum` (installs both `cargo pactum` and `pactum`).
+
+- **Greenfield or existing non-Rust repo (Python, Go, Node, .NET, React, mobile):**
+  `cargo pactum init my-app [--with-logic] [--targets wasm,node]` creates a workspace `Cargo.toml`, `contract/` (`cdylib`/`staticlib`/`rlib` + feature-gated `uniffi`), starter `src/logic.rs`, round-trip test, and installs this skill.
+- **Existing Rust workspace or single crate:**
+  `cargo pactum init my-app` inside the repo root creates `crates/my-app-contract` (plus `*-logic` with `--with-logic`) and wires it into `[workspace].members` without clobbering existing crates.
+
+See [references/setup-and-adoption.md](references/setup-and-adoption.md) for manual `Cargo.toml` anatomy, incremental adoption, and target wiring.
+
+## Adding a new item to a contract
+
+Use `cargo pactum add` or edit `src/lib.rs` / `src/logic.rs` directly:
+
+- **HTTP operation:** `cargo pactum add operation create_item --method POST --path "/api/items" --body CreateItemBody --response ItemView --status 201` -> bind host route from `Endpoint::CreateItem` / `route_of(Endpoint.CREATE_ITEM)`.
+- **WebSocket command:** `cargo pactum add command SendPing --reply PongView` -> add `#[serde(rename_all = "camelCase")]` on struct variants so field wire keys match schemas.
+- **Model / field:** `cargo pactum add model ItemView --fields "id:String,title:String"` -> for non-breaking evolution on existing payloads, add `Option<T>` with `#[serde(default)]`.
+- **Rule or pure logic:** `cargo pactum add rule slug_label` / `cargo pactum add logic validate_draft`.
+
+Then verify and regenerate bindings: `cargo test --workspace && cargo pactum check && cargo pactum bindgen --lang <target>`. See [references/adding-items.md](references/adding-items.md).
+
+## Minimum shape (Contract + Shared Logic)
+
+```rust
+use serde::{Deserialize, Serialize};
+use pactum::{contract, define_rule, export, validate_model, Error, Model};
+
+define_rule! {
+    pub rule emoji_text: String => [
+        norm(trim),
+        check(string(min = 1, max = 32)),
+    ];
+}
+
+#[export(reply_enum = PeerReply)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
+#[serde(tag = "command", rename_all = "camelCase")]
+pub enum PeerCommand {
+    #[reply(EmojiAck)]
+    #[serde(rename_all = "camelCase")]
+    SendEmoji {
+        #[check(rule = emoji_text)]
+        emoji: String,
+        #[check(string(min = 1, max = 64))]
+        client_id: String,
+    },
+    #[reply(OkView)]
+    SetTyping { typing: bool },
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
+pub struct EmojiAck { pub ok: bool }
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
+pub struct OkView { pub ok: bool }
+
+// Pure business logic outside `contract!` — shared across Rust, WASM2, Swift, Kotlin, Python, Go, C#, Node.
+#[export]
+pub fn validate_emoji_draft(emoji: &str, client_id: &str) -> Result<PeerCommand, Error> {
+    validate_model(PeerCommand::SendEmoji {
+        emoji: emoji.to_string(),
+        client_id: client_id.to_string(),
+    })
+}
+
+contract! {
+    name: "peer-chat",
+    commands: [PeerCommand],
+    operations: [
+        health() -> OkView @ GET "/health" = 200,
+    ],
+    models: [EmojiAck, OkView, PeerReply],
+}
+```
+
+## Target Compatibility Matrix
+
+> ✅ Supported · ⚠️ Partial / manual or server-side only · ❌ Not executable (static spec outlier)
+
+| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(recommended)* | Direct `#[uniffi::export] fn` |
+|---|---|---|---|---|---|
+| **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native |
+| **Browser (`WASM2`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
+| **Swift (`iOS / macOS`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
+| **Kotlin (`Android / JVM`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
+| **Python** | ✅ Both | ✅ `route_of` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
+| **Go** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
+| **C# (`.NET`)** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
+| **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ `*_napi` | ⚠️ Manual NAPI wrapper |
+| **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` | ⚠️ Server-side (`422`) | ❌ Not executable | ❌ Not executable |
+
+## Reference map
+
+| File | Use when |
+|---|---|
+| [references/setup-and-adoption.md](references/setup-and-adoption.md) | Greenfield setup, existing Rust/polyglot repos, `Cargo.toml` & WASM/Node config |
+| [references/adding-items.md](references/adding-items.md) | Step-by-step recipes for operations, commands, events, fields, rules & logic |
+| [references/versions.md](references/versions.md) | Pinning FFI vs pure-Rust crates |
+| [references/annotations-model.md](references/annotations-model.md) | `define_rule!`, `#[pactum_rule]`, `#[norm]`, `#[check]`, `each`/`any`/`not`, `with`, `#[constraint]` |
+| [references/business-logic.md](references/business-logic.md) | Exporting pure `#[export] pub fn` rules, `*-logic` crates, `validate_model`, form validation |
+| [references/types-and-codec.md](references/types-and-codec.md) | Commands, `reply_enum`, `ServerEnvelope`, `contract!`, JSON Schema & OpenAPI 3.1 |
+| [references/hosts.md](references/hosts.md) | Typed `Endpoint` & `route_of`, Rust/Node/Python/Go/C# hosts, OpenAPI consumers |
+| [references/client-uniffi.md](references/client-uniffi.md) | Swift/Kotlin/WASM2 `Endpoint`, encode -> send -> decode, client logic, `PactumBindError` |
+
+## Fast sanity checks
+
+- `cargo pactum check` verifies every contract & logic crate has zero IO/DB/runtime crates and zero `Controller`/`dispatch`/`ws_channel` hits.
+- Every `#[serde(rename_all = "camelCase")]` field reports wire keys (`clientId`) in `FieldIssue.field` and `FieldSchema.name`.
+- `cargo pactum diff old.idl.json new.idl.json` catches breaking contract changes in CI.
+- `cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs>` rebuilds target bindings cleanly.

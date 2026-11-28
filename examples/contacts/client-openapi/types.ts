@@ -23,7 +23,7 @@ export interface OkView {
   ok: boolean;
 }
 
-export interface WireIssue {
+export interface PactumIssue {
   field: string;
   code: string;
   reason: string;
@@ -32,7 +32,7 @@ export interface WireIssue {
 export interface ErrorView {
   code: string;
   reason: string;
-  issues: WireIssue[];
+  issues: PactumIssue[];
 }
 
 export interface OpenApiSpec {

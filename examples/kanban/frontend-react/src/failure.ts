@@ -1,7 +1,7 @@
-import { WireBindError } from "./generated/kanban_contract.js";
+import { PactumBindError } from "./generated/kanban_contract.js";
 
 export function failureText(error: unknown): string {
-  if (error instanceof WireBindError.Invalid) {
+  if (error instanceof PactumBindError.Invalid) {
     const details = error.inner.issues
       .map((v) => `${v.field}: ${v.reason} (${v.code})`)
       .join(", ");

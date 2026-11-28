@@ -5,7 +5,7 @@ use group_chat_contract::{
     decode_group_command, encode_group_server_frame, GroupCommand, GroupServerFrame,
 };
 use tokio::sync::broadcast;
-use wire::{peek_string_field, WireFormat};
+use pactum::{peek_string_field, Format};
 
 use super::{join_group, leave_group, send_message, toggle_pin};
 use crate::state::{App, RoomPacket};
@@ -26,12 +26,12 @@ async fn session(mut socket: WebSocket, slug: String, app: App) {
             incoming = socket.recv() => {
                 let Some(Ok(frame)) = incoming else { break };
                 let (bytes, format) = match frame {
-                    Message::Text(text) => (text.as_bytes().to_vec(), WireFormat::Json),
+                    Message::Text(text) => (text.as_bytes().to_vec(), Format::Json),
                     Message::Binary(bytes) => {
                         let fmt = if bytes.first() == Some(&b'{') {
-                            WireFormat::Json
+                            Format::Json
                         } else {
-                            WireFormat::Binary
+                            Format::Binary
                         };
                         (bytes.to_vec(), fmt)
                     }
@@ -85,7 +85,7 @@ async fn session(mut socket: WebSocket, slug: String, app: App) {
     }
     if !name.is_empty() {
         let (_, event) = leave_group::leave_group(name);
-        let _ = tx.send((frame_bytes(event, WireFormat::Json), WireFormat::Json));
+        let _ = tx.send((frame_bytes(event, Format::Json), Format::Json));
     }
 }
 
@@ -104,13 +104,13 @@ fn room(
     (tx.clone(), rx)
 }
 
-fn frame_bytes(frame: GroupServerFrame, format: WireFormat) -> Vec<u8> {
+fn frame_bytes(frame: GroupServerFrame, format: Format) -> Vec<u8> {
     encode_group_server_frame(frame, format).unwrap_or_default()
 }
 
-fn ws_message(bytes: Vec<u8>, format: WireFormat) -> Message {
+fn ws_message(bytes: Vec<u8>, format: Format) -> Message {
     match format {
-        WireFormat::Json => Message::Text(String::from_utf8_lossy(&bytes).into_owned().into()),
-        WireFormat::Binary => Message::Binary(bytes.into()),
+        Format::Json => Message::Text(String::from_utf8_lossy(&bytes).into_owned().into()),
+        Format::Binary => Message::Binary(bytes.into()),
     }
 }

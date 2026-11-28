@@ -1,0 +1,20 @@
+[package]
+name = "pactum-annotations-macros"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+description = "Proc-macros for pactum-annotations (Model, PactumModel, pactum_rule, define_rule)"
+keywords = ["contract", "validation", "schema", "macros"]
+categories = ["development-tools::procedural-macro-helpers"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+pactum-syntax = { workspace = true }
+proc-macro2 = { workspace = true }
+syn = { workspace = true }

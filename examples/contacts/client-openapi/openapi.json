@@ -51,10 +51,10 @@
             "maxLength": 80,
             "minLength": 1,
             "type": "string",
-            "x-wire-normalizers": [
+            "x-pactum-normalizers": [
               "trim"
             ],
-            "x-wire-rules": [
+            "x-pactum-rules": [
               {
                 "code": "PLACEHOLDER_NAME",
                 "detail": "real name required",
@@ -67,7 +67,7 @@
             "minLength": 2,
             "pattern": "^[a-z0-9_-]*$",
             "type": "string",
-            "x-wire-normalizers": [
+            "x-pactum-normalizers": [
               "trim",
               "lowercase"
             ]
@@ -82,7 +82,7 @@
               }
             ],
             "type": "string",
-            "x-wire-normalizers": [
+            "x-pactum-normalizers": [
               "trim"
             ]
           },
@@ -92,7 +92,7 @@
               "minLength": 1,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "type": "string",
-              "x-wire-normalizers": [
+              "x-pactum-normalizers": [
                 "trim",
                 "lowercase"
               ]
@@ -143,7 +143,7 @@
         ],
         "type": "object"
       },
-      "WireErrorResponse": {
+      "PactumErrorResponse": {
         "properties": {
           "code": {
             "type": "string"
@@ -164,7 +164,7 @@
         ],
         "type": "object"
       },
-      "WireIssue": {
+      "PactumIssue": {
         "properties": {
           "code": {
             "type": "string"

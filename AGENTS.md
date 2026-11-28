@@ -1,23 +1,23 @@
 # Agent instructions
 
-This repository contains **wire**, a transport-free Rust contract and shared business-logic library plus an agent skill for authoring contracts and pure domain logic.
+This repository contains **pactum**, a transport-free Rust contract and shared business-logic library plus a CLI (`cargo-pactum`) and an agent skill for authoring contracts and pure domain logic.
 
-The skill lives in `.agents/skills/wire/`. Its `SKILL.md` is the entry point; detailed material is in `references/`.
+The skill lives in `.agents/skills/pactum/`. Its `SKILL.md` is the entry point; detailed material is in `references/`. Embedded copies for `cargo pactum init` / `cargo pactum skill` live in `crates/cargo-pactum/embedded-skill/` and must stay byte-for-byte identical to `.agents/skills/pactum/`.
 
 ## Working in this repo
 
-- The canonical skill content is `.agents/skills/` — edit it there and nowhere else.
+- The canonical skill content is `.agents/skills/` — edit it there first, then sync `crates/cargo-pactum/embedded-skill/`.
 - `.claude/skills` is a pointer to `.agents/skills` so Claude Code and Grok can discover the skill. Never edit content through the pointer.
 - `CLAUDE.md` is a one-line import of this file. Keep it that way.
 - `SKILL.md` frontmatter must use only the six Agent Skills spec fields (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). Vendor extensions such as `paths`, `when_to_use`, or `argument-hint` cause hard errors on Anthropic's upload path.
 - Keep `SKILL.md` under 500 lines and keep every file reference one level deep from the skill root.
 - `name` in `SKILL.md` must exactly match its parent directory name.
-- Keep both `*-contract` and `*-logic` crates free of IO, databases, async runtimes, and router/handler glue (`Controller`, `dispatch`, `ws_channel`). Export shared pure business rules outside `wire::contract!` via `#[wire::export]` (recommended when Node.js NAPI, feature-gated `uniffi`, or `WireError` bridging is in scope) or direct `#[uniffi::export]` (or `#[cfg_attr(feature = "uniffi", ::uniffi::export)]`) for UniFFI-only crates.
+- Keep both `*-contract` and `*-logic` crates free of IO, databases, async runtimes, and router/handler glue (`Controller`, `dispatch`, `ws_channel`). Export shared pure business rules outside `pactum::contract!` via `#[pactum::export]` (recommended when Node.js NAPI, feature-gated `uniffi`, or `pactum::Error` bridging is in scope) or direct `#[uniffi::export]` (or `#[cfg_attr(feature = "uniffi", ::uniffi::export)]`) for UniFFI-only crates.
 
 ## Verifying a change
 
 ```bash
 cargo test --workspace
-cargo run -p wire-cli -- check
-skills-ref validate .agents/skills/wire   # if skills-ref is available
+cargo run -p cargo-pactum -- check
+skills-ref validate .agents/skills/pactum   # if skills-ref is available
 ```

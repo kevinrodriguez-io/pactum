@@ -1,13 +1,13 @@
 //! Peer chat contract. No sockets, no database.
 
 use serde::{Deserialize, Serialize};
-use wire::{contract, define_rule, export, wire_rule, WireModel};
+use pactum::{contract, define_rule, export, pactum_rule, Model};
 
 pub mod logic;
 pub use logic::*;
 
 #[cfg(feature = "uniffi")]
-wire::setup_uniffi!();
+pactum::setup_uniffi!();
 
 define_rule! {
     pub rule message_body: String => [
@@ -17,7 +17,7 @@ define_rule! {
 }
 
 /// Lowercase handle: 2..=24 chars of `a-z`, `0-9`, `_`, `-`.
-#[wire_rule(code = "INVALID_HANDLE")]
+#[pactum_rule(code = "INVALID_HANDLE")]
 pub fn peer_handle(val: &mut String) -> Result<(), &'static str> {
     let cleaned: String = val.chars().filter(|ch| !ch.is_whitespace()).collect();
     let lower = cleaned.to_lowercase();
@@ -34,7 +34,7 @@ pub fn peer_handle(val: &mut String) -> Result<(), &'static str> {
 }
 
 #[export(reply_enum = PeerReply)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(tag = "command", rename_all = "camelCase")]
 pub enum PeerCommand {
     #[reply(SessionReady)]
@@ -79,25 +79,25 @@ pub enum PeerCommand {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct SessionReady {
     pub handle: String,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct MessageAck {
     pub message_id: i64,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct ChatMessage {
     pub id: i64,
     pub from_peer: String,
@@ -105,14 +105,14 @@ pub struct ChatMessage {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct HistoryView {
     #[check(nested)]
     pub messages: Vec<ChatMessage>,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PeerEvent {
     #[serde(rename_all = "camelCase")]
@@ -128,7 +128,7 @@ pub enum PeerEvent {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, WireModel)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
 #[serde(tag = "frame", rename_all = "camelCase")]
 pub enum PeerServerFrame {
     #[serde(rename_all = "camelCase")]

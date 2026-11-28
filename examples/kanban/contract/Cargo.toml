@@ -18,7 +18,7 @@ kanban-logic = { path = "../logic" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 uniffi = { version = "=0.31.2", optional = true }
-wire = { workspace = true }
+pactum = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 uniffi = { version = "=0.31.2", features = ["wasm-unstable-single-threaded"] }

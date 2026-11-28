@@ -1,7 +1,7 @@
 use bookmarks_contract::{
     bookmark_domain, contract_openapi_json, encode_create_bookmark_body, CreateBookmarkBody,
 };
-use wire::WireFormat;
+use pactum::Format;
 
 #[test]
 fn url_must_be_https_and_rating_is_bounded() {
@@ -12,7 +12,7 @@ fn url_must_be_https_and_rating_is_bounded() {
             tags: vec!["rust".into()],
             rating: 5,
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap_err();
     assert_eq!(err.code(), "INVALID_URL");
@@ -24,7 +24,7 @@ fn url_must_be_https_and_rating_is_bounded() {
             tags: vec!["rust".into()],
             rating: 9,
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap_err();
     assert_eq!(err.code(), "NUMBER_TOO_LARGE");
@@ -36,7 +36,7 @@ fn url_must_be_https_and_rating_is_bounded() {
             tags: vec![" Rust ".into(), "rust".into()],
             rating: 5,
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap_err();
     assert_eq!(err.code(), "LIST_NOT_UNIQUE");

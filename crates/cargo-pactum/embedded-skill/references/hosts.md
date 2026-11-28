@@ -1,0 +1,113 @@
+# Hosts & Idiomatic Route Binding
+
+After decode, the host matches the Rust / UniFFI / NAPI value with its own control flow and database client. Rust never routes, dispatches, or touches IO.
+
+## Typed HTTP route descriptors
+
+Declare operations with `@ METHOD "/path" = status` metadata in `pactum::contract!`:
+
+```rust
+pactum::contract! {
+    name: "todos",
+    operations: [
+        list_users() -> UserListView @ GET "/api/users" = 200,
+        create_user(CreateUserBody) -> UserView @ POST "/api/users" = 201,
+    ],
+    models: [CreateUserBody, UserView, UserListView, ErrorView],
+}
+```
+
+`pactum::contract!` accepts `{id}` or `:id` parameters and trailing `{*rest}` wildcards, validates no duplicate names or mid-path wildcards at compile time, and exports defaults with zero extra arguments:
+
+- `route_of(Endpoint)` -> `PactumRoute { name, method, path, pattern, status, colon_path, segments }` (`path` uses `{id}` / `{*rest}`, `colon_path` uses `:id` / `*rest`, `pattern` uses Go 1.22+ `METHOD /{id}` & `/{rest...}`).
+- `route_with(Endpoint, PactumPathStyle)` / `Endpoint::*.path_with(PathStyle)` renders any specific preset: `Brace` (`/{id}`, `/{rest}` OpenAPI 3.1), `BraceStar` (`/{*rest}` Axum), `BraceDots` (`/{rest...}` Go), `BracePath` (`/{rest:path}` FastAPI), `ColonStar` (`/*rest` Express 5/Gin), `ColonWildcard` (`/*` Fastify/Hono/Echo), `Angle` (`/<id>`, `/<path:rest>` Flask).
+- `segments` (`Static` | `Param` | `Wildcard`) lets any custom router format its own template directly.
+
+### Python (FastAPI + Flask)
+
+```python
+r = contract.route_of(contract.Endpoint.CREATE_USER)
+
+@app.api_route(r.path, methods=[r.method], status_code=r.status)
+async def create_user(request: Request): ...
+
+# FastAPI wildcard (`/{filepath:path}`) or Flask (`/<path:filepath>`)
+rf = contract.route_with(contract.Endpoint.READ_FILE, contract.PactumPathStyle.BRACE_PATH)
+```
+
+### Go (`net/http` + Gin/Echo)
+
+```go
+mux := http.NewServeMux()
+mux.HandleFunc(contract.RouteOf(contract.EndpointListBookmarks).Pattern, server.List)     // "GET /api/bookmarks"
+mux.HandleFunc(contract.RouteOf(contract.EndpointCreateBookmark).Pattern, server.Create) // "POST /api/bookmarks"
+
+// Express/Gin style default works directly without PathStyle:
+// r.ColonPath -> "/files/*filepath"
+```
+
+### Rust (Axum)
+
+```rust
+let router = Router::new()
+    .route(Endpoint::ListContacts.path(), get(list_contacts))
+    .route(Endpoint::CreateContact.path(), post(create_contact))
+    .route(Endpoint::DeleteContact.path(), delete(delete_contact))
+    .route("/openapi.json", get(openapi_spec));
+
+// Struct destructuring also works in Rust:
+let pactum::RouteMeta { path, colon_path, status, .. } = Endpoint::CreateContact.route();
+```
+
+### C# (ASP.NET Core + UniFFI)
+
+```csharp
+var createRoute = KanbanContractMethods.RouteOf(Endpoint.CreateCard);
+
+app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db) =>
+{
+    using var ms = new MemoryStream();
+    await req.Body.CopyToAsync(ms);
+    CreateCardBody body;
+    try
+    {
+        body = KanbanContractMethods.DecodeCreateCardBodyHost(ms.ToArray(), HostFormat.Json);
+    }
+    catch (PactumBindException.Invalid invalid)
+    {
+        var err = KanbanContractMethods.EncodeErrorViewHost(new ErrorView(invalid.@code, invalid.@reason), HostFormat.Json);
+        return Results.Bytes(err, "application/json", statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+    var card = db.CreateCard(body);
+    return Results.Bytes(KanbanContractMethods.EncodeCardViewHost(card, HostFormat.Json), "application/json", statusCode: createRoute.Status);
+});
+```
+
+### Zero-WASM OpenAPI clients
+
+Clients that do not want a `.wasm` bundle fetch `/openapi.json` (from `contract_openapi_json()` or `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` to normalize inputs and return `422` JSON `{ code, reason, issues }`.
+
+## WebSocket host loop (Rust / Node)
+
+```rust
+let command = decode_peer_command(&body, Format::Json)?;
+match command {
+    PeerCommand::SendEmoji { emoji, client_id } => {
+        db.insert_emoji(&emoji, &client_id).await?;
+        encode_emoji_ack(EmojiAck { ok: true }, Format::Json)
+    }
+    PeerCommand::SetTyping { typing } => {
+        presence.set_typing(typing).await?;
+        encode_ok_view(OkView { ok: true }, Format::Json)
+    }
+}
+```
+
+```ts
+// Node via pactum::setup_napi!(): direct JS objects without JSON.parse
+const catalog = contract.peerCommandCatalog();
+const command = contract.decodePeerCommand(payload, "json");
+const outBytes = contract.encodePeerServerFrame(frame, "json");
+```
+
+Do not reimplement field checks or domain rules in the host. Discover contract fields from `*_catalog()` / OpenAPI / JSON Schema, enforce wire invariants in Rust decode, and call shared `#[export] pub fn` domain functions (see [business-logic.md](business-logic.md)) for workflow transitions, limits, or scoring.

@@ -45,7 +45,7 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db, BoardHub hub) 
             db.CountInColumn("doing")
         );
     }
-    catch (WireBindException.Invalid invalid)
+    catch (PactumBindException.Invalid invalid)
     {
         var errBytes = KanbanContractMethods.EncodeErrorViewHost(
             new ErrorView(invalid.@code, invalid.@reason),
@@ -53,7 +53,7 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db, BoardHub hub) 
         );
         return Results.Bytes(errBytes, "application/json", statusCode: StatusCodes.Status422UnprocessableEntity);
     }
-    catch (WireBindException err)
+    catch (PactumBindException err)
     {
         var errBytes = KanbanContractMethods.EncodeErrorViewHost(
             new ErrorView("CODEC", err.Message),
@@ -123,12 +123,12 @@ app.Map("/ws/board", async (HttpContext ctx, BoardDb db, BoardHub hub) =>
             {
                 command = KanbanContractMethods.DecodeBoardCommandHost(ms.ToArray(), HostFormat.Json);
             }
-            catch (WireBindException.Invalid invalid)
+            catch (PactumBindException.Invalid invalid)
             {
                 await hub.SendErrorAsync(socket, invalid.@code, invalid.@reason, ctx.RequestAborted);
                 continue;
             }
-            catch (WireBindException err)
+            catch (PactumBindException err)
             {
                 await hub.SendErrorAsync(socket, "CODEC", err.Message, ctx.RequestAborted);
                 continue;
@@ -153,7 +153,7 @@ app.Map("/ws/board", async (HttpContext ctx, BoardDb db, BoardHub hub) =>
                         db.CountInColumn("doing")
                     );
                 }
-                catch (WireBindException.Invalid invalid)
+                catch (PactumBindException.Invalid invalid)
                 {
                     await hub.SendErrorAsync(socket, invalid.@code, invalid.@reason, ctx.RequestAborted);
                     continue;

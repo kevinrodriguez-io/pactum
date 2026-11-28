@@ -872,15 +872,15 @@ public func FfiConverterTypeOkView_lower(_ value: OkView) -> RustBuffer {
 /**
  * Discoverable command entry exposed over UniFFI.
  */
-public struct WireCommandSpec: Equatable, Hashable {
+public struct PactumCommandSpec: Equatable, Hashable {
     public var name: String
     public var reply: String
-    public var fields: [WireFieldSchema]
-    public var invariants: [WireInvariantSpec]
+    public var fields: [PactumFieldSchema]
+    public var invariants: [PactumInvariantSpec]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, reply: String, fields: [WireFieldSchema], invariants: [WireInvariantSpec]) {
+    public init(name: String, reply: String, fields: [PactumFieldSchema], invariants: [PactumInvariantSpec]) {
         self.name = name
         self.reply = reply
         self.fields = fields
@@ -893,28 +893,28 @@ public struct WireCommandSpec: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WireCommandSpec: Sendable {}
+extension PactumCommandSpec: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireCommandSpec {
+public struct FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumCommandSpec {
         return
-            try WireCommandSpec(
+            try PactumCommandSpec(
                 name: FfiConverterString.read(from: &buf), 
                 reply: FfiConverterString.read(from: &buf), 
-                fields: FfiConverterSequenceTypeWireFieldSchema.read(from: &buf), 
-                invariants: FfiConverterSequenceTypeWireInvariantSpec.read(from: &buf)
+                fields: FfiConverterSequenceTypePactumFieldSchema.read(from: &buf), 
+                invariants: FfiConverterSequenceTypePactumInvariantSpec.read(from: &buf)
         )
     }
 
-    public static func write(_ value: WireCommandSpec, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumCommandSpec, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterString.write(value.reply, into: &buf)
-        FfiConverterSequenceTypeWireFieldSchema.write(value.fields, into: &buf)
-        FfiConverterSequenceTypeWireInvariantSpec.write(value.invariants, into: &buf)
+        FfiConverterSequenceTypePactumFieldSchema.write(value.fields, into: &buf)
+        FfiConverterSequenceTypePactumInvariantSpec.write(value.invariants, into: &buf)
     }
 }
 
@@ -922,31 +922,31 @@ public struct FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireCommandSpec_lift(_ buf: RustBuffer) throws -> WireCommandSpec {
-    return try FfiConverterTypeWireCommandSpec.lift(buf)
+public func FfiConverterTypePactumCommandSpec_lift(_ buf: RustBuffer) throws -> PactumCommandSpec {
+    return try FfiConverterTypePactumCommandSpec.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireCommandSpec_lower(_ value: WireCommandSpec) -> RustBuffer {
-    return FfiConverterTypeWireCommandSpec.lower(value)
+public func FfiConverterTypePactumCommandSpec_lower(_ value: PactumCommandSpec) -> RustBuffer {
+    return FfiConverterTypePactumCommandSpec.lower(value)
 }
 
 
 /**
  * Discoverable field schema exposed over UniFFI.
  */
-public struct WireFieldSchema: Equatable, Hashable {
+public struct PactumFieldSchema: Equatable, Hashable {
     public var name: String
     public var typeName: String
     public var optional: Bool
     public var normalizers: [String]
-    public var invariants: [WireInvariantSpec]
+    public var invariants: [PactumInvariantSpec]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, typeName: String, optional: Bool, normalizers: [String], invariants: [WireInvariantSpec]) {
+    public init(name: String, typeName: String, optional: Bool, normalizers: [String], invariants: [PactumInvariantSpec]) {
         self.name = name
         self.typeName = typeName
         self.optional = optional
@@ -960,30 +960,30 @@ public struct WireFieldSchema: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WireFieldSchema: Sendable {}
+extension PactumFieldSchema: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireFieldSchema {
+public struct FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumFieldSchema {
         return
-            try WireFieldSchema(
+            try PactumFieldSchema(
                 name: FfiConverterString.read(from: &buf), 
                 typeName: FfiConverterString.read(from: &buf), 
                 optional: FfiConverterBool.read(from: &buf), 
                 normalizers: FfiConverterSequenceString.read(from: &buf), 
-                invariants: FfiConverterSequenceTypeWireInvariantSpec.read(from: &buf)
+                invariants: FfiConverterSequenceTypePactumInvariantSpec.read(from: &buf)
         )
     }
 
-    public static func write(_ value: WireFieldSchema, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumFieldSchema, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterString.write(value.typeName, into: &buf)
         FfiConverterBool.write(value.optional, into: &buf)
         FfiConverterSequenceString.write(value.normalizers, into: &buf)
-        FfiConverterSequenceTypeWireInvariantSpec.write(value.invariants, into: &buf)
+        FfiConverterSequenceTypePactumInvariantSpec.write(value.invariants, into: &buf)
     }
 }
 
@@ -991,22 +991,22 @@ public struct FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireFieldSchema_lift(_ buf: RustBuffer) throws -> WireFieldSchema {
-    return try FfiConverterTypeWireFieldSchema.lift(buf)
+public func FfiConverterTypePactumFieldSchema_lift(_ buf: RustBuffer) throws -> PactumFieldSchema {
+    return try FfiConverterTypePactumFieldSchema.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireFieldSchema_lower(_ value: WireFieldSchema) -> RustBuffer {
-    return FfiConverterTypeWireFieldSchema.lower(value)
+public func FfiConverterTypePactumFieldSchema_lower(_ value: PactumFieldSchema) -> RustBuffer {
+    return FfiConverterTypePactumFieldSchema.lower(value)
 }
 
 
 /**
  * Discoverable invariant spec exposed over UniFFI.
  */
-public struct WireInvariantSpec: Equatable, Hashable {
+public struct PactumInvariantSpec: Equatable, Hashable {
     public var code: String
     public var field: String?
     public var kind: String
@@ -1027,16 +1027,16 @@ public struct WireInvariantSpec: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WireInvariantSpec: Sendable {}
+extension PactumInvariantSpec: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireInvariantSpec {
+public struct FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumInvariantSpec {
         return
-            try WireInvariantSpec(
+            try PactumInvariantSpec(
                 code: FfiConverterString.read(from: &buf), 
                 field: FfiConverterOptionString.read(from: &buf), 
                 kind: FfiConverterString.read(from: &buf), 
@@ -1044,7 +1044,7 @@ public struct FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer {
         )
     }
 
-    public static func write(_ value: WireInvariantSpec, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumInvariantSpec, into buf: inout [UInt8]) {
         FfiConverterString.write(value.code, into: &buf)
         FfiConverterOptionString.write(value.field, into: &buf)
         FfiConverterString.write(value.kind, into: &buf)
@@ -1056,22 +1056,22 @@ public struct FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireInvariantSpec_lift(_ buf: RustBuffer) throws -> WireInvariantSpec {
-    return try FfiConverterTypeWireInvariantSpec.lift(buf)
+public func FfiConverterTypePactumInvariantSpec_lift(_ buf: RustBuffer) throws -> PactumInvariantSpec {
+    return try FfiConverterTypePactumInvariantSpec.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireInvariantSpec_lower(_ value: WireInvariantSpec) -> RustBuffer {
-    return FfiConverterTypeWireInvariantSpec.lower(value)
+public func FfiConverterTypePactumInvariantSpec_lower(_ value: PactumInvariantSpec) -> RustBuffer {
+    return FfiConverterTypePactumInvariantSpec.lower(value)
 }
 
 
 /**
  * One field or cross-field invariant failure exposed over UniFFI.
  */
-public struct WireIssue: Equatable, Hashable {
+public struct PactumIssue: Equatable, Hashable {
     public var field: String
     public var code: String
     public var reason: String
@@ -1090,23 +1090,23 @@ public struct WireIssue: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WireIssue: Sendable {}
+extension PactumIssue: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireIssue: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireIssue {
+public struct FfiConverterTypePactumIssue: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumIssue {
         return
-            try WireIssue(
+            try PactumIssue(
                 field: FfiConverterString.read(from: &buf), 
                 code: FfiConverterString.read(from: &buf), 
                 reason: FfiConverterString.read(from: &buf)
         )
     }
 
-    public static func write(_ value: WireIssue, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumIssue, into buf: inout [UInt8]) {
         FfiConverterString.write(value.field, into: &buf)
         FfiConverterString.write(value.code, into: &buf)
         FfiConverterString.write(value.reason, into: &buf)
@@ -1117,22 +1117,22 @@ public struct FfiConverterTypeWireIssue: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireIssue_lift(_ buf: RustBuffer) throws -> WireIssue {
-    return try FfiConverterTypeWireIssue.lift(buf)
+public func FfiConverterTypePactumIssue_lift(_ buf: RustBuffer) throws -> PactumIssue {
+    return try FfiConverterTypePactumIssue.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireIssue_lower(_ value: WireIssue) -> RustBuffer {
-    return FfiConverterTypeWireIssue.lower(value)
+public func FfiConverterTypePactumIssue_lower(_ value: PactumIssue) -> RustBuffer {
+    return FfiConverterTypePactumIssue.lower(value)
 }
 
 
 /**
  * Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
  */
-public struct WireOperationSpec: Equatable, Hashable {
+public struct PactumOperationSpec: Equatable, Hashable {
     public var name: String
     public var body: String?
     public var response: String
@@ -1157,16 +1157,16 @@ public struct WireOperationSpec: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WireOperationSpec: Sendable {}
+extension PactumOperationSpec: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireOperationSpec {
+public struct FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumOperationSpec {
         return
-            try WireOperationSpec(
+            try PactumOperationSpec(
                 name: FfiConverterString.read(from: &buf), 
                 body: FfiConverterOptionString.read(from: &buf), 
                 response: FfiConverterString.read(from: &buf), 
@@ -1176,7 +1176,7 @@ public struct FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer {
         )
     }
 
-    public static func write(_ value: WireOperationSpec, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumOperationSpec, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterOptionString.write(value.body, into: &buf)
         FfiConverterString.write(value.response, into: &buf)
@@ -1190,33 +1190,33 @@ public struct FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireOperationSpec_lift(_ buf: RustBuffer) throws -> WireOperationSpec {
-    return try FfiConverterTypeWireOperationSpec.lift(buf)
+public func FfiConverterTypePactumOperationSpec_lift(_ buf: RustBuffer) throws -> PactumOperationSpec {
+    return try FfiConverterTypePactumOperationSpec.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireOperationSpec_lower(_ value: WireOperationSpec) -> RustBuffer {
-    return FfiConverterTypeWireOperationSpec.lower(value)
+public func FfiConverterTypePactumOperationSpec_lower(_ value: PactumOperationSpec) -> RustBuffer {
+    return FfiConverterTypePactumOperationSpec.lower(value)
 }
 
 
 /**
  * Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
  */
-public struct WireRoute: Equatable, Hashable {
+public struct PactumRoute: Equatable, Hashable {
     public var name: String
     public var method: String
     public var path: String
     public var pattern: String
     public var status: UInt16
     public var colonPath: String
-    public var segments: [WirePathSegment]
+    public var segments: [PactumPathSegment]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, method: String, path: String, pattern: String, status: UInt16, colonPath: String, segments: [WirePathSegment]) {
+    public init(name: String, method: String, path: String, pattern: String, status: UInt16, colonPath: String, segments: [PactumPathSegment]) {
         self.name = name
         self.method = method
         self.path = path
@@ -1232,34 +1232,34 @@ public struct WireRoute: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WireRoute: Sendable {}
+extension PactumRoute: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireRoute: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireRoute {
+public struct FfiConverterTypePactumRoute: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumRoute {
         return
-            try WireRoute(
+            try PactumRoute(
                 name: FfiConverterString.read(from: &buf), 
                 method: FfiConverterString.read(from: &buf), 
                 path: FfiConverterString.read(from: &buf), 
                 pattern: FfiConverterString.read(from: &buf), 
                 status: FfiConverterUInt16.read(from: &buf), 
                 colonPath: FfiConverterString.read(from: &buf), 
-                segments: FfiConverterSequenceTypeWirePathSegment.read(from: &buf)
+                segments: FfiConverterSequenceTypePactumPathSegment.read(from: &buf)
         )
     }
 
-    public static func write(_ value: WireRoute, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumRoute, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterString.write(value.method, into: &buf)
         FfiConverterString.write(value.path, into: &buf)
         FfiConverterString.write(value.pattern, into: &buf)
         FfiConverterUInt16.write(value.status, into: &buf)
         FfiConverterString.write(value.colonPath, into: &buf)
-        FfiConverterSequenceTypeWirePathSegment.write(value.segments, into: &buf)
+        FfiConverterSequenceTypePactumPathSegment.write(value.segments, into: &buf)
     }
 }
 
@@ -1267,15 +1267,15 @@ public struct FfiConverterTypeWireRoute: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireRoute_lift(_ buf: RustBuffer) throws -> WireRoute {
-    return try FfiConverterTypeWireRoute.lift(buf)
+public func FfiConverterTypePactumRoute_lift(_ buf: RustBuffer) throws -> PactumRoute {
+    return try FfiConverterTypePactumRoute.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireRoute_lower(_ value: WireRoute) -> RustBuffer {
-    return FfiConverterTypeWireRoute.lower(value)
+public func FfiConverterTypePactumRoute_lower(_ value: PactumRoute) -> RustBuffer {
+    return FfiConverterTypePactumRoute.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -1723,7 +1723,7 @@ public func FfiConverterTypeGroupServerFrame_lower(_ value: GroupServerFrame) ->
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Host-facing codec selector. Converts into [`wire::WireFormat`].
+ * Host-facing codec selector. Converts into [`pactum::Format`].
  */
 
 public enum HostFormat: Equatable, Hashable {
@@ -1794,7 +1794,7 @@ public func FfiConverterTypeHostFormat_lower(_ value: HostFormat) -> RustBuffer 
 /**
  * Rich structured error exposed across UniFFI (preserves machine code and field issues).
  */
-public enum WireBindError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+public enum PactumBindError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
@@ -1802,7 +1802,7 @@ public enum WireBindError: Swift.Error, Equatable, Hashable, Foundation.Localize
     )
     case Codec(reason: String
     )
-    case Invalid(code: String, reason: String, issues: [WireIssue]
+    case Invalid(code: String, reason: String, issues: [PactumIssue]
     )
 
     
@@ -1817,16 +1817,16 @@ public enum WireBindError: Swift.Error, Equatable, Hashable, Foundation.Localize
 }
 
 #if compiler(>=6)
-extension WireBindError: Sendable {}
+extension PactumBindError: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWireBindError: FfiConverterRustBuffer {
-    typealias SwiftType = WireBindError
+public struct FfiConverterTypePactumBindError: FfiConverterRustBuffer {
+    typealias SwiftType = PactumBindError
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WireBindError {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumBindError {
         let variant: Int32 = try readInt(&buf)
         switch variant {
 
@@ -1844,14 +1844,14 @@ public struct FfiConverterTypeWireBindError: FfiConverterRustBuffer {
         case 3: return .Invalid(
             code: try FfiConverterString.read(from: &buf), 
             reason: try FfiConverterString.read(from: &buf), 
-            issues: try FfiConverterSequenceTypeWireIssue.read(from: &buf)
+            issues: try FfiConverterSequenceTypePactumIssue.read(from: &buf)
             )
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
 
-    public static func write(_ value: WireBindError, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumBindError, into buf: inout [UInt8]) {
         switch value {
 
         
@@ -1874,7 +1874,7 @@ public struct FfiConverterTypeWireBindError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
             FfiConverterString.write(code, into: &buf)
             FfiConverterString.write(reason, into: &buf)
-            FfiConverterSequenceTypeWireIssue.write(issues, into: &buf)
+            FfiConverterSequenceTypePactumIssue.write(issues, into: &buf)
             
         }
     }
@@ -1884,15 +1884,15 @@ public struct FfiConverterTypeWireBindError: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireBindError_lift(_ buf: RustBuffer) throws -> WireBindError {
-    return try FfiConverterTypeWireBindError.lift(buf)
+public func FfiConverterTypePactumBindError_lift(_ buf: RustBuffer) throws -> PactumBindError {
+    return try FfiConverterTypePactumBindError.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWireBindError_lower(_ value: WireBindError) -> RustBuffer {
-    return FfiConverterTypeWireBindError.lower(value)
+public func FfiConverterTypePactumBindError_lower(_ value: PactumBindError) -> RustBuffer {
+    return FfiConverterTypePactumBindError.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -1901,7 +1901,7 @@ public func FfiConverterTypeWireBindError_lower(_ value: WireBindError) -> RustB
  * Parsed path segment AST exposed over UniFFI for custom router adapters.
  */
 
-public enum WirePathSegment: Equatable, Hashable {
+public enum PactumPathSegment: Equatable, Hashable {
     
     case `static`(value: String
     )
@@ -1917,16 +1917,16 @@ public enum WirePathSegment: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WirePathSegment: Sendable {}
+extension PactumPathSegment: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWirePathSegment: FfiConverterRustBuffer {
-    typealias SwiftType = WirePathSegment
+public struct FfiConverterTypePactumPathSegment: FfiConverterRustBuffer {
+    typealias SwiftType = PactumPathSegment
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WirePathSegment {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumPathSegment {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
@@ -1943,7 +1943,7 @@ public struct FfiConverterTypeWirePathSegment: FfiConverterRustBuffer {
         }
     }
 
-    public static func write(_ value: WirePathSegment, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumPathSegment, into buf: inout [UInt8]) {
         switch value {
         
         
@@ -1969,15 +1969,15 @@ public struct FfiConverterTypeWirePathSegment: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWirePathSegment_lift(_ buf: RustBuffer) throws -> WirePathSegment {
-    return try FfiConverterTypeWirePathSegment.lift(buf)
+public func FfiConverterTypePactumPathSegment_lift(_ buf: RustBuffer) throws -> PactumPathSegment {
+    return try FfiConverterTypePactumPathSegment.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWirePathSegment_lower(_ value: WirePathSegment) -> RustBuffer {
-    return FfiConverterTypeWirePathSegment.lower(value)
+public func FfiConverterTypePactumPathSegment_lower(_ value: PactumPathSegment) -> RustBuffer {
+    return FfiConverterTypePactumPathSegment.lower(value)
 }
 
 
@@ -1987,7 +1987,7 @@ public func FfiConverterTypeWirePathSegment_lower(_ value: WirePathSegment) -> R
  * Syntax preset for rendering parameterized paths and trailing wildcards across routers.
  */
 
-public enum WirePathStyle: Equatable, Hashable {
+public enum PactumPathStyle: Equatable, Hashable {
     
     case brace
     case braceStar
@@ -2004,16 +2004,16 @@ public enum WirePathStyle: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension WirePathStyle: Sendable {}
+extension PactumPathStyle: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeWirePathStyle: FfiConverterRustBuffer {
-    typealias SwiftType = WirePathStyle
+public struct FfiConverterTypePactumPathStyle: FfiConverterRustBuffer {
+    typealias SwiftType = PactumPathStyle
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WirePathStyle {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PactumPathStyle {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
@@ -2035,7 +2035,7 @@ public struct FfiConverterTypeWirePathStyle: FfiConverterRustBuffer {
         }
     }
 
-    public static func write(_ value: WirePathStyle, into buf: inout [UInt8]) {
+    public static func write(_ value: PactumPathStyle, into buf: inout [UInt8]) {
         switch value {
         
         
@@ -2074,15 +2074,15 @@ public struct FfiConverterTypeWirePathStyle: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWirePathStyle_lift(_ buf: RustBuffer) throws -> WirePathStyle {
-    return try FfiConverterTypeWirePathStyle.lift(buf)
+public func FfiConverterTypePactumPathStyle_lift(_ buf: RustBuffer) throws -> PactumPathStyle {
+    return try FfiConverterTypePactumPathStyle.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWirePathStyle_lower(_ value: WirePathStyle) -> RustBuffer {
-    return FfiConverterTypeWirePathStyle.lower(value)
+public func FfiConverterTypePactumPathStyle_lower(_ value: PactumPathStyle) -> RustBuffer {
+    return FfiConverterTypePactumPathStyle.lower(value)
 }
 
 
@@ -2187,23 +2187,23 @@ fileprivate struct FfiConverterSequenceTypeGroupView: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer {
-    typealias SwiftType = [WireCommandSpec]
+fileprivate struct FfiConverterSequenceTypePactumCommandSpec: FfiConverterRustBuffer {
+    typealias SwiftType = [PactumCommandSpec]
 
-    public static func write(_ value: [WireCommandSpec], into buf: inout [UInt8]) {
+    public static func write(_ value: [PactumCommandSpec], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeWireCommandSpec.write(item, into: &buf)
+            FfiConverterTypePactumCommandSpec.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireCommandSpec] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PactumCommandSpec] {
         let len: Int32 = try readInt(&buf)
-        var seq = [WireCommandSpec]()
+        var seq = [PactumCommandSpec]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWireCommandSpec.read(from: &buf))
+            seq.append(try FfiConverterTypePactumCommandSpec.read(from: &buf))
         }
         return seq
     }
@@ -2212,23 +2212,23 @@ fileprivate struct FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer {
-    typealias SwiftType = [WireFieldSchema]
+fileprivate struct FfiConverterSequenceTypePactumFieldSchema: FfiConverterRustBuffer {
+    typealias SwiftType = [PactumFieldSchema]
 
-    public static func write(_ value: [WireFieldSchema], into buf: inout [UInt8]) {
+    public static func write(_ value: [PactumFieldSchema], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeWireFieldSchema.write(item, into: &buf)
+            FfiConverterTypePactumFieldSchema.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireFieldSchema] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PactumFieldSchema] {
         let len: Int32 = try readInt(&buf)
-        var seq = [WireFieldSchema]()
+        var seq = [PactumFieldSchema]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWireFieldSchema.read(from: &buf))
+            seq.append(try FfiConverterTypePactumFieldSchema.read(from: &buf))
         }
         return seq
     }
@@ -2237,23 +2237,23 @@ fileprivate struct FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer {
-    typealias SwiftType = [WireInvariantSpec]
+fileprivate struct FfiConverterSequenceTypePactumInvariantSpec: FfiConverterRustBuffer {
+    typealias SwiftType = [PactumInvariantSpec]
 
-    public static func write(_ value: [WireInvariantSpec], into buf: inout [UInt8]) {
+    public static func write(_ value: [PactumInvariantSpec], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeWireInvariantSpec.write(item, into: &buf)
+            FfiConverterTypePactumInvariantSpec.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireInvariantSpec] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PactumInvariantSpec] {
         let len: Int32 = try readInt(&buf)
-        var seq = [WireInvariantSpec]()
+        var seq = [PactumInvariantSpec]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWireInvariantSpec.read(from: &buf))
+            seq.append(try FfiConverterTypePactumInvariantSpec.read(from: &buf))
         }
         return seq
     }
@@ -2262,23 +2262,23 @@ fileprivate struct FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer {
-    typealias SwiftType = [WireIssue]
+fileprivate struct FfiConverterSequenceTypePactumIssue: FfiConverterRustBuffer {
+    typealias SwiftType = [PactumIssue]
 
-    public static func write(_ value: [WireIssue], into buf: inout [UInt8]) {
+    public static func write(_ value: [PactumIssue], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeWireIssue.write(item, into: &buf)
+            FfiConverterTypePactumIssue.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireIssue] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PactumIssue] {
         let len: Int32 = try readInt(&buf)
-        var seq = [WireIssue]()
+        var seq = [PactumIssue]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWireIssue.read(from: &buf))
+            seq.append(try FfiConverterTypePactumIssue.read(from: &buf))
         }
         return seq
     }
@@ -2287,23 +2287,23 @@ fileprivate struct FfiConverterSequenceTypeWireIssue: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer {
-    typealias SwiftType = [WireOperationSpec]
+fileprivate struct FfiConverterSequenceTypePactumOperationSpec: FfiConverterRustBuffer {
+    typealias SwiftType = [PactumOperationSpec]
 
-    public static func write(_ value: [WireOperationSpec], into buf: inout [UInt8]) {
+    public static func write(_ value: [PactumOperationSpec], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeWireOperationSpec.write(item, into: &buf)
+            FfiConverterTypePactumOperationSpec.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WireOperationSpec] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PactumOperationSpec] {
         let len: Int32 = try readInt(&buf)
-        var seq = [WireOperationSpec]()
+        var seq = [PactumOperationSpec]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWireOperationSpec.read(from: &buf))
+            seq.append(try FfiConverterTypePactumOperationSpec.read(from: &buf))
         }
         return seq
     }
@@ -2312,29 +2312,29 @@ fileprivate struct FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer {
-    typealias SwiftType = [WirePathSegment]
+fileprivate struct FfiConverterSequenceTypePactumPathSegment: FfiConverterRustBuffer {
+    typealias SwiftType = [PactumPathSegment]
 
-    public static func write(_ value: [WirePathSegment], into buf: inout [UInt8]) {
+    public static func write(_ value: [PactumPathSegment], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeWirePathSegment.write(item, into: &buf)
+            FfiConverterTypePactumPathSegment.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WirePathSegment] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PactumPathSegment] {
         let len: Int32 = try readInt(&buf)
-        var seq = [WirePathSegment]()
+        var seq = [PactumPathSegment]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeWirePathSegment.read(from: &buf))
+            seq.append(try FfiConverterTypePactumPathSegment.read(from: &buf))
         }
         return seq
     }
 }
 public func decodeCreateGroupBodyHost(bytes: Data, format: HostFormat)throws  -> CreateGroupBody  {
-    return try  FfiConverterTypeCreateGroupBody_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeCreateGroupBody_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_create_group_body_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2342,7 +2342,7 @@ public func decodeCreateGroupBodyHost(bytes: Data, format: HostFormat)throws  ->
 })
 }
 public func decodeGroupCommandHost(bytes: Data, format: HostFormat)throws  -> GroupCommand  {
-    return try  FfiConverterTypeGroupCommand_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupCommand_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_command_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2350,7 +2350,7 @@ public func decodeGroupCommandHost(bytes: Data, format: HostFormat)throws  -> Gr
 })
 }
 public func decodeGroupEventHost(bytes: Data, format: HostFormat)throws  -> GroupEvent  {
-    return try  FfiConverterTypeGroupEvent_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupEvent_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_event_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2358,7 +2358,7 @@ public func decodeGroupEventHost(bytes: Data, format: HostFormat)throws  -> Grou
 })
 }
 public func decodeGroupJoinedViewHost(bytes: Data, format: HostFormat)throws  -> GroupJoinedView  {
-    return try  FfiConverterTypeGroupJoinedView_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupJoinedView_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_joined_view_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2366,7 +2366,7 @@ public func decodeGroupJoinedViewHost(bytes: Data, format: HostFormat)throws  ->
 })
 }
 public func decodeGroupListViewHost(bytes: Data, format: HostFormat)throws  -> GroupListView  {
-    return try  FfiConverterTypeGroupListView_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupListView_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_list_view_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2374,7 +2374,7 @@ public func decodeGroupListViewHost(bytes: Data, format: HostFormat)throws  -> G
 })
 }
 public func decodeGroupMessageAckHost(bytes: Data, format: HostFormat)throws  -> GroupMessageAck  {
-    return try  FfiConverterTypeGroupMessageAck_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupMessageAck_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_message_ack_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2382,7 +2382,7 @@ public func decodeGroupMessageAckHost(bytes: Data, format: HostFormat)throws  ->
 })
 }
 public func decodeGroupReplyHost(bytes: Data, format: HostFormat)throws  -> GroupReply  {
-    return try  FfiConverterTypeGroupReply_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupReply_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_reply_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2390,7 +2390,7 @@ public func decodeGroupReplyHost(bytes: Data, format: HostFormat)throws  -> Grou
 })
 }
 public func decodeGroupServerFrameHost(bytes: Data, format: HostFormat)throws  -> GroupServerFrame  {
-    return try  FfiConverterTypeGroupServerFrame_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupServerFrame_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_server_frame_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2398,7 +2398,7 @@ public func decodeGroupServerFrameHost(bytes: Data, format: HostFormat)throws  -
 })
 }
 public func decodeGroupViewHost(bytes: Data, format: HostFormat)throws  -> GroupView  {
-    return try  FfiConverterTypeGroupView_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeGroupView_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_group_view_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2406,7 +2406,7 @@ public func decodeGroupViewHost(bytes: Data, format: HostFormat)throws  -> Group
 })
 }
 public func decodeOkViewHost(bytes: Data, format: HostFormat)throws  -> OkView  {
-    return try  FfiConverterTypeOkView_lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterTypeOkView_lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_decode_ok_view_host(
         FfiConverterData.lower(bytes),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2414,7 +2414,7 @@ public func decodeOkViewHost(bytes: Data, format: HostFormat)throws  -> OkView  
 })
 }
 public func encodeCreateGroupBodyHost(value: CreateGroupBody, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_create_group_body_host(
         FfiConverterTypeCreateGroupBody_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2422,7 +2422,7 @@ public func encodeCreateGroupBodyHost(value: CreateGroupBody, format: HostFormat
 })
 }
 public func encodeGroupCommandHost(value: GroupCommand, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_command_host(
         FfiConverterTypeGroupCommand_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2430,7 +2430,7 @@ public func encodeGroupCommandHost(value: GroupCommand, format: HostFormat)throw
 })
 }
 public func encodeGroupEventHost(value: GroupEvent, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_event_host(
         FfiConverterTypeGroupEvent_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2438,7 +2438,7 @@ public func encodeGroupEventHost(value: GroupEvent, format: HostFormat)throws  -
 })
 }
 public func encodeGroupJoinedViewHost(value: GroupJoinedView, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_joined_view_host(
         FfiConverterTypeGroupJoinedView_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2446,7 +2446,7 @@ public func encodeGroupJoinedViewHost(value: GroupJoinedView, format: HostFormat
 })
 }
 public func encodeGroupListViewHost(value: GroupListView, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_list_view_host(
         FfiConverterTypeGroupListView_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2454,7 +2454,7 @@ public func encodeGroupListViewHost(value: GroupListView, format: HostFormat)thr
 })
 }
 public func encodeGroupMessageAckHost(value: GroupMessageAck, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_message_ack_host(
         FfiConverterTypeGroupMessageAck_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2462,7 +2462,7 @@ public func encodeGroupMessageAckHost(value: GroupMessageAck, format: HostFormat
 })
 }
 public func encodeGroupReplyHost(value: GroupReply, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_reply_host(
         FfiConverterTypeGroupReply_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2470,7 +2470,7 @@ public func encodeGroupReplyHost(value: GroupReply, format: HostFormat)throws  -
 })
 }
 public func encodeGroupServerFrameHost(value: GroupServerFrame, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_server_frame_host(
         FfiConverterTypeGroupServerFrame_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2478,7 +2478,7 @@ public func encodeGroupServerFrameHost(value: GroupServerFrame, format: HostForm
 })
 }
 public func encodeGroupViewHost(value: GroupView, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_group_view_host(
         FfiConverterTypeGroupView_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
@@ -2486,69 +2486,69 @@ public func encodeGroupViewHost(value: GroupView, format: HostFormat)throws  -> 
 })
 }
 public func encodeOkViewHost(value: OkView, format: HostFormat)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_encode_ok_view_host(
         FfiConverterTypeOkView_lower(value),
         FfiConverterTypeHostFormat_lower(format),$0
     )
 })
 }
-public func groupCommandCatalogHost() -> [WireCommandSpec]  {
-    return try!  FfiConverterSequenceTypeWireCommandSpec.lift(try! rustCall() {
+public func groupCommandCatalogHost() -> [PactumCommandSpec]  {
+    return try!  FfiConverterSequenceTypePactumCommandSpec.lift(try! rustCall() {
     uniffi_group_chat_contract_fn_func_group_command_catalog_host($0
     )
 })
 }
 public func contractAgentToolsJsonHost()throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_contract_agent_tools_json_host($0
     )
 })
 }
 public func contractIdlJsonHost()throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_contract_idl_json_host($0
     )
 })
 }
 public func contractJsonSchemaHost()throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_contract_json_schema_host($0
     )
 })
 }
 public func contractOpenapiJsonHost()throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_contract_openapi_json_host($0
     )
 })
 }
-public func contractOperationsHost() -> [WireOperationSpec]  {
-    return try!  FfiConverterSequenceTypeWireOperationSpec.lift(try! rustCall() {
+public func contractOperationsHost() -> [PactumOperationSpec]  {
+    return try!  FfiConverterSequenceTypePactumOperationSpec.lift(try! rustCall() {
     uniffi_group_chat_contract_fn_func_contract_operations_host($0
     )
 })
 }
 public func formatPath(endpoint: Endpoint, args: [String])throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWireBindError_lift) {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
     uniffi_group_chat_contract_fn_func_format_path(
         FfiConverterTypeEndpoint_lower(endpoint),
         FfiConverterSequenceString.lower(args),$0
     )
 })
 }
-public func routeOf(endpoint: Endpoint) -> WireRoute  {
-    return try!  FfiConverterTypeWireRoute_lift(try! rustCall() {
+public func routeOf(endpoint: Endpoint) -> PactumRoute  {
+    return try!  FfiConverterTypePactumRoute_lift(try! rustCall() {
     uniffi_group_chat_contract_fn_func_route_of(
         FfiConverterTypeEndpoint_lower(endpoint),$0
     )
 })
 }
-public func routeWith(endpoint: Endpoint, style: WirePathStyle) -> WireRoute  {
-    return try!  FfiConverterTypeWireRoute_lift(try! rustCall() {
+public func routeWith(endpoint: Endpoint, style: PactumPathStyle) -> PactumRoute  {
+    return try!  FfiConverterTypePactumRoute_lift(try! rustCall() {
     uniffi_group_chat_contract_fn_func_route_with(
         FfiConverterTypeEndpoint_lower(endpoint),
-        FfiConverterTypeWirePathStyle_lower(style),$0
+        FfiConverterTypePactumPathStyle_lower(style),$0
     )
 })
 }
@@ -2568,91 +2568,91 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_create_group_body_host() != 26636) {
+    if (uniffi_group_chat_contract_checksum_func_decode_create_group_body_host() != 59136) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_command_host() != 22120) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_command_host() != 46887) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_event_host() != 6731) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_event_host() != 29259) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_joined_view_host() != 64720) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_joined_view_host() != 50034) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_list_view_host() != 495) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_list_view_host() != 14862) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_message_ack_host() != 13378) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_message_ack_host() != 28519) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_reply_host() != 12961) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_reply_host() != 63819) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_server_frame_host() != 9259) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_server_frame_host() != 32488) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_group_view_host() != 51478) {
+    if (uniffi_group_chat_contract_checksum_func_decode_group_view_host() != 23021) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_decode_ok_view_host() != 20822) {
+    if (uniffi_group_chat_contract_checksum_func_decode_ok_view_host() != 21816) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_create_group_body_host() != 59032) {
+    if (uniffi_group_chat_contract_checksum_func_encode_create_group_body_host() != 13856) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_command_host() != 13297) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_command_host() != 60515) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_event_host() != 27706) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_event_host() != 32699) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_joined_view_host() != 2967) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_joined_view_host() != 50626) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_list_view_host() != 10973) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_list_view_host() != 9037) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_message_ack_host() != 60431) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_message_ack_host() != 18631) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_reply_host() != 58858) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_reply_host() != 15759) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_server_frame_host() != 11251) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_server_frame_host() != 49786) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_group_view_host() != 56051) {
+    if (uniffi_group_chat_contract_checksum_func_encode_group_view_host() != 732) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_encode_ok_view_host() != 42755) {
+    if (uniffi_group_chat_contract_checksum_func_encode_ok_view_host() != 26530) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_group_command_catalog_host() != 11082) {
+    if (uniffi_group_chat_contract_checksum_func_group_command_catalog_host() != 23816) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_contract_agent_tools_json_host() != 11448) {
+    if (uniffi_group_chat_contract_checksum_func_contract_agent_tools_json_host() != 37734) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_contract_idl_json_host() != 42559) {
+    if (uniffi_group_chat_contract_checksum_func_contract_idl_json_host() != 28528) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_contract_json_schema_host() != 64083) {
+    if (uniffi_group_chat_contract_checksum_func_contract_json_schema_host() != 33702) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_contract_openapi_json_host() != 56710) {
+    if (uniffi_group_chat_contract_checksum_func_contract_openapi_json_host() != 30651) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_contract_operations_host() != 65375) {
+    if (uniffi_group_chat_contract_checksum_func_contract_operations_host() != 53548) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_format_path() != 2163) {
+    if (uniffi_group_chat_contract_checksum_func_format_path() != 14198) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_route_of() != 9868) {
+    if (uniffi_group_chat_contract_checksum_func_route_of() != 48836) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_group_chat_contract_checksum_func_route_with() != 20848) {
+    if (uniffi_group_chat_contract_checksum_func_route_with() != 36056) {
         return InitializationResult.apiChecksumMismatch
     }
 

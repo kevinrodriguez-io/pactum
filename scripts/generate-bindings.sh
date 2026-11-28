@@ -8,33 +8,20 @@ if [[ "$(uname -s)" == "Linux" ]]; then
   ext="so"
 fi
 
-echo "== build uniffi contract cdylibs =="
-cargo build \
-  -p peer-chat-contract \
-  -p todos-contract \
-  -p bookmarks-contract \
-  -p group-chat-contract \
-  -p kanban-contract \
-  --features uniffi
+echo "== build cargo-pactum CLI =="
+cargo build -p cargo-pactum --bin cargo-pactum
 
 echo "== python: todos =="
 rm -f examples/todos/backend-python/generated/*.dylib examples/todos/backend-python/generated/*.so
-cargo run -p uniffi-bindgen --bin uniffi-bindgen -- generate \
-  --language python \
-  --crate todos_contract \
-  --out-dir examples/todos/backend-python/generated \
-  "target/debug/libtodos_contract.$ext"
-cp "target/debug/libtodos_contract.$ext" "examples/todos/backend-python/generated/libtodos_contract.$ext"
+./target/debug/cargo-pactum pactum bindgen --lang python --crate todos-contract --out examples/todos/backend-python/generated
 
 echo "== go: bookmarks =="
 # Preserve library.go with custom #cgo LDFLAGS
-cargo run -p uniffi-bindgen --bin uniffi-bindgen-go -- \
-  --crate bookmarks_contract \
-  --out-dir examples/bookmarks/backend-go/internal \
-  "target/debug/libbookmarks_contract.$ext"
+./target/debug/cargo-pactum pactum bindgen --lang go --crate bookmarks-contract --out examples/bookmarks/backend-go/internal
 
 echo "== csharp: kanban =="
 mkdir -p examples/kanban/backend-aspnet/Generated examples/kanban/backend-aspnet/native
+cargo build -p kanban-contract --features uniffi
 cargo run -p uniffi-bindgen --bin uniffi-bindgen-cs -- \
   --library \
   --crate kanban_contract \
@@ -44,28 +31,12 @@ cargo run -p uniffi-bindgen --bin uniffi-bindgen-cs -- \
 cp "target/debug/libkanban_contract.$ext" "examples/kanban/backend-aspnet/native/libkanban_contract.$ext"
 
 echo "== swift & kotlin: peer-chat =="
-cargo run -p uniffi-bindgen --bin uniffi-bindgen-swift -- \
-  --swift-sources --headers \
-  "target/debug/libpeer_chat_contract.$ext" \
-  examples/peer-chat/client-ios/PeerChat/Generated
-
-cargo run -p uniffi-bindgen --bin uniffi-bindgen -- generate \
-  --language kotlin \
-  --crate peer_chat_contract \
-  --out-dir examples/peer-chat/client-android/app/src/main/java \
-  "target/debug/libpeer_chat_contract.$ext"
+./target/debug/cargo-pactum pactum bindgen --lang swift --crate peer-chat-contract --out examples/peer-chat/client-ios/PeerChat/Generated
+./target/debug/cargo-pactum pactum bindgen --lang kotlin --crate peer-chat-contract --out examples/peer-chat/client-android/app/src/main/java
 
 echo "== swift & kotlin: group-chat =="
-cargo run -p uniffi-bindgen --bin uniffi-bindgen-swift -- \
-  --swift-sources --headers \
-  "target/debug/libgroup_chat_contract.$ext" \
-  examples/group-chat/client-swiftui/Generated
-
-cargo run -p uniffi-bindgen --bin uniffi-bindgen -- generate \
-  --language kotlin \
-  --crate group_chat_contract \
-  --out-dir examples/group-chat/client-kotlin/generated \
-  "target/debug/libgroup_chat_contract.$ext"
+./target/debug/cargo-pactum pactum bindgen --lang swift --crate group-chat-contract --out examples/group-chat/client-swiftui/Generated
+./target/debug/cargo-pactum pactum bindgen --lang kotlin --crate group-chat-contract --out examples/group-chat/client-kotlin/generated
 
 echo "== node napi: peer-chat =="
 cargo build -p peer-chat-node

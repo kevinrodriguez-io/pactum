@@ -52,7 +52,7 @@ final class PeerChatModel: ObservableObject {
                     Task { @MainActor in self?.status = error.localizedDescription }
                 }
             }
-        } catch let error as WireBindError {
+        } catch let error as PactumBindError {
             status = Self.formatBindError(error)
         } catch {
             status = error.localizedDescription
@@ -118,7 +118,7 @@ final class PeerChatModel: ObservableObject {
         }
     }
 
-    private static func formatBindError(_ error: WireBindError) -> String {
+    private static func formatBindError(_ error: PactumBindError) -> String {
         switch error {
         case .Invalid(let code, let reason, _):
             return "\(code): \(reason)"

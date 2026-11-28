@@ -2,7 +2,7 @@ use peer_chat_contract::{
     decode_peer_command, encode_peer_command, extract_mentions, peer_command_catalog,
     validate_direct_message, PeerCommand,
 };
-use wire::WireFormat;
+use pactum::Format;
 
 #[test]
 fn catalog_names_replies() {
@@ -15,10 +15,10 @@ fn catalog_names_replies() {
 fn handle_is_normalized_and_empty_body_fails() {
     let bytes = encode_peer_command(
         PeerCommand::Identify { handle: "Ada".into() },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap();
-    match decode_peer_command(&bytes, WireFormat::Json).unwrap() {
+    match decode_peer_command(&bytes, Format::Json).unwrap() {
         PeerCommand::Identify { handle } => assert_eq!(handle, "ada"),
         other => panic!("{other:?}"),
     }
@@ -28,7 +28,7 @@ fn handle_is_normalized_and_empty_body_fails() {
             body: "   ".into(),
             client_id: "c".into(),
         },
-        WireFormat::Json,
+        Format::Json,
     )
     .unwrap_err();
     assert_eq!(err.code(), "STRING_TOO_SHORT");
