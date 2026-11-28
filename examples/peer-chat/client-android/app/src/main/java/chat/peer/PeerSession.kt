@@ -7,9 +7,13 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import org.json.JSONObject
 import uniffi.peer_chat_contract.HostFormat
 import uniffi.peer_chat_contract.PeerCommand
+import uniffi.peer_chat_contract.PeerEvent
+import uniffi.peer_chat_contract.PeerServerFrame
+import uniffi.peer_chat_contract.WireBindException
+import uniffi.peer_chat_contract.decodePeerEventHost
+import uniffi.peer_chat_contract.decodePeerServerFrameHost
 import uniffi.peer_chat_contract.encodePeerCommandHost
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -81,19 +85,37 @@ class PeerSession(
     }
 
     private fun send(command: PeerCommand) {
-        val text = encodePeerCommandHost(command, HostFormat.JSON).toString(Charsets.UTF_8)
-        if (open) socket?.send(text) else pending.addLast(text)
+        try {
+            val text = encodePeerCommandHost(command, HostFormat.JSON).toString(Charsets.UTF_8)
+            if (open) socket?.send(text) else pending.addLast(text)
+        } catch (err: WireBindException.Invalid) {
+            onLine("${err.code}: ${err.reason}")
+        } catch (err: WireBindException) {
+            onLine(err.message ?: "wire error")
+        }
     }
 
     private fun describe(text: String): String {
-        val json = runCatching { JSONObject(text) }.getOrNull() ?: return text
-        return when (json.optString("type").ifBlank { json.optString("frame") }) {
-            "messageReceived" -> "${json.optString("fromPeer")}: ${json.optString("body")}"
-            "session" -> "signed in as ${json.optString("handle")}"
-            "messageAck" -> "sent #${json.optLong("messageId")}"
-            "history" -> "history: ${json.optJSONArray("messages")?.length() ?: 0} messages"
-            "error" -> "error ${json.optString("code")}: ${json.optString("reason")}"
-            else -> text
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        runCatching { decodePeerServerFrameHost(bytes, HostFormat.JSON) }.getOrNull()?.let { frame ->
+            return when (frame) {
+                is PeerServerFrame.Session -> "signed in as ${frame.handle}"
+                is PeerServerFrame.MessageAck -> "sent #${frame.messageId}"
+                is PeerServerFrame.History -> "history: ${frame.messages.size} messages"
+                is PeerServerFrame.Ok -> "ok"
+                is PeerServerFrame.Event -> describeEvent(frame.event)
+                is PeerServerFrame.Error -> "error: ${frame.reason}"
+            }
         }
+        runCatching { decodePeerEventHost(bytes, HostFormat.JSON) }.getOrNull()?.let { event ->
+            return describeEvent(event)
+        }
+        return text
+    }
+
+    private fun describeEvent(event: PeerEvent): String = when (event) {
+        is PeerEvent.MessageReceived -> "${event.fromPeer}: ${event.body}"
+        is PeerEvent.ReactionUpdated -> "reaction ${event.emoji} on #${event.messageId}"
+        is PeerEvent.PeerTyping -> if (event.typing) "${event.fromPeer} is typing..." else "${event.fromPeer} stopped typing"
     }
 }

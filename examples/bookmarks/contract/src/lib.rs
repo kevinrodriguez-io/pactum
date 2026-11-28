@@ -1,21 +1,28 @@
 //! Bookmark contract. Go and the browser consume the generated bindings.
 
 use serde::{Deserialize, Serialize};
-use wire::{export, WireModel};
+use wire::{contract, define_rule, export, WireModel};
 
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
+
+define_rule! {
+    pub rule tag: String => [
+        norm(trim, lowercase),
+        check(slug, string(min = 1, max = 32)),
+    ];
+}
 
 #[export]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
 pub struct CreateBookmarkBody {
     #[norm(trim)]
-    #[check(starts_with("https://"), string(min = 10, max = 2048))]
+    #[check(https_url, string(min = 10, max = 2048))]
     pub url: String,
     #[norm(trim)]
     #[check(string(min = 1, max = 140))]
     pub title: String,
-    #[check(list(min = 1, max = 8, unique))]
+    #[check(list(min = 1, max = 8, unique), each(rule = tag))]
     pub tags: Vec<String>,
     #[check(number(min = 1, max = 5))]
     pub rating: u8,
@@ -49,4 +56,13 @@ pub struct OkView {
 pub struct ErrorView {
     pub code: String,
     pub reason: String,
+}
+
+contract! {
+    name: "bookmarks",
+    operations: [
+        list_bookmarks() -> BookmarkListView @ GET "/api/bookmarks" = 200,
+        create_bookmark(CreateBookmarkBody) -> BookmarkView @ POST "/api/bookmarks" = 201,
+    ],
+    models: [CreateBookmarkBody, BookmarkView, BookmarkListView, OkView, ErrorView],
 }

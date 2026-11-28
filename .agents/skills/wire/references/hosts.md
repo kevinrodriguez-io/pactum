@@ -1,60 +1,89 @@
-# Hosts
+# Hosts & Idiomatic Route Binding
 
-After decode, the host matches the UniFFI / NAPI / Rust value with its own control flow and database client. Rust does not call the next step.
+After decode, the host matches the Rust / UniFFI / NAPI value with its own control flow and database client. Rust never routes, dispatches, or touches IO.
 
-## Loop
+## Typed HTTP route descriptors
 
-```text
-for spec in peer_command_catalog():
-    register(spec.name, spec.reply)
+Declare operations with `@ METHOD "/path" = status` metadata in `wire::contract!`:
 
-command = decode_peer_command(body, format)
-reply   = host_process(command)
-bytes   = encode_<reply_type>(reply, format)
-socket.send(bytes)
+```rust
+wire::contract! {
+    name: "todos",
+    operations: [
+        list_users() -> UserListView @ GET "/api/users" = 200,
+        create_user(CreateUserBody) -> UserView @ POST "/api/users" = 201,
+    ],
+    models: [CreateUserBody, UserView, UserListView, ErrorView],
+}
 ```
 
-Unknown commands fail in `decode` because they are not enum variants. Broken invariants fail in `decode` with that check's `code`. Map `WireError` onto the host's HTTP status or socket frame.
+`wire::contract!` accepts `{id}` or `:id` parameters and trailing `{*rest}` wildcards, validates no duplicate names or mid-path wildcards at compile time, and exports defaults with zero extra arguments:
 
-## Rust host
+- `route_of(Endpoint)` -> `WireRoute { name, method, path, pattern, status, colon_path, segments }` (`path` uses `{id}` / `{*rest}`, `colon_path` uses `:id` / `*rest`, `pattern` uses Go 1.22+ `METHOD /{id}` & `/{rest...}`).
+- `route_with(Endpoint, WirePathStyle)` / `Endpoint::*.path_with(PathStyle)` renders any specific preset: `Brace` (`/{id}`, `/{rest}` OpenAPI 3.1), `BraceStar` (`/{*rest}` Axum), `BraceDots` (`/{rest...}` Go), `BracePath` (`/{rest:path}` FastAPI), `ColonStar` (`/*rest` Express 5/Gin), `ColonWildcard` (`/*` Fastify/Hono/Echo), `Angle` (`/<id>`, `/<path:rest>` Flask).
+- `segments` (`Static` | `Param` | `Wildcard`) lets any custom router format its own template directly.
+
+### Python (FastAPI + Flask)
+
+```python
+r = contract.route_of(contract.Endpoint.CREATE_USER)
+
+@app.api_route(r.path, methods=[r.method], status_code=r.status)
+async def create_user(request: Request): ...
+
+# FastAPI wildcard (`/{filepath:path}`) or Flask (`/<path:filepath>`)
+rf = contract.route_with(contract.Endpoint.READ_FILE, contract.WirePathStyle.BRACE_PATH)
+```
+
+### Go (`net/http` + Gin/Echo)
+
+```go
+mux := http.NewServeMux()
+mux.HandleFunc(contract.RouteOf(contract.EndpointListBookmarks).Pattern, server.List)     // "GET /api/bookmarks"
+mux.HandleFunc(contract.RouteOf(contract.EndpointCreateBookmark).Pattern, server.Create) // "POST /api/bookmarks"
+
+// Express/Gin style default works directly without PathStyle:
+// r.ColonPath -> "/files/*filepath"
+```
+
+### Rust (Axum)
+
+```rust
+let router = Router::new()
+    .route(Endpoint::ListContacts.path(), get(list_contacts))
+    .route(Endpoint::CreateContact.path(), post(create_contact))
+    .route(Endpoint::DeleteContact.path(), delete(delete_contact))
+    .route("/openapi.json", get(openapi_spec));
+
+// Struct destructuring also works in Rust:
+let wire::RouteMeta { path, colon_path, status, .. } = Endpoint::CreateContact.route();
+```
+
+### Zero-WASM OpenAPI clients
+
+Clients that do not want a `.wasm` bundle fetch `/openapi.json` (from `contract_openapi_json()` or `cargo wire openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` to normalize inputs and return `422` JSON `{ code, reason, violations }`.
+
+## WebSocket host loop (Rust / Node)
 
 ```rust
 let command = decode_peer_command(&body, WireFormat::Json)?;
-let reply = match command {
-    PeerCommand::SendMessage { body, client_id } => {
+match command {
+    PeerCommand::SendEmoji { emoji, client_id } => {
         db.insert_emoji(&emoji, &client_id).await?;
-        EmojiAck { ok: true }
+        encode_emoji_ack(EmojiAck { ok: true }, WireFormat::Json)
     }
     PeerCommand::SetTyping { typing } => {
         presence.set_typing(typing).await?;
-        // wrong reply type for this arm in a real app — use OkView
-        return encode_ok_view(OkView { ok: true }, WireFormat::Json);
+        encode_ok_view(OkView { ok: true }, WireFormat::Json)
     }
-};
-Ok(encode_message_ack(reply, WireFormat::Json)?)
-```
-
-## Node host
-
-```js
-for (const spec of peerCommandCatalog()) {
-  registry.set(spec.name, spec.reply);
 }
-const command = decodePeerCommand(body, "json");
-const reply = await hostProcess(command); // your DB
-socket.send(encodeMessageAck(reply, "json"));
 ```
 
-## Python host
-
-```python
-for spec in peer_command_catalog():
-    registry[spec.name] = spec.reply
-command = decode_peer_command(body, WireFormat.JSON)
-reply = host_process(command)
-socket.send(encode_message_ack(reply, WireFormat.JSON))
+```ts
+// Node via setup_napi!(): direct JS objects without JSON.parse
+const catalog = contract.peerCommandCatalog();
+const command = contract.decodePeerCommand(payload, "json");
+const outBytes = contract.encodePeerServerFrame(frame, "json");
 ```
 
-Do not reimplement field checks in the host. Discover them from the catalog for docs, codegen, or UI; enforce them by calling decode.
-
-Go hosts generate their types with the workspace `uniffi-bindgen-go` binary. The bookmarks server calls `DecodeCreateBookmarkBodyHost` and `EncodeBookmarkViewHost`; it does not declare the bookmark struct. Browsers use `uniffi-bindgen-react-native` (`ubrn build wasm2`) when the page should run the same checks.
+Do not reimplement field checks in the host. Discover them from `*_catalog()` / OpenAPI / JSON Schema; enforce them in Rust decode.

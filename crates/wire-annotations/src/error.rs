@@ -35,3 +35,13 @@ impl std::fmt::Display for FieldViolation {
 }
 
 impl std::error::Error for FieldViolation {}
+
+impl crate::traits::Normalize for FieldViolation {
+    fn normalize(&mut self) {}
+}
+
+impl crate::traits::Validate for FieldViolation {
+    fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldViolation>> {
+        Ok(())
+    }
+}

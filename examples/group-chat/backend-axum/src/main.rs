@@ -1,14 +1,17 @@
-//! Axum host for group chat. Each route lives in handlers/.
+//! Axum host for group chat. Uses the typed `Endpoint` enum exported by `group_chat_contract`.
 
 mod handlers;
 mod state;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use axum::http::header;
+use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::Router;
+use group_chat_contract::{contract_openapi_json, Endpoint};
 use rusqlite::Connection;
-use std::collections::HashMap;
 use tower_http::cors::CorsLayer;
 
 use crate::state::App;
@@ -38,10 +41,15 @@ async fn main() {
         db: Arc::new(Mutex::new(db)),
         rooms: Arc::new(Mutex::new(HashMap::new())),
     };
+
     let router = Router::new()
-        .route("/api/groups", get(handlers::list_groups).post(handlers::create_group))
         .route("/api/catalog", get(handlers::catalog))
+        .route("/openapi.json", get(openapi_spec))
         .route("/ws/groups/{slug}", get(handlers::socket))
+        .route(
+            Endpoint::ListGroups.path(),
+            get(handlers::list_groups).post(handlers::create_group),
+        )
         .layer(CorsLayer::permissive())
         .with_state(app);
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
@@ -49,4 +57,9 @@ async fn main() {
         .expect("bind");
     println!("group-chat axum on {port}");
     axum::serve(listener, router).await.expect("serve");
+}
+
+async fn openapi_spec() -> impl IntoResponse {
+    let spec = contract_openapi_json().expect("openapi");
+    ([(header::CONTENT_TYPE, "application/json")], spec)
 }

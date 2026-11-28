@@ -5,8 +5,7 @@ export type PeerCommand =
   | { command: "setTyping"; toPeer: string; typing: boolean }
   | { command: "loadHistory"; withPeer: string; limit: number };
 
-export function parseCommand(raw: string): PeerCommand {
-  const value: unknown = JSON.parse(raw);
+export function parseCommand(value: unknown): PeerCommand {
   if (!value || typeof value !== "object" || !("command" in value)) {
     throw new Error("command is required");
   }

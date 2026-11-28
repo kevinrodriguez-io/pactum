@@ -1,23 +1,20 @@
 # Pinned versions
 
-Verified **2026-11-25**. Prefer exact `=` pins for contract and binding crates.
+Verified **2026-11-27**. Keep exact `=` pins on FFI/bindgen crates so scaffolding and generated bindings never skew; pure-Rust ecosystem crates use standard SemVer ranges locked by `Cargo.lock`.
 
-| Component | Pin | Notes |
-|---|---|---|
-| Rust MSRV | `1.90` | Floor for this workspace |
-| `uniffi` | `=0.31.2` | Shared by Swift, Kotlin, Python, Go, and wasm2 |
-| `uniffi-bindgen-go` | `v0.7.1+v0.31.0` | NordSecurity, built in `uniffi-bindgen` |
-| `uniffi-bindgen-react-native` | `0.31.0-8` | npm CLI `ubrn`; wasm2 flavor |
-| `@ubjs/core` / `@ubjs/wasm` | `0.31.0-8` | Browser player |
-| `uniffi-runtime-wasm` | `=0.31.0-8` | wasm32 allocator, via `setup_uniffi!` |
-| `napi` / `napi-derive` | `=3.16.3` / `=3.7.2` | Node addon |
-| `serde` | `=1.0.229` | |
-| `serde_json` | `=1.0.154` | |
-| `rmp-serde` | `=1.3.1` | MessagePack named maps |
-| `thiserror` | `=2.0.21` | |
-| `syn` | `=3.0.10` | Proc-macros |
-| `quote` | `=1.0.47` | |
-| `proc-macro2` | `=1.0.107` | |
-| `heck` | `=0.5.0` | camelCase / snake_case for catalogs |
+| Component | Pin | Policy | Notes |
+|---|---|---|---|
+| Rust MSRV | `1.90` | Floor | Workspace minimum |
+| `uniffi` | `=0.31.2` | Exact `=` | Shared by Swift, Kotlin, Python, Go, and wasm2 |
+| `uniffi-bindgen-go` | `v0.7.1+v0.31.0` | Exact tag | NordSecurity, built in `uniffi-bindgen` |
+| `uniffi-bindgen-react-native` | `0.31.0-8` | Exact | npm CLI `ubrn`; wasm2 flavor |
+| `@ubjs/core` / `@ubjs/wasm` | `0.31.0-8` | SemVer/lock | Browser player |
+| `uniffi-runtime-wasm` | `=0.31.0-8` | Exact `=` | wasm32 allocator, via `setup_uniffi!` |
+| `napi` / `napi-derive` / `napi-build` | `=3.16.3` / `=3.7.2` / `=2.7.0` | Exact `=` | Node addon |
+| `serde` / `serde_json` | `"1.0"` | SemVer + lock | |
+| `rmp-serde` | `"1.3"` | SemVer + lock | MessagePack named maps |
+| `thiserror` | `"2.0"` | SemVer + lock | |
+| `syn` / `quote` / `proc-macro2` | `"3.0"` / `"1.0"` / `"1.0"` | SemVer + lock | Proc-macros |
+| `heck` | `"0.5"` | SemVer + lock | Serde/catalog case conversion |
 
-Host tooling (Xcode, Android Studio, Node) stays on whatever the user already runs when generating UniFFI bindings for a product app.
+Host tooling (Xcode, Android Studio, Node, Go, Python) stays on the user's installed version.

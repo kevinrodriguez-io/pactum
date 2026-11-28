@@ -14,6 +14,7 @@ json = ["wire-core/json"]
 
 [dependencies]
 serde = { workspace = true }
+serde_json = { workspace = true }
 wire-annotations = { workspace = true }
 wire-core = { workspace = true }
 wire-macros = { workspace = true }

@@ -25,6 +25,31 @@ const DEFINITIONS = {
     rustbuffer_from_bytes: "ffi_bookmarks_contract_rustbuffer_from_bytes",
   },
   functions: {
+    "uniffi_bookmarks_contract_fn_func_contract_agent_tools_json_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_bookmarks_contract_fn_func_contract_idl_json_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_bookmarks_contract_fn_func_contract_json_schema_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_bookmarks_contract_fn_func_contract_openapi_json_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_bookmarks_contract_fn_func_contract_operations_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_bookmarks_contract_fn_func_decode_bookmark_list_view_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -75,9 +100,49 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_bookmarks_contract_fn_func_format_path": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_bookmarks_contract_fn_func_route_of": {
+      args: [FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_bookmarks_contract_fn_func_route_with": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "ffi_bookmarks_contract_uniffi_contract_version": {
       args: [],
       ret: FfiType.UInt32,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_contract_agent_tools_json_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_contract_idl_json_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_contract_json_schema_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_contract_openapi_json_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_contract_operations_host": {
+      args: [],
+      ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
     "uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host": {
@@ -130,6 +195,21 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_bookmarks_contract_checksum_func_format_path": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_route_of": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_bookmarks_contract_checksum_func_route_with": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
   },
   callbacks: {
     "ForeignFutureDroppedCallback": {
@@ -147,6 +227,11 @@ const DEFINITIONS = {
 } satisfies ModuleDefinitions;
 
 interface NativeModuleInterface {
+    uniffi_bookmarks_contract_fn_func_contract_agent_tools_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_contract_idl_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_contract_json_schema_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_contract_openapi_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_contract_operations_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_decode_bookmark_list_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_decode_bookmark_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_decode_create_bookmark_body_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -157,7 +242,15 @@ interface NativeModuleInterface {
     uniffi_bookmarks_contract_fn_func_encode_create_bookmark_body_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_encode_error_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_encode_ok_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_format_path(endpoint: Uint8Array, args: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_route_of(endpoint: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_route_with(endpoint: Uint8Array, style: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ffi_bookmarks_contract_uniffi_contract_version(): number;
+    uniffi_bookmarks_contract_checksum_func_contract_agent_tools_json_host(): number;
+    uniffi_bookmarks_contract_checksum_func_contract_idl_json_host(): number;
+    uniffi_bookmarks_contract_checksum_func_contract_json_schema_host(): number;
+    uniffi_bookmarks_contract_checksum_func_contract_openapi_json_host(): number;
+    uniffi_bookmarks_contract_checksum_func_contract_operations_host(): number;
     uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host(): number;
     uniffi_bookmarks_contract_checksum_func_decode_bookmark_view_host(): number;
     uniffi_bookmarks_contract_checksum_func_decode_create_bookmark_body_host(): number;
@@ -168,6 +261,9 @@ interface NativeModuleInterface {
     uniffi_bookmarks_contract_checksum_func_encode_create_bookmark_body_host(): number;
     uniffi_bookmarks_contract_checksum_func_encode_error_view_host(): number;
     uniffi_bookmarks_contract_checksum_func_encode_ok_view_host(): number;
+    uniffi_bookmarks_contract_checksum_func_format_path(): number;
+    uniffi_bookmarks_contract_checksum_func_route_of(): number;
+    uniffi_bookmarks_contract_checksum_func_route_with(): number;
     // Codegen call sites use these via `nativeModule().rustbuffer_alloc(...)`
     // and `nativeModule().rustbuffer_free(...)`. The runtime's registered
     // module exposes them as method properties.

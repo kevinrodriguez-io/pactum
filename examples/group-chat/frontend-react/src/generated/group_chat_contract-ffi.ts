@@ -25,6 +25,31 @@ const DEFINITIONS = {
     rustbuffer_from_bytes: "ffi_group_chat_contract_rustbuffer_from_bytes",
   },
   functions: {
+    "uniffi_group_chat_contract_fn_func_contract_agent_tools_json_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_contract_idl_json_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_contract_json_schema_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_contract_openapi_json_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_contract_operations_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_group_chat_contract_fn_func_decode_create_group_body_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -51,6 +76,11 @@ const DEFINITIONS = {
       hasRustCallStatus: true,
     },
     "uniffi_group_chat_contract_fn_func_decode_group_message_ack_host": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_decode_group_reply_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
@@ -100,6 +130,11 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_group_chat_contract_fn_func_encode_group_reply_host": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_group_chat_contract_fn_func_encode_group_server_frame_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -115,9 +150,54 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_group_chat_contract_fn_func_format_path": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_group_command_catalog_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_route_of": {
+      args: [FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
+    "uniffi_group_chat_contract_fn_func_route_with": {
+      args: [FfiType.RustBuffer, FfiType.RustBuffer],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "ffi_group_chat_contract_uniffi_contract_version": {
       args: [],
       ret: FfiType.UInt32,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_contract_agent_tools_json_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_contract_idl_json_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_contract_json_schema_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_contract_openapi_json_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_contract_operations_host": {
+      args: [],
+      ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
     "uniffi_group_chat_contract_checksum_func_decode_create_group_body_host": {
@@ -146,6 +226,11 @@ const DEFINITIONS = {
       hasRustCallStatus: false,
     },
     "uniffi_group_chat_contract_checksum_func_decode_group_message_ack_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_decode_group_reply_host": {
       args: [],
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
@@ -195,6 +280,11 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_group_chat_contract_checksum_func_encode_group_reply_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
     "uniffi_group_chat_contract_checksum_func_encode_group_server_frame_host": {
       args: [],
       ret: FfiType.UInt16,
@@ -206,6 +296,26 @@ const DEFINITIONS = {
       hasRustCallStatus: false,
     },
     "uniffi_group_chat_contract_checksum_func_encode_ok_view_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_format_path": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_group_command_catalog_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_route_of": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
+    "uniffi_group_chat_contract_checksum_func_route_with": {
       args: [],
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
@@ -227,12 +337,18 @@ const DEFINITIONS = {
 } satisfies ModuleDefinitions;
 
 interface NativeModuleInterface {
+    uniffi_group_chat_contract_fn_func_contract_agent_tools_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_contract_idl_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_contract_json_schema_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_contract_openapi_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_contract_operations_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_create_group_body_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_command_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_event_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_joined_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_list_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_message_ack_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_decode_group_reply_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_server_frame_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_group_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_decode_ok_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -242,16 +358,27 @@ interface NativeModuleInterface {
     uniffi_group_chat_contract_fn_func_encode_group_joined_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_encode_group_list_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_encode_group_message_ack_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_encode_group_reply_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_encode_group_server_frame_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_encode_group_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_group_chat_contract_fn_func_encode_ok_view_host(value: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_format_path(endpoint: Uint8Array, args: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_group_command_catalog_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_route_of(endpoint: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_group_chat_contract_fn_func_route_with(endpoint: Uint8Array, style: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     ffi_group_chat_contract_uniffi_contract_version(): number;
+    uniffi_group_chat_contract_checksum_func_contract_agent_tools_json_host(): number;
+    uniffi_group_chat_contract_checksum_func_contract_idl_json_host(): number;
+    uniffi_group_chat_contract_checksum_func_contract_json_schema_host(): number;
+    uniffi_group_chat_contract_checksum_func_contract_openapi_json_host(): number;
+    uniffi_group_chat_contract_checksum_func_contract_operations_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_create_group_body_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_command_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_event_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_joined_view_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_list_view_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_message_ack_host(): number;
+    uniffi_group_chat_contract_checksum_func_decode_group_reply_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_server_frame_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_group_view_host(): number;
     uniffi_group_chat_contract_checksum_func_decode_ok_view_host(): number;
@@ -261,9 +388,14 @@ interface NativeModuleInterface {
     uniffi_group_chat_contract_checksum_func_encode_group_joined_view_host(): number;
     uniffi_group_chat_contract_checksum_func_encode_group_list_view_host(): number;
     uniffi_group_chat_contract_checksum_func_encode_group_message_ack_host(): number;
+    uniffi_group_chat_contract_checksum_func_encode_group_reply_host(): number;
     uniffi_group_chat_contract_checksum_func_encode_group_server_frame_host(): number;
     uniffi_group_chat_contract_checksum_func_encode_group_view_host(): number;
     uniffi_group_chat_contract_checksum_func_encode_ok_view_host(): number;
+    uniffi_group_chat_contract_checksum_func_format_path(): number;
+    uniffi_group_chat_contract_checksum_func_group_command_catalog_host(): number;
+    uniffi_group_chat_contract_checksum_func_route_of(): number;
+    uniffi_group_chat_contract_checksum_func_route_with(): number;
     // Codegen call sites use these via `nativeModule().rustbuffer_alloc(...)`
     // and `nativeModule().rustbuffer_free(...)`. The runtime's registered
     // module exposes them as method properties.

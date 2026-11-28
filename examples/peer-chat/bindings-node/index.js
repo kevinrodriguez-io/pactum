@@ -587,6 +587,8 @@ if (!nativeBinding) {
 }
 
 module.exports = nativeBinding
+module.exports.contractOpenapiJson = nativeBinding.contractOpenapiJson
+module.exports.contractOperations = nativeBinding.contractOperations
 module.exports.decodePeerCommand = nativeBinding.decodePeerCommand
 module.exports.encodePeerEvent = nativeBinding.encodePeerEvent
 module.exports.encodePeerServerFrame = nativeBinding.encodePeerServerFrame

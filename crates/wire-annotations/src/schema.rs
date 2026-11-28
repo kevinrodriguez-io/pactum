@@ -5,8 +5,13 @@ use serde::{Deserialize, Serialize};
 pub struct ModelSchema {
     pub name: String,
     pub kind: ModelKind,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub tag: Option<String>,
     pub fields: Vec<FieldSchema>,
     pub invariants: Vec<InvariantSpec>,
+    /// For non-command enums: variant names and fields.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub variants: Vec<VariantSchema>,
     /// For command enums: one entry per variant.
     pub commands: Vec<CommandSpec>,
 }
@@ -26,6 +31,21 @@ pub struct FieldSchema {
     pub type_name: String,
     pub optional: bool,
     pub normalizers: Vec<String>,
+    pub invariants: Vec<InvariantSpec>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub items: Option<Box<FieldSchema>>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub map_keys: Option<Box<FieldSchema>>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub map_values: Option<Box<FieldSchema>>,
+}
+
+/// One variant on a non-command enum (events, server frames, replies).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariantSchema {
+    pub name: String,
+    pub fields: Vec<FieldSchema>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub invariants: Vec<InvariantSpec>,
 }
 
@@ -58,8 +78,10 @@ impl ModelSchema {
         Self {
             name: name.into(),
             kind: ModelKind::Struct,
+            tag: None,
             fields,
             invariants,
+            variants: Vec::new(),
             commands: Vec::new(),
         }
     }
@@ -72,8 +94,10 @@ impl ModelSchema {
         Self {
             name: name.into(),
             kind: ModelKind::CommandEnum,
+            tag: None,
             fields: Vec::new(),
             invariants,
+            variants: Vec::new(),
             commands,
         }
     }

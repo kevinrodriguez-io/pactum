@@ -1,3 +1,6 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::Hash;
+
 use crate::context::ValidationContext;
 use crate::error::FieldViolation;
 use crate::schema::ModelSchema;
@@ -21,57 +24,107 @@ pub trait DescribeModel {
     fn model_schema() -> ModelSchema;
 }
 
-impl Normalize for String {
-    fn normalize(&mut self) {}
+/// Result types supported by arbitrary `#[check(with = ...)]` functions and closures.
+pub trait CheckOutcome {
+    fn into_violations(self, field: &str, code: &str, reason: &str) -> Vec<FieldViolation>;
 }
 
-impl Validate for String {
-    fn validate_with(&self, _ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
-        Ok(())
+impl CheckOutcome for bool {
+    fn into_violations(self, field: &str, code: &str, reason: &str) -> Vec<FieldViolation> {
+        if self {
+            Vec::new()
+        } else {
+            vec![FieldViolation::new(field, code, reason)]
+        }
     }
 }
 
-impl Normalize for bool {
-    fn normalize(&mut self) {}
-}
-
-impl Validate for bool {
-    fn validate_with(&self, _ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
-        Ok(())
+impl CheckOutcome for Result<(), &'static str> {
+    fn into_violations(self, field: &str, code: &str, _reason: &str) -> Vec<FieldViolation> {
+        match self {
+            Ok(()) => Vec::new(),
+            Err(msg) => vec![FieldViolation::new(field, code, msg)],
+        }
     }
 }
 
-impl Normalize for i64 {
-    fn normalize(&mut self) {}
+impl CheckOutcome for Result<(), String> {
+    fn into_violations(self, field: &str, code: &str, _reason: &str) -> Vec<FieldViolation> {
+        match self {
+            Ok(()) => Vec::new(),
+            Err(msg) => vec![FieldViolation::new(field, code, msg)],
+        }
+    }
 }
 
-macro_rules! normalize_noop {
+impl CheckOutcome for Result<(), (&'static str, &'static str)> {
+    fn into_violations(self, field: &str, _code: &str, _reason: &str) -> Vec<FieldViolation> {
+        match self {
+            Ok(()) => Vec::new(),
+            Err((code, msg)) => vec![FieldViolation::new(field, code, msg)],
+        }
+    }
+}
+
+impl CheckOutcome for Result<(), (String, String)> {
+    fn into_violations(self, field: &str, _code: &str, _reason: &str) -> Vec<FieldViolation> {
+        match self {
+            Ok(()) => Vec::new(),
+            Err((code, msg)) => vec![FieldViolation::new(field, code, msg)],
+        }
+    }
+}
+
+impl CheckOutcome for Result<(), FieldViolation> {
+    fn into_violations(self, field: &str, _code: &str, _reason: &str) -> Vec<FieldViolation> {
+        match self {
+            Ok(()) => Vec::new(),
+            Err(mut v) => {
+                if v.field.is_empty() {
+                    v.field = field.to_string();
+                }
+                vec![v]
+            }
+        }
+    }
+}
+
+impl CheckOutcome for Result<(), Vec<FieldViolation>> {
+    fn into_violations(self, field: &str, _code: &str, _reason: &str) -> Vec<FieldViolation> {
+        match self {
+            Ok(()) => Vec::new(),
+            Err(vs) => vs
+                .into_iter()
+                .map(|mut v| {
+                    if v.field.is_empty() {
+                        v.field = field.to_string();
+                    }
+                    v
+                })
+                .collect(),
+        }
+    }
+}
+
+macro_rules! impl_noop_model_traits {
     ($($ty:ty),*) => {
         $(
             impl Normalize for $ty {
                 fn normalize(&mut self) {}
             }
+
+            impl Validate for $ty {
+                fn validate_with(&self, _ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+                    Ok(())
+                }
+            }
         )*
     };
 }
 
-normalize_noop!(i8, i16, i32, u8, u16, u32, u64);
-
-impl Validate for i64 {
-    fn validate_with(&self, _ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
-        Ok(())
-    }
-}
-
-impl Normalize for f64 {
-    fn normalize(&mut self) {}
-}
-
-impl Validate for f64 {
-    fn validate_with(&self, _ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
-        Ok(())
-    }
-}
+impl_noop_model_traits!(
+    String, bool, char, i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64
+);
 
 impl<T: Normalize> Normalize for Option<T> {
     fn normalize(&mut self) {
@@ -90,6 +143,18 @@ impl<T: Validate> Validate for Option<T> {
     }
 }
 
+impl<T: Normalize> Normalize for Box<T> {
+    fn normalize(&mut self) {
+        (**self).normalize();
+    }
+}
+
+impl<T: Validate> Validate for Box<T> {
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+        (**self).validate_with(ctx)
+    }
+}
+
 impl<T: Normalize> Normalize for Vec<T> {
     fn normalize(&mut self) {
         for item in self {
@@ -104,7 +169,127 @@ impl<T: Validate> Validate for Vec<T> {
         for (index, item) in self.iter().enumerate() {
             if let Err(inner) = item.validate_with(ctx) {
                 for mut violation in inner {
-                    violation.field = format!("[{index}].{}", violation.field);
+                    if violation.field.is_empty() || violation.field == "body" {
+                        violation.field = format!("[{index}]");
+                    } else {
+                        violation.field = format!("[{index}].{}", violation.field);
+                    }
+                    violations.push(violation);
+                }
+            }
+        }
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
+    }
+}
+
+impl<T: Normalize> Normalize for BTreeSet<T> {
+    fn normalize(&mut self) {}
+}
+
+impl<T: Validate> Validate for BTreeSet<T> {
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+        let mut violations = Vec::new();
+        for (index, item) in self.iter().enumerate() {
+            if let Err(inner) = item.validate_with(ctx) {
+                for mut violation in inner {
+                    if violation.field.is_empty() || violation.field == "body" {
+                        violation.field = format!("[{index}]");
+                    } else {
+                        violation.field = format!("[{index}].{}", violation.field);
+                    }
+                    violations.push(violation);
+                }
+            }
+        }
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
+    }
+}
+
+impl<T: Normalize> Normalize for HashSet<T> {
+    fn normalize(&mut self) {}
+}
+
+impl<T: Validate> Validate for HashSet<T> {
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+        let mut violations = Vec::new();
+        for (index, item) in self.iter().enumerate() {
+            if let Err(inner) = item.validate_with(ctx) {
+                for mut violation in inner {
+                    if violation.field.is_empty() || violation.field == "body" {
+                        violation.field = format!("[{index}]");
+                    } else {
+                        violation.field = format!("[{index}].{}", violation.field);
+                    }
+                    violations.push(violation);
+                }
+            }
+        }
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
+    }
+}
+
+impl<K, V: Normalize> Normalize for BTreeMap<K, V> {
+    fn normalize(&mut self) {
+        for value in self.values_mut() {
+            value.normalize();
+        }
+    }
+}
+
+impl<K: std::fmt::Display, V: Validate> Validate for BTreeMap<K, V> {
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+        let mut violations = Vec::new();
+        for (key, value) in self {
+            if let Err(inner) = value.validate_with(ctx) {
+                for mut violation in inner {
+                    if violation.field.is_empty() || violation.field == "body" {
+                        violation.field = key.to_string();
+                    } else {
+                        violation.field = format!("{key}.{}", violation.field);
+                    }
+                    violations.push(violation);
+                }
+            }
+        }
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
+    }
+}
+
+impl<K: Eq + Hash, V: Normalize> Normalize for HashMap<K, V> {
+    fn normalize(&mut self) {
+        for value in self.values_mut() {
+            value.normalize();
+        }
+    }
+}
+
+impl<K: std::fmt::Display + Eq + Hash, V: Validate> Validate for HashMap<K, V> {
+    fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldViolation>> {
+        let mut violations = Vec::new();
+        for (key, value) in self {
+            if let Err(inner) = value.validate_with(ctx) {
+                for mut violation in inner {
+                    if violation.field.is_empty() || violation.field == "body" {
+                        violation.field = key.to_string();
+                    } else {
+                        violation.field = format!("{key}.{}", violation.field);
+                    }
                     violations.push(violation);
                 }
             }

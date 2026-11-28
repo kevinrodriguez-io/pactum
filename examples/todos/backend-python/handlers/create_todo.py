@@ -8,8 +8,16 @@ async def create_todo(user_id: int, request: Request):
     raw = await request.body()
     try:
         body = contract.decode_create_todo_body_host(raw, FORMAT)
+    except contract.WireBindError.Invalid as error:
+        payload = contract.encode_error_view_host(
+            contract.ErrorView(code=error.code, reason=error.reason), FORMAT
+        )
+        return Response(content=payload, status_code=422, media_type="application/json")
     except contract.WireBindError as error:
-        return Response(content=str(error).encode(), status_code=422, media_type="text/plain")
+        payload = contract.encode_error_view_host(
+            contract.ErrorView(code="CODEC", reason=str(error)), FORMAT
+        )
+        return Response(content=payload, status_code=422, media_type="application/json")
     cursor = DB.execute(
         "INSERT INTO todos (user_id, title, completed, priority, due_date, notes) VALUES (?, ?, 0, ?, ?, ?)",
         (user_id, body.title, body.priority, body.due_date, body.notes),
@@ -24,4 +32,8 @@ async def create_todo(user_id: int, request: Request):
         due_date=body.due_date,
         notes=body.notes,
     )
-    return Response(content=contract.encode_todo_view_host(view, FORMAT), status_code=201, media_type="application/json")
+    return Response(
+        content=contract.encode_todo_view_host(view, FORMAT),
+        status_code=contract.route_of(contract.Endpoint.CREATE_TODO).status,
+        media_type="application/json",
+    )

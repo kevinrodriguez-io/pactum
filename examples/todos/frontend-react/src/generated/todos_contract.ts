@@ -6,7 +6,7 @@
 import nativeModule from "./todos_contract-ffi";
 import { type UniffiForeignFutureDroppedCallback, type UniffiForeignFutureDroppedCallbackStruct,
 } from "./todos_contract-ffi";
-import { type Cursor as UniffiCursor, type UniffiByteArray, AbstractFfiConverterByteArray, FfiConverterArray, FfiConverterArrayBuffer, FfiConverterBool, FfiConverterInt64, FfiConverterOptional, FfiConverterUInt8, RustBuffer, UniffiEnum, UniffiError, UniffiInternalError, UniffiRustCaller, uniffiCreateFfiConverterString, uniffiCreateRecord, uniffiTypeNameSymbol, variantOrdinalSymbol,
+import { type Cursor as UniffiCursor, type UniffiByteArray, AbstractFfiConverterByteArray, FfiConverterArray, FfiConverterArrayBuffer, FfiConverterBool, FfiConverterInt64, FfiConverterOptional, FfiConverterUInt16, FfiConverterUInt64, FfiConverterUInt8, RustBuffer, UniffiEnum, UniffiError, UniffiInternalError, UniffiRustCaller, uniffiCreateFfiConverterString, uniffiCreateRecord, uniffiTypeNameSymbol, variantOrdinalSymbol,
 } from "@ubjs/core";
 const uniffiCaller = new UniffiRustCaller(() => ({ code: 0 }));
 
@@ -18,6 +18,85 @@ const uniffiIsDebug =
   false;
 
 // Public interface members begin here.
+
+export function contractAgentToolsJsonHost(): string /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypeWireBindError.lift.bind(FfiConverterTypeWireBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_contract_agent_tools_json_host(
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterString.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function contractIdlJsonHost(): string /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypeWireBindError.lift.bind(FfiConverterTypeWireBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_contract_idl_json_host(
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterString.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function contractJsonSchemaHost(): string /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypeWireBindError.lift.bind(FfiConverterTypeWireBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_contract_json_schema_host(
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterString.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function contractOpenapiJsonHost(): string /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypeWireBindError.lift.bind(FfiConverterTypeWireBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_contract_openapi_json_host(
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterString.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function contractOperationsHost(): Array<WireOperationSpec> {
+    const __rb: Uint8Array = uniffiCaller.rustCall(
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_contract_operations_host(
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterSequenceTypeWireOperationSpec.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
 
 export function decodeCreateTodoBodyHost(bytes: ArrayBuffer, format: HostFormat): CreateTodoBody /*throws*/ {
     const __rb: Uint8Array = uniffiCaller.rustCallWithError(
@@ -302,6 +381,57 @@ export function encodeUserViewHost(value: UserView, format: HostFormat): ArrayBu
     );
     try {
         return FfiConverterArrayBuffer.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function formatPath(endpoint: Endpoint, args: Array<string>): string /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypeWireBindError.lift.bind(FfiConverterTypeWireBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_format_path(
+        FfiConverterTypeEndpoint.lower(endpoint, nativeModule().rustbuffer_alloc),
+        FfiConverterSequenceString.lower(args, nativeModule().rustbuffer_alloc),
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterString.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function routeOf(endpoint: Endpoint): WireRoute {
+    const __rb: Uint8Array = uniffiCaller.rustCall(
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_route_of(
+        FfiConverterTypeEndpoint.lower(endpoint, nativeModule().rustbuffer_alloc),
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterTypeWireRoute.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function routeWith(endpoint: Endpoint, style: WirePathStyle): WireRoute {
+    const __rb: Uint8Array = uniffiCaller.rustCall(
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_route_with(
+        FfiConverterTypeEndpoint.lower(endpoint, nativeModule().rustbuffer_alloc),
+        FfiConverterTypeWirePathStyle.lower(style, nativeModule().rustbuffer_alloc),
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterTypeWireRoute.lift(__rb);
     } finally {
         nativeModule().rustbuffer_free(__rb);
     }
@@ -710,6 +840,572 @@ const FfiConverterTypeUserListView = (() => {
 })();
 
 /**
+ * Discoverable invariant spec exposed over UniFFI.
+ */
+export type WireInvariantSpec = {
+    code: string,
+    field?: string,
+    kind: string,
+    detail: string
+}
+
+/**
+ * Generated factory for {@link WireInvariantSpec} record objects.
+ */
+export const WireInvariantSpec = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<WireInvariantSpec, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        create,
+        new: create,
+        defaults: () => Object.freeze(defaults()) as Partial<WireInvariantSpec>,
+    });
+})();
+
+const FfiConverterTypeWireInvariantSpec = (() => {
+    type TypeName = WireInvariantSpec;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            return {
+                code: FfiConverterString.readFromCursor(c), 
+                field: FfiConverterOptionalString.readFromCursor(c), 
+                kind: FfiConverterString.readFromCursor(c), 
+                detail: FfiConverterString.readFromCursor(c)
+            };
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            FfiConverterString.writeIntoCursor(value.code, c);
+            FfiConverterOptionalString.writeIntoCursor(value.field, c);
+            FfiConverterString.writeIntoCursor(value.kind, c);
+            FfiConverterString.writeIntoCursor(value.detail, c);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterString.allocationSize(value.code) +
+             FfiConverterOptionalString.allocationSize(value.field) +
+             FfiConverterString.allocationSize(value.kind) +
+             FfiConverterString.allocationSize(value.detail);
+            
+        }
+    };
+    return new FFIConverter();
+})();
+
+/**
+ * Discoverable field schema exposed over UniFFI.
+ */
+export type WireFieldSchema = {
+    name: string,
+    typeName: string,
+    optional: boolean,
+    normalizers: Array<string>,
+    invariants: Array<WireInvariantSpec>
+}
+
+/**
+ * Generated factory for {@link WireFieldSchema} record objects.
+ */
+export const WireFieldSchema = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<WireFieldSchema, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        create,
+        new: create,
+        defaults: () => Object.freeze(defaults()) as Partial<WireFieldSchema>,
+    });
+})();
+
+const FfiConverterTypeWireFieldSchema = (() => {
+    type TypeName = WireFieldSchema;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            return {
+                name: FfiConverterString.readFromCursor(c), 
+                typeName: FfiConverterString.readFromCursor(c), 
+                optional: FfiConverterBool.readFromCursor(c), 
+                normalizers: FfiConverterSequenceString.readFromCursor(c), 
+                invariants: FfiConverterSequenceTypeWireInvariantSpec.readFromCursor(c)
+            };
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            FfiConverterString.writeIntoCursor(value.name, c);
+            FfiConverterString.writeIntoCursor(value.typeName, c);
+            FfiConverterBool.writeIntoCursor(value.optional, c);
+            FfiConverterSequenceString.writeIntoCursor(value.normalizers, c);
+            FfiConverterSequenceTypeWireInvariantSpec.writeIntoCursor(value.invariants, c);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterString.allocationSize(value.name) +
+             FfiConverterString.allocationSize(value.typeName) +
+             FfiConverterBool.allocationSize(value.optional) +
+             FfiConverterSequenceString.allocationSize(value.normalizers) +
+             FfiConverterSequenceTypeWireInvariantSpec.allocationSize(value.invariants);
+            
+        }
+    };
+    return new FFIConverter();
+})();
+
+/**
+ * Discoverable command entry exposed over UniFFI.
+ */
+export type WireCommandSpec = {
+    name: string,
+    reply: string,
+    fields: Array<WireFieldSchema>,
+    invariants: Array<WireInvariantSpec>
+}
+
+/**
+ * Generated factory for {@link WireCommandSpec} record objects.
+ */
+export const WireCommandSpec = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<WireCommandSpec, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        create,
+        new: create,
+        defaults: () => Object.freeze(defaults()) as Partial<WireCommandSpec>,
+    });
+})();
+
+const FfiConverterTypeWireCommandSpec = (() => {
+    type TypeName = WireCommandSpec;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            return {
+                name: FfiConverterString.readFromCursor(c), 
+                reply: FfiConverterString.readFromCursor(c), 
+                fields: FfiConverterSequenceTypeWireFieldSchema.readFromCursor(c), 
+                invariants: FfiConverterSequenceTypeWireInvariantSpec.readFromCursor(c)
+            };
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            FfiConverterString.writeIntoCursor(value.name, c);
+            FfiConverterString.writeIntoCursor(value.reply, c);
+            FfiConverterSequenceTypeWireFieldSchema.writeIntoCursor(value.fields, c);
+            FfiConverterSequenceTypeWireInvariantSpec.writeIntoCursor(value.invariants, c);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterString.allocationSize(value.name) +
+             FfiConverterString.allocationSize(value.reply) +
+             FfiConverterSequenceTypeWireFieldSchema.allocationSize(value.fields) +
+             FfiConverterSequenceTypeWireInvariantSpec.allocationSize(value.invariants);
+            
+        }
+    };
+    return new FFIConverter();
+})();
+
+/**
+ * Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
+ */
+export type WireOperationSpec = {
+    name: string,
+    body?: string,
+    response: string,
+    method?: string,
+    path?: string,
+    status?: number
+}
+
+/**
+ * Generated factory for {@link WireOperationSpec} record objects.
+ */
+export const WireOperationSpec = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<WireOperationSpec, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        create,
+        new: create,
+        defaults: () => Object.freeze(defaults()) as Partial<WireOperationSpec>,
+    });
+})();
+
+const FfiConverterTypeWireOperationSpec = (() => {
+    type TypeName = WireOperationSpec;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            return {
+                name: FfiConverterString.readFromCursor(c), 
+                body: FfiConverterOptionalString.readFromCursor(c), 
+                response: FfiConverterString.readFromCursor(c), 
+                method: FfiConverterOptionalString.readFromCursor(c), 
+                path: FfiConverterOptionalString.readFromCursor(c), 
+                status: FfiConverterOptionalUInt16.readFromCursor(c)
+            };
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            FfiConverterString.writeIntoCursor(value.name, c);
+            FfiConverterOptionalString.writeIntoCursor(value.body, c);
+            FfiConverterString.writeIntoCursor(value.response, c);
+            FfiConverterOptionalString.writeIntoCursor(value.method, c);
+            FfiConverterOptionalString.writeIntoCursor(value.path, c);
+            FfiConverterOptionalUInt16.writeIntoCursor(value.status, c);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterString.allocationSize(value.name) +
+             FfiConverterOptionalString.allocationSize(value.body) +
+             FfiConverterString.allocationSize(value.response) +
+             FfiConverterOptionalString.allocationSize(value.method) +
+             FfiConverterOptionalString.allocationSize(value.path) +
+             FfiConverterOptionalUInt16.allocationSize(value.status);
+            
+        }
+    };
+    return new FFIConverter();
+})();
+
+
+// Enum: WirePathSegment
+export enum WirePathSegment_Tags {
+    Static = "Static",
+    Param = "Param",
+    Wildcard = "Wildcard"
+}
+/**
+ * Parsed path segment AST exposed over UniFFI for custom router adapters.
+ */
+export const WirePathSegment = (() => {
+
+    type Static__interface = {
+        tag: WirePathSegment_Tags.Static;
+        inner: 
+Readonly<{value: string}>
+    };
+    class Static_ extends UniffiEnum implements Static__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "WirePathSegment";
+        readonly tag = WirePathSegment_Tags.Static;
+        readonly inner: 
+Readonly<{value: string}>;
+        constructor(
+inner: {value: string }) {
+            super("WirePathSegment", "Static");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {value: string }): Static_ {
+            return new Static_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Static_ {
+            return obj.tag === WirePathSegment_Tags.Static;
+        }
+
+    }
+
+    type Param__interface = {
+        tag: WirePathSegment_Tags.Param;
+        inner: 
+Readonly<{name: string}>
+    };
+    class Param_ extends UniffiEnum implements Param__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "WirePathSegment";
+        readonly tag = WirePathSegment_Tags.Param;
+        readonly inner: 
+Readonly<{name: string}>;
+        constructor(
+inner: {name: string }) {
+            super("WirePathSegment", "Param");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {name: string }): Param_ {
+            return new Param_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Param_ {
+            return obj.tag === WirePathSegment_Tags.Param;
+        }
+
+    }
+
+    type Wildcard__interface = {
+        tag: WirePathSegment_Tags.Wildcard;
+        inner: 
+Readonly<{name: string}>
+    };
+    class Wildcard_ extends UniffiEnum implements Wildcard__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "WirePathSegment";
+        readonly tag = WirePathSegment_Tags.Wildcard;
+        readonly inner: 
+Readonly<{name: string}>;
+        constructor(
+inner: {name: string }) {
+            super("WirePathSegment", "Wildcard");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {name: string }): Wildcard_ {
+            return new Wildcard_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Wildcard_ {
+            return obj.tag === WirePathSegment_Tags.Wildcard;
+        }
+
+    }
+
+    function instanceOf(obj: any): obj is WirePathSegment {
+        return obj[uniffiTypeNameSymbol] === "WirePathSegment";
+    }
+
+    return Object.freeze({
+        instanceOf,
+  Static: Static_, 
+  Param: Param_, 
+  Wildcard: Wildcard_
+    });
+
+})();
+/**
+ * Parsed path segment AST exposed over UniFFI for custom router adapters.
+ */
+export type WirePathSegment = InstanceType<
+    typeof WirePathSegment['Static' | 'Param' | 'Wildcard']
+>;
+
+// FfiConverter for enum WirePathSegment
+const FfiConverterTypeWirePathSegment = (() => {
+    type TypeName = WirePathSegment;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            switch (c.readI32()) {
+                case 1: return new WirePathSegment.Static({value: FfiConverterString.readFromCursor(c) });
+                case 2: return new WirePathSegment.Param({name: FfiConverterString.readFromCursor(c) });
+                case 3: return new WirePathSegment.Wildcard({name: FfiConverterString.readFromCursor(c) });
+                default: throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            switch (value.tag) {
+                case WirePathSegment_Tags.Static: {
+                    c.writeI32(1);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.value, c);
+                    return;
+                }
+                case WirePathSegment_Tags.Param: {
+                    c.writeI32(2);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.name, c);
+                    return;
+                }
+                case WirePathSegment_Tags.Wildcard: {
+                    c.writeI32(3);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.name, c);
+                    return;
+                }
+                default:
+                    // Throwing from here means that WirePathSegment_Tags hasn't matched an ordinal.
+                    throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+        allocationSize(value: TypeName): number {
+            switch (value.tag) {
+                case WirePathSegment_Tags.Static: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.value);
+                    return size;
+                }
+                case WirePathSegment_Tags.Param: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.name);
+                    return size;
+                }
+                case WirePathSegment_Tags.Wildcard: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.name);
+                    return size;
+                }
+                default: throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+    }
+    return new FFIConverter();
+})();
+
+/**
+ * Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
+ */
+export type WireRoute = {
+    name: string,
+    method: string,
+    path: string,
+    pattern: string,
+    status: number,
+    colonPath: string,
+    segments: Array<WirePathSegment>
+}
+
+/**
+ * Generated factory for {@link WireRoute} record objects.
+ */
+export const WireRoute = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<WireRoute, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        create,
+        new: create,
+        defaults: () => Object.freeze(defaults()) as Partial<WireRoute>,
+    });
+})();
+
+const FfiConverterTypeWireRoute = (() => {
+    type TypeName = WireRoute;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            return {
+                name: FfiConverterString.readFromCursor(c), 
+                method: FfiConverterString.readFromCursor(c), 
+                path: FfiConverterString.readFromCursor(c), 
+                pattern: FfiConverterString.readFromCursor(c), 
+                status: FfiConverterUInt16.readFromCursor(c), 
+                colonPath: FfiConverterString.readFromCursor(c), 
+                segments: FfiConverterSequenceTypeWirePathSegment.readFromCursor(c)
+            };
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            FfiConverterString.writeIntoCursor(value.name, c);
+            FfiConverterString.writeIntoCursor(value.method, c);
+            FfiConverterString.writeIntoCursor(value.path, c);
+            FfiConverterString.writeIntoCursor(value.pattern, c);
+            FfiConverterUInt16.writeIntoCursor(value.status, c);
+            FfiConverterString.writeIntoCursor(value.colonPath, c);
+            FfiConverterSequenceTypeWirePathSegment.writeIntoCursor(value.segments, c);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterString.allocationSize(value.name) +
+             FfiConverterString.allocationSize(value.method) +
+             FfiConverterString.allocationSize(value.path) +
+             FfiConverterString.allocationSize(value.pattern) +
+             FfiConverterUInt16.allocationSize(value.status) +
+             FfiConverterString.allocationSize(value.colonPath) +
+             FfiConverterSequenceTypeWirePathSegment.allocationSize(value.segments);
+            
+        }
+    };
+    return new FFIConverter();
+})();
+
+/**
+ * One field or cross-field invariant failure exposed over UniFFI.
+ */
+export type WireViolation = {
+    field: string,
+    code: string,
+    reason: string
+}
+
+/**
+ * Generated factory for {@link WireViolation} record objects.
+ */
+export const WireViolation = (() => {
+    const defaults = () => ({
+    });
+    const create = (() => {
+        return uniffiCreateRecord<WireViolation, ReturnType<typeof defaults>>(defaults);
+    })();
+    return Object.freeze({
+        create,
+        new: create,
+        defaults: () => Object.freeze(defaults()) as Partial<WireViolation>,
+    });
+})();
+
+const FfiConverterTypeWireViolation = (() => {
+    type TypeName = WireViolation;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            return {
+                field: FfiConverterString.readFromCursor(c), 
+                code: FfiConverterString.readFromCursor(c), 
+                reason: FfiConverterString.readFromCursor(c)
+            };
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            FfiConverterString.writeIntoCursor(value.field, c);
+            FfiConverterString.writeIntoCursor(value.code, c);
+            FfiConverterString.writeIntoCursor(value.reason, c);
+        }
+        allocationSize(value: TypeName): number {
+            return FfiConverterString.allocationSize(value.field) +
+             FfiConverterString.allocationSize(value.code) +
+             FfiConverterString.allocationSize(value.reason);
+            
+        }
+    };
+    return new FFIConverter();
+})();
+
+export enum Endpoint {
+    ListUsers,
+    CreateUser,
+    ListTodos,
+    CreateTodo
+}
+
+const FfiConverterTypeEndpoint = (() => {
+    type TypeName = Endpoint;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            switch (c.readI32()) {
+                case 1: return Endpoint.ListUsers;
+                case 2: return Endpoint.CreateUser;
+                case 3: return Endpoint.ListTodos;
+                case 4: return Endpoint.CreateTodo;
+                default: throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            switch (value) {
+                case Endpoint.ListUsers: return c.writeI32(1);
+                case Endpoint.CreateUser: return c.writeI32(2);
+                case Endpoint.ListTodos: return c.writeI32(3);
+                case Endpoint.CreateTodo: return c.writeI32(4);
+            }
+        }
+        allocationSize(value: TypeName): number {
+            return 4;
+        }
+    }
+    return new FFIConverter();
+})();
+
+/**
  * Host-facing codec selector. Converts into [`wire::WireFormat`].
  */
 export enum HostFormat {
@@ -741,79 +1437,269 @@ const FfiConverterTypeHostFormat = (() => {
 })();
 
 
-// Flat error type: WireBindError
+// Error type: WireBindError
 export enum WireBindError_Tags {
-    Failed = "Failed"
+    FrameTooLarge = "FrameTooLarge",
+    Codec = "Codec",
+    Invalid = "Invalid"
 }
 /**
- * Flat error UniFFI can throw. Carries the Rust `WireError` display text.
+ * Rich structured error exposed across UniFFI (preserves machine code and field violations).
  */
 export const WireBindError = (() => {
-    class Failed extends UniffiError {
-        /**
-         * @private
-         * This field is private and should not be used.
-         */
-        readonly [uniffiTypeNameSymbol]: string = "WireBindError";
-        /**
-         * @private
-         * This field is private and should not be used.
-         */
-        readonly [variantOrdinalSymbol] = 1;
 
-        readonly tag = WireBindError_Tags.Failed;
-
-        constructor(message: string) {
-            super("WireBindError", "Failed", message);
-        }
-
-        static instanceOf(e: any): e is Failed {
-            return (
-                instanceOf(e) && (e as any)[variantOrdinalSymbol] === 1
-            );
-        }
-    }
-
-    // Utility function which does not rely on instanceof.
-    function instanceOf(e: any): e is WireBindError {
-        return (e as any)[uniffiTypeNameSymbol] === "WireBindError";
-    }
-    return {
-        Failed,
-        instanceOf,
+    type FrameTooLarge__interface = {
+        tag: WireBindError_Tags.FrameTooLarge;
+        inner: 
+Readonly<{reason: string; maxFrameBytes: bigint; actualBytes: bigint}>
     };
-})();
+    class FrameTooLarge_ extends UniffiError implements FrameTooLarge__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "WireBindError";
+        readonly tag = WireBindError_Tags.FrameTooLarge;
+        readonly inner: 
+Readonly<{reason: string; maxFrameBytes: bigint; actualBytes: bigint}>;
+        constructor(
+inner: {reason: string; maxFrameBytes: bigint; actualBytes: bigint }) {
+            super("WireBindError", "FrameTooLarge");
 
-// Union type for WireBindError error type.
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {reason: string; maxFrameBytes: bigint; actualBytes: bigint }): FrameTooLarge_ {
+            return new FrameTooLarge_(inner);
+        }
+
+        static instanceOf(obj: any): obj is FrameTooLarge_ {
+            return obj.tag === WireBindError_Tags.FrameTooLarge;
+        }
+        static hasInner(obj: any): obj is FrameTooLarge_ {
+            return FrameTooLarge_.instanceOf(obj);
+        }
+
+        static getInner(obj: FrameTooLarge_): 
+Readonly<{reason: string; maxFrameBytes: bigint; actualBytes: bigint}> {
+            return obj.inner;
+        }
+
+    }
+
+    type Codec__interface = {
+        tag: WireBindError_Tags.Codec;
+        inner: 
+Readonly<{reason: string}>
+    };
+    class Codec_ extends UniffiError implements Codec__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "WireBindError";
+        readonly tag = WireBindError_Tags.Codec;
+        readonly inner: 
+Readonly<{reason: string}>;
+        constructor(
+inner: {reason: string }) {
+            super("WireBindError", "Codec");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {reason: string }): Codec_ {
+            return new Codec_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Codec_ {
+            return obj.tag === WireBindError_Tags.Codec;
+        }
+        static hasInner(obj: any): obj is Codec_ {
+            return Codec_.instanceOf(obj);
+        }
+
+        static getInner(obj: Codec_): 
+Readonly<{reason: string}> {
+            return obj.inner;
+        }
+
+    }
+
+    type Invalid__interface = {
+        tag: WireBindError_Tags.Invalid;
+        inner: 
+Readonly<{code: string; reason: string; violations: Array<WireViolation>}>
+    };
+    class Invalid_ extends UniffiError implements Invalid__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "WireBindError";
+        readonly tag = WireBindError_Tags.Invalid;
+        readonly inner: 
+Readonly<{code: string; reason: string; violations: Array<WireViolation>}>;
+        constructor(
+inner: {code: string; reason: string; violations: Array<WireViolation> }) {
+            super("WireBindError", "Invalid");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {code: string; reason: string; violations: Array<WireViolation> }): Invalid_ {
+            return new Invalid_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Invalid_ {
+            return obj.tag === WireBindError_Tags.Invalid;
+        }
+        static hasInner(obj: any): obj is Invalid_ {
+            return Invalid_.instanceOf(obj);
+        }
+
+        static getInner(obj: Invalid_): 
+Readonly<{code: string; reason: string; violations: Array<WireViolation>}> {
+            return obj.inner;
+        }
+
+    }
+
+    function instanceOf(obj: any): obj is WireBindError {
+        return obj[uniffiTypeNameSymbol] === "WireBindError";
+    }
+
+    return Object.freeze({
+        instanceOf,
+  FrameTooLarge: FrameTooLarge_, 
+  Codec: Codec_, 
+  Invalid: Invalid_
+    });
+
+})();
 /**
- * Flat error UniFFI can throw. Carries the Rust `WireError` display text.
+ * Rich structured error exposed across UniFFI (preserves machine code and field violations).
  */
 export type WireBindError = InstanceType<
-    typeof WireBindError['Failed']
+    typeof WireBindError['FrameTooLarge' | 'Codec' | 'Invalid']
 >;
 
+// FfiConverter for enum WireBindError
 const FfiConverterTypeWireBindError = (() => {
     type TypeName = WireBindError;
-    class FfiConverter extends AbstractFfiConverterByteArray<TypeName> {
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
         readFromCursor(c: UniffiCursor): TypeName {
             switch (c.readI32()) {
-                case 1: return new WireBindError.Failed(
-                    FfiConverterString.readFromCursor(c)
-                );
-            
+                case 1: return new WireBindError.FrameTooLarge({reason: FfiConverterString.readFromCursor(c), maxFrameBytes: FfiConverterUInt64.readFromCursor(c), actualBytes: FfiConverterUInt64.readFromCursor(c) });
+                case 2: return new WireBindError.Codec({reason: FfiConverterString.readFromCursor(c) });
+                case 3: return new WireBindError.Invalid({code: FfiConverterString.readFromCursor(c), reason: FfiConverterString.readFromCursor(c), violations: FfiConverterSequenceTypeWireViolation.readFromCursor(c) });
                 default: throw new UniffiInternalError.UnexpectedEnumCase();
             }
         }
         writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-            const obj = value as any;
-            const index = obj[variantOrdinalSymbol] as number;
-            c.writeI32(index);
+            switch (value.tag) {
+                case WireBindError_Tags.FrameTooLarge: {
+                    c.writeI32(1);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.reason, c);
+                    FfiConverterUInt64.writeIntoCursor(inner.maxFrameBytes, c);
+                    FfiConverterUInt64.writeIntoCursor(inner.actualBytes, c);
+                    return;
+                }
+                case WireBindError_Tags.Codec: {
+                    c.writeI32(2);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.reason, c);
+                    return;
+                }
+                case WireBindError_Tags.Invalid: {
+                    c.writeI32(3);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.code, c);
+                    FfiConverterString.writeIntoCursor(inner.reason, c);
+                    FfiConverterSequenceTypeWireViolation.writeIntoCursor(inner.violations, c);
+                    return;
+                }
+                default:
+                    // Throwing from here means that WireBindError_Tags hasn't matched an ordinal.
+                    throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+        allocationSize(value: TypeName): number {
+            switch (value.tag) {
+                case WireBindError_Tags.FrameTooLarge: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.reason);
+                    size += FfiConverterUInt64.allocationSize(inner.maxFrameBytes);
+                    size += FfiConverterUInt64.allocationSize(inner.actualBytes);
+                    return size;
+                }
+                case WireBindError_Tags.Codec: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.reason);
+                    return size;
+                }
+                case WireBindError_Tags.Invalid: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.code);
+                    size += FfiConverterString.allocationSize(inner.reason);
+                    size += FfiConverterSequenceTypeWireViolation.allocationSize(inner.violations);
+                    return size;
+                }
+                default: throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+    }
+    return new FFIConverter();
+})();
+
+/**
+ * Syntax preset for rendering parameterized paths and trailing wildcards across routers.
+ */
+export enum WirePathStyle {
+    Brace,
+    BraceStar,
+    BraceDots,
+    BracePath,
+    ColonStar,
+    ColonWildcard,
+    Angle
+}
+
+const FfiConverterTypeWirePathStyle = (() => {
+    type TypeName = WirePathStyle;
+    class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+        readFromCursor(c: UniffiCursor): TypeName {
+            switch (c.readI32()) {
+                case 1: return WirePathStyle.Brace;
+                case 2: return WirePathStyle.BraceStar;
+                case 3: return WirePathStyle.BraceDots;
+                case 4: return WirePathStyle.BracePath;
+                case 5: return WirePathStyle.ColonStar;
+                case 6: return WirePathStyle.ColonWildcard;
+                case 7: return WirePathStyle.Angle;
+                default: throw new UniffiInternalError.UnexpectedEnumCase();
+            }
+        }
+        writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+            switch (value) {
+                case WirePathStyle.Brace: return c.writeI32(1);
+                case WirePathStyle.BraceStar: return c.writeI32(2);
+                case WirePathStyle.BraceDots: return c.writeI32(3);
+                case WirePathStyle.BracePath: return c.writeI32(4);
+                case WirePathStyle.ColonStar: return c.writeI32(5);
+                case WirePathStyle.ColonWildcard: return c.writeI32(6);
+                case WirePathStyle.Angle: return c.writeI32(7);
+            }
         }
         allocationSize(value: TypeName): number {
             return 4;
         }
     }
-    return new FfiConverter();
+    return new FFIConverter();
 })();
 
 // FfiConverter for string | undefined
@@ -824,6 +1710,27 @@ const FfiConverterSequenceTypeTodoView = new FfiConverterArray(FfiConverterTypeT
 
 // FfiConverter for Array<UserView>
 const FfiConverterSequenceTypeUserView = new FfiConverterArray(FfiConverterTypeUserView);
+
+// FfiConverter for Array<string>
+const FfiConverterSequenceString = new FfiConverterArray(FfiConverterString);
+
+// FfiConverter for Array<WireInvariantSpec>
+const FfiConverterSequenceTypeWireInvariantSpec = new FfiConverterArray(FfiConverterTypeWireInvariantSpec);
+
+// FfiConverter for Array<WireFieldSchema>
+const FfiConverterSequenceTypeWireFieldSchema = new FfiConverterArray(FfiConverterTypeWireFieldSchema);
+
+// FfiConverter for number | undefined
+const FfiConverterOptionalUInt16 = new FfiConverterOptional(FfiConverterUInt16);
+
+// FfiConverter for Array<WirePathSegment>
+const FfiConverterSequenceTypeWirePathSegment = new FfiConverterArray(FfiConverterTypeWirePathSegment);
+
+// FfiConverter for Array<WireViolation>
+const FfiConverterSequenceTypeWireViolation = new FfiConverterArray(FfiConverterTypeWireViolation);
+
+// FfiConverter for Array<WireOperationSpec>
+const FfiConverterSequenceTypeWireOperationSpec = new FfiConverterArray(FfiConverterTypeWireOperationSpec);
 
 
 /**
@@ -843,6 +1750,21 @@ function uniffiEnsureInitialized() {
     const scaffoldingContractVersion = nativeModule().ffi_todos_contract_uniffi_contract_version();
     if (bindingsContractVersion !== scaffoldingContractVersion) {
         throw new UniffiInternalError.ContractVersionMismatch(scaffoldingContractVersion, bindingsContractVersion);
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_contract_agent_tools_json_host() !== 46679) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_contract_agent_tools_json_host");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_contract_idl_json_host() !== 59966) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_contract_idl_json_host");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_contract_json_schema_host() !== 4641) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_contract_json_schema_host");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_contract_openapi_json_host() !== 28517) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_contract_openapi_json_host");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_contract_operations_host() !== 13786) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_contract_operations_host");
     }
     if (nativeModule().uniffi_todos_contract_checksum_func_decode_create_todo_body_host() !== 22014) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_decode_create_todo_body_host");
@@ -892,6 +1814,15 @@ function uniffiEnsureInitialized() {
     if (nativeModule().uniffi_todos_contract_checksum_func_encode_user_view_host() !== 52208) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_encode_user_view_host");
     }
+    if (nativeModule().uniffi_todos_contract_checksum_func_format_path() !== 21546) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_format_path");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_route_of() !== 44414) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_route_of");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_route_with() !== 1899) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_route_with");
+    }
 
     }
 
@@ -900,6 +1831,7 @@ export default Object.freeze({
   converters: {
     FfiConverterTypeCreateTodoBody,
     FfiConverterTypeCreateUserBody,
+    FfiConverterTypeEndpoint,
     FfiConverterTypeErrorView,
     FfiConverterTypeHostFormat,
     FfiConverterTypeTodoListView,
@@ -908,5 +1840,13 @@ export default Object.freeze({
     FfiConverterTypeUserListView,
     FfiConverterTypeUserView,
     FfiConverterTypeWireBindError,
+    FfiConverterTypeWireCommandSpec,
+    FfiConverterTypeWireFieldSchema,
+    FfiConverterTypeWireInvariantSpec,
+    FfiConverterTypeWireOperationSpec,
+    FfiConverterTypeWirePathSegment,
+    FfiConverterTypeWirePathStyle,
+    FfiConverterTypeWireRoute,
+    FfiConverterTypeWireViolation,
   }
 });

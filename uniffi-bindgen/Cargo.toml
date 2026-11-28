@@ -18,6 +18,11 @@ path = "src/swift.rs"
 name = "uniffi-bindgen-go"
 path = "src/go.rs"
 
+[[bin]]
+name = "uniffi-bindgen-cs"
+path = "src/cs.rs"
+
 [dependencies]
 uniffi = { workspace = true, features = ["cli"] }
 uniffi-bindgen-go = { git = "https://github.com/NordSecurity/uniffi-bindgen-go", tag = "v0.7.1+v0.31.0" }
+uniffi-bindgen-cs = { git = "https://github.com/NordSecurity/uniffi-bindgen-cs", tag = "v0.11.1+v0.31.0" }

@@ -1,6 +1,7 @@
 //! Built-in field checks called from generated `Validate` impls.
 
 use std::collections::HashSet;
+use std::hash::Hash;
 
 use crate::context::ValidationContext;
 use crate::error::FieldViolation;
@@ -19,6 +20,14 @@ impl LengthUnit {
             "bytes" => Some(Self::Bytes),
             "utf16" => Some(Self::Utf16),
             _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Chars => "chars",
+            Self::Bytes => "bytes",
+            Self::Utf16 => "utf16",
         }
     }
 
@@ -44,7 +53,7 @@ pub fn string_len(
             return Err(FieldViolation::new(
                 field,
                 "STRING_TOO_SHORT",
-                format!("must be at least {min} {unit:?}"),
+                format!("must be at least {min} {}", unit.as_str()),
             ));
         }
     }
@@ -53,7 +62,7 @@ pub fn string_len(
             return Err(FieldViolation::new(
                 field,
                 "STRING_TOO_LONG",
-                format!("must be at most {max} {unit:?}"),
+                format!("must be at most {max} {}", unit.as_str()),
             ));
         }
     }
@@ -144,6 +153,268 @@ pub fn one_of(field: &str, value: &str, allowed: &[&str]) -> Result<(), FieldVio
     }
 }
 
+/// Type-aware numeric validation across integers and floating-point numbers.
+pub trait NumericValue: Copy {
+    fn check_bounds(
+        self,
+        field: &str,
+        min: Option<f64>,
+        max: Option<f64>,
+        gt: Option<f64>,
+        lt: Option<f64>,
+        multiple_of: Option<i64>,
+    ) -> Result<(), FieldViolation>;
+
+    fn check_positive(self, field: &str) -> Result<(), FieldViolation>;
+    fn check_non_negative(self, field: &str) -> Result<(), FieldViolation>;
+    fn check_finite(self, field: &str) -> Result<(), FieldViolation>;
+}
+
+macro_rules! impl_numeric_int {
+    ($($ty:ty),*) => {
+        $(
+            impl NumericValue for $ty {
+                fn check_bounds(
+                    self,
+                    field: &str,
+                    min: Option<f64>,
+                    max: Option<f64>,
+                    gt: Option<f64>,
+                    lt: Option<f64>,
+                    multiple_of: Option<i64>,
+                ) -> Result<(), FieldViolation> {
+                    let val = self as f64;
+                    if let Some(min) = min {
+                        if val < min {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_TOO_SMALL",
+                                format!("must be >= {min}"),
+                            ));
+                        }
+                    }
+                    if let Some(max) = max {
+                        if val > max {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_TOO_LARGE",
+                                format!("must be <= {max}"),
+                            ));
+                        }
+                    }
+                    if let Some(gt) = gt {
+                        if val <= gt {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_GT",
+                                format!("must be > {gt}"),
+                            ));
+                        }
+                    }
+                    if let Some(lt) = lt {
+                        if val >= lt {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_LT",
+                                format!("must be < {lt}"),
+                            ));
+                        }
+                    }
+                    if let Some(multiple_of) = multiple_of {
+                        let m = multiple_of as i128;
+                        if m == 0 || (self as i128) % m != 0 {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_MULTIPLE",
+                                format!("must be a multiple of {multiple_of}"),
+                            ));
+                        }
+                    }
+                    Ok(())
+                }
+
+                fn check_positive(self, field: &str) -> Result<(), FieldViolation> {
+                    if self > 0 {
+                        Ok(())
+                    } else {
+                        Err(FieldViolation::new(
+                            field,
+                            "NUMBER_NOT_POSITIVE",
+                            "must be positive",
+                        ))
+                    }
+                }
+
+                fn check_non_negative(self, field: &str) -> Result<(), FieldViolation> {
+                    if self >= 0 {
+                        Ok(())
+                    } else {
+                        Err(FieldViolation::new(
+                            field,
+                            "NUMBER_NEGATIVE",
+                            "must be non-negative",
+                        ))
+                    }
+                }
+
+                fn check_finite(self, _field: &str) -> Result<(), FieldViolation> {
+                    Ok(())
+                }
+            }
+        )*
+    };
+}
+
+macro_rules! impl_numeric_uint {
+    ($($ty:ty),*) => {
+        $(
+            impl NumericValue for $ty {
+                fn check_bounds(
+                    self,
+                    field: &str,
+                    min: Option<f64>,
+                    max: Option<f64>,
+                    gt: Option<f64>,
+                    lt: Option<f64>,
+                    multiple_of: Option<i64>,
+                ) -> Result<(), FieldViolation> {
+                    let val = self as f64;
+                    if let Some(min) = min {
+                        if val < min {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_TOO_SMALL",
+                                format!("must be >= {min}"),
+                            ));
+                        }
+                    }
+                    if let Some(max) = max {
+                        if val > max {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_TOO_LARGE",
+                                format!("must be <= {max}"),
+                            ));
+                        }
+                    }
+                    if let Some(gt) = gt {
+                        if val <= gt {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_GT",
+                                format!("must be > {gt}"),
+                            ));
+                        }
+                    }
+                    if let Some(lt) = lt {
+                        if val >= lt {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_LT",
+                                format!("must be < {lt}"),
+                            ));
+                        }
+                    }
+                    if let Some(multiple_of) = multiple_of {
+                        if multiple_of <= 0 || (self as u128) % (multiple_of as u128) != 0 {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_MULTIPLE",
+                                format!("must be a multiple of {multiple_of}"),
+                            ));
+                        }
+                    }
+                    Ok(())
+                }
+
+                fn check_positive(self, field: &str) -> Result<(), FieldViolation> {
+                    if self > 0 {
+                        Ok(())
+                    } else {
+                        Err(FieldViolation::new(
+                            field,
+                            "NUMBER_NOT_POSITIVE",
+                            "must be positive",
+                        ))
+                    }
+                }
+
+                fn check_non_negative(self, _field: &str) -> Result<(), FieldViolation> {
+                    Ok(())
+                }
+
+                fn check_finite(self, _field: &str) -> Result<(), FieldViolation> {
+                    Ok(())
+                }
+            }
+        )*
+    };
+}
+
+macro_rules! impl_numeric_float {
+    ($($ty:ty),*) => {
+        $(
+            impl NumericValue for $ty {
+                fn check_bounds(
+                    self,
+                    field: &str,
+                    min: Option<f64>,
+                    max: Option<f64>,
+                    gt: Option<f64>,
+                    lt: Option<f64>,
+                    multiple_of: Option<i64>,
+                ) -> Result<(), FieldViolation> {
+                    let val = self as f64;
+                    number_f64(field, val, min, max, gt, lt)?;
+                    if let Some(multiple_of) = multiple_of {
+                        let m = multiple_of as f64;
+                        if m == 0.0 || (val % m).abs() > 1e-9 {
+                            return Err(FieldViolation::new(
+                                field,
+                                "NUMBER_NOT_MULTIPLE",
+                                format!("must be a multiple of {multiple_of}"),
+                            ));
+                        }
+                    }
+                    Ok(())
+                }
+
+                fn check_positive(self, field: &str) -> Result<(), FieldViolation> {
+                    if self.is_finite() && (self as f64) > 0.0 {
+                        Ok(())
+                    } else {
+                        Err(FieldViolation::new(
+                            field,
+                            "NUMBER_NOT_POSITIVE",
+                            "must be positive",
+                        ))
+                    }
+                }
+
+                fn check_non_negative(self, field: &str) -> Result<(), FieldViolation> {
+                    if self.is_finite() && (self as f64) >= 0.0 {
+                        Ok(())
+                    } else {
+                        Err(FieldViolation::new(
+                            field,
+                            "NUMBER_NEGATIVE",
+                            "must be non-negative",
+                        ))
+                    }
+                }
+
+                fn check_finite(self, field: &str) -> Result<(), FieldViolation> {
+                    finite_f64(field, self as f64)
+                }
+            }
+        )*
+    };
+}
+
+impl_numeric_int!(i8, i16, i32, i64, i128, isize);
+impl_numeric_uint!(u8, u16, u32, u64, u128, usize);
+impl_numeric_float!(f32, f64);
+
 pub fn number_i64(
     field: &str,
     value: i64,
@@ -153,52 +424,14 @@ pub fn number_i64(
     lt: Option<i64>,
     multiple_of: Option<i64>,
 ) -> Result<(), FieldViolation> {
-    if let Some(min) = min {
-        if value < min {
-            return Err(FieldViolation::new(
-                field,
-                "NUMBER_TOO_SMALL",
-                format!("must be >= {min}"),
-            ));
-        }
-    }
-    if let Some(max) = max {
-        if value > max {
-            return Err(FieldViolation::new(
-                field,
-                "NUMBER_TOO_LARGE",
-                format!("must be <= {max}"),
-            ));
-        }
-    }
-    if let Some(gt) = gt {
-        if value <= gt {
-            return Err(FieldViolation::new(
-                field,
-                "NUMBER_NOT_GT",
-                format!("must be > {gt}"),
-            ));
-        }
-    }
-    if let Some(lt) = lt {
-        if value >= lt {
-            return Err(FieldViolation::new(
-                field,
-                "NUMBER_NOT_LT",
-                format!("must be < {lt}"),
-            ));
-        }
-    }
-    if let Some(multiple_of) = multiple_of {
-        if multiple_of == 0 || value % multiple_of != 0 {
-            return Err(FieldViolation::new(
-                field,
-                "NUMBER_NOT_MULTIPLE",
-                format!("must be a multiple of {multiple_of}"),
-            ));
-        }
-    }
-    Ok(())
+    value.check_bounds(
+        field,
+        min.map(|v| v as f64),
+        max.map(|v| v as f64),
+        gt.map(|v| v as f64),
+        lt.map(|v| v as f64),
+        multiple_of,
+    )
 }
 
 pub fn number_f64(
@@ -256,27 +489,11 @@ pub fn number_f64(
 }
 
 pub fn positive_i64(field: &str, value: i64) -> Result<(), FieldViolation> {
-    if value > 0 {
-        Ok(())
-    } else {
-        Err(FieldViolation::new(
-            field,
-            "NUMBER_NOT_POSITIVE",
-            "must be positive",
-        ))
-    }
+    value.check_positive(field)
 }
 
 pub fn non_negative_i64(field: &str, value: i64) -> Result<(), FieldViolation> {
-    if value >= 0 {
-        Ok(())
-    } else {
-        Err(FieldViolation::new(
-            field,
-            "NUMBER_NEGATIVE",
-            "must be non-negative",
-        ))
-    }
+    value.check_non_negative(field)
 }
 
 pub fn finite_f64(field: &str, value: f64) -> Result<(), FieldViolation> {
@@ -331,10 +548,10 @@ pub fn list_len<T>(
     Ok(())
 }
 
-pub fn list_unique_strings(field: &str, value: &[String]) -> Result<(), FieldViolation> {
+pub fn list_unique<T: Eq + Hash>(field: &str, value: &[T]) -> Result<(), FieldViolation> {
     let mut seen = HashSet::with_capacity(value.len());
     for item in value {
-        if !seen.insert(item.as_str()) {
+        if !seen.insert(item) {
             return Err(FieldViolation::new(
                 field,
                 "LIST_NOT_UNIQUE",
@@ -343,6 +560,10 @@ pub fn list_unique_strings(field: &str, value: &[String]) -> Result<(), FieldVio
         }
     }
     Ok(())
+}
+
+pub fn list_unique_strings(field: &str, value: &[String]) -> Result<(), FieldViolation> {
+    list_unique(field, value)
 }
 
 pub fn timestamp_ms(
@@ -398,15 +619,14 @@ pub fn timestamp_ms(
     Ok(())
 }
 
-pub fn prefix_nested(
-    parent: &str,
-    violations: Vec<FieldViolation>,
-) -> Vec<FieldViolation> {
+pub fn prefix_nested(parent: &str, violations: Vec<FieldViolation>) -> Vec<FieldViolation> {
     violations
         .into_iter()
         .map(|mut violation| {
             if violation.field.is_empty() || violation.field == "body" {
                 violation.field = parent.to_string();
+            } else if violation.field.starts_with('[') {
+                violation.field = format!("{parent}{}", violation.field);
             } else {
                 violation.field = format!("{parent}.{}", violation.field);
             }

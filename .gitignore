@@ -1,18 +1,64 @@
+# Rust / Cargo
 /target
 **/target
-.DS_Store
-**/.venv
-**/node_modules
-**/*.sqlite
-**/dist
-*.iml
-.idea/
-**/.gradle
+
+# Node / TypeScript / Vite
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.vite/
+**/.vite/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.venv/
+**/.venv/
+.pytest_cache/
+
+# Native FFI artifacts (regenerated via scripts/generate-bindings.sh)
+*.dylib
+*.so
+*.dll
+*.node
+examples/kanban/backend-aspnet/native/
+
+# Go
+examples/bookmarks/backend-go/bookmarks
+
+# .NET / ASP.NET Core
+examples/kanban/backend-aspnet/bin/
+examples/kanban/backend-aspnet/obj/
+*.user
+
+# Android / Gradle / Xcode
+.gradle/
+**/.gradle/
 **/local.properties
-examples/peer-chat/client-android/app/build
-examples/peer-chat/client-android/app/src/main/jniLibs
-.vscode/
-*.swp
-*.swo
+examples/peer-chat/client-android/build/
+examples/peer-chat/client-android/app/build/
+examples/peer-chat/client-android/app/src/main/jniLibs/
+DerivedData/
+**/xcuserdata/
+
+# SQLite & scratch
+*.sqlite
+**/*.sqlite
+*.sqlite-shm
+**/*.sqlite-shm
+*.sqlite-wal
+**/*.sqlite-wal
 /build
 /tmp
+
+# OS & Editors
+.DS_Store
+**/.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo

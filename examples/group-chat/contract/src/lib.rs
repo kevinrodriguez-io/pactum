@@ -1,7 +1,7 @@
 //! Group chat contract shared by Axum and every client.
 
 use serde::{Deserialize, Serialize};
-use wire::{export, WireModel};
+use wire::{contract, export, WireModel};
 
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
@@ -11,7 +11,7 @@ wire::setup_uniffi!();
 #[serde(rename_all = "camelCase")]
 pub struct CreateGroupBody {
     #[norm(trim, lowercase)]
-    #[check(string(min = 2, max = 32), alphanumeric)]
+    #[check(string(min = 2, max = 32), slug)]
     pub slug: String,
     #[norm(trim)]
     #[check(string(min = 1, max = 80))]
@@ -36,7 +36,7 @@ pub struct GroupListView {
     pub groups: Vec<GroupView>,
 }
 
-#[export]
+#[export(reply_enum = GroupReply)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
 #[serde(tag = "command", rename_all = "camelCase")]
 pub enum GroupCommand {
@@ -96,6 +96,7 @@ pub enum GroupEvent {
     },
     #[serde(rename_all = "camelCase")]
     MessagePinChanged { id: i64, pinned: bool },
+    #[serde(rename_all = "camelCase")]
     MemberLeft { name: String },
 }
 
@@ -104,8 +105,29 @@ pub enum GroupEvent {
 #[serde(tag = "frame", rename_all = "camelCase")]
 pub enum GroupServerFrame {
     Joined { id: String, member: String },
+    #[serde(rename_all = "camelCase")]
     Ack { id: String, message_id: i64 },
     Ok { id: String },
     Event { event: GroupEvent },
     Error { id: String, reason: String },
+}
+
+contract! {
+    name: "group-chat",
+    commands: [GroupCommand],
+    events: [GroupEvent],
+    operations: [
+        list_groups() -> GroupListView @ GET "/api/groups" = 200,
+        create_group(CreateGroupBody) -> GroupView @ POST "/api/groups" = 201,
+    ],
+    models: [
+        CreateGroupBody,
+        GroupView,
+        GroupListView,
+        GroupJoinedView,
+        GroupMessageAck,
+        OkView,
+        GroupReply,
+        GroupServerFrame,
+    ],
 }

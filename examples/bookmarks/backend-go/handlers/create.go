@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -12,7 +13,19 @@ func (server *Server) Create(w http.ResponseWriter, request *http.Request) {
 	raw, _ := io.ReadAll(request.Body)
 	body, err := contract.DecodeCreateBookmarkBodyHost(raw, contract.HostFormatJson)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		errView := contract.ErrorView{Code: "CODEC", Reason: err.Error()}
+		var invalid *contract.WireBindErrorInvalid
+		if errors.As(err, &invalid) {
+			errView = contract.ErrorView{Code: invalid.Code, Reason: invalid.Reason}
+		}
+		payload, encErr := contract.EncodeErrorViewHost(errView, contract.HostFormatJson)
+		if encErr != nil {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write(payload)
 		return
 	}
 	tags, _ := json.Marshal(body.Tags)

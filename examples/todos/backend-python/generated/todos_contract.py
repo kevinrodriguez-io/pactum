@@ -478,6 +478,16 @@ def _uniffi_check_contract_api_version(lib):
         raise InternalError("UniFFI contract version mismatch: try cleaning and rebuilding your project")
 
 def _uniffi_check_api_checksums(lib):
+    if lib.uniffi_todos_contract_checksum_func_contract_agent_tools_json_host() != 46679:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_contract_idl_json_host() != 59966:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_contract_json_schema_host() != 4641:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_contract_openapi_json_host() != 28517:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_contract_operations_host() != 13786:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host() != 22014:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_create_user_body_host() != 46318:
@@ -509,6 +519,12 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_todos_contract_checksum_func_encode_user_list_view_host() != 25049:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_user_view_host() != 52208:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_format_path() != 21546:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_route_of() != 44414:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_route_with() != 1899:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
 
 # A ctypes library to expose the extern-C FFI definitions.
@@ -773,6 +789,26 @@ _UniffiLib.ffi_todos_contract_rust_future_free_void.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.ffi_todos_contract_rust_future_free_void.restype = None
+_UniffiLib.uniffi_todos_contract_fn_func_contract_agent_tools_json_host.argtypes = (
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_contract_agent_tools_json_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_contract_idl_json_host.argtypes = (
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_contract_idl_json_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_contract_json_schema_host.argtypes = (
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_contract_json_schema_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_contract_openapi_json_host.argtypes = (
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_contract_openapi_json_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_contract_operations_host.argtypes = (
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_contract_operations_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_decode_create_todo_body_host.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -869,9 +905,41 @@ _UniffiLib.uniffi_todos_contract_fn_func_encode_user_view_host.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_encode_user_view_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_format_path.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_format_path.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_route_of.argtypes = (
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_route_of.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_route_with.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_route_with.restype = _UniffiRustBuffer
 _UniffiLib.ffi_todos_contract_uniffi_contract_version.argtypes = (
 )
 _UniffiLib.ffi_todos_contract_uniffi_contract_version.restype = ctypes.c_uint32
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_agent_tools_json_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_agent_tools_json_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_idl_json_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_idl_json_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_json_schema_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_json_schema_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_openapi_json_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_openapi_json_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_operations_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_operations_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host.restype = ctypes.c_uint16
@@ -920,6 +988,15 @@ _UniffiLib.uniffi_todos_contract_checksum_func_encode_user_list_view_host.restyp
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_user_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_user_view_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_format_path.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_format_path.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_route_of.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_route_of.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_route_with.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_route_with.restype = ctypes.c_uint16
 
 _uniffi_check_contract_api_version(_UniffiLib)
 # _uniffi_check_api_checksums(_UniffiLib)
@@ -1402,6 +1479,686 @@ class _UniffiFfiConverterTypeUserListView(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterSequenceTypeUserView.write(value.users, buf)
 
+class _UniffiFfiConverterSequenceString(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterString.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterString.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterString.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class WireInvariantSpec:
+    """
+    Discoverable invariant spec exposed over UniFFI.
+"""
+    def __init__(self, *, code:str, field:typing.Optional[str], kind:str, detail:str):
+        self.code = code
+        self.field = field
+        self.kind = kind
+        self.detail = detail
+        
+        
+
+    
+    def __str__(self):
+        return "WireInvariantSpec(code={}, field={}, kind={}, detail={})".format(self.code, self.field, self.kind, self.detail)
+    def __eq__(self, other):
+        if self.code != other.code:
+            return False
+        if self.field != other.field:
+            return False
+        if self.kind != other.kind:
+            return False
+        if self.detail != other.detail:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireInvariantSpec(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireInvariantSpec(
+            code=_UniffiFfiConverterString.read(buf),
+            field=_UniffiFfiConverterOptionalString.read(buf),
+            kind=_UniffiFfiConverterString.read(buf),
+            detail=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.code)
+        _UniffiFfiConverterOptionalString.check_lower(value.field)
+        _UniffiFfiConverterString.check_lower(value.kind)
+        _UniffiFfiConverterString.check_lower(value.detail)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.code, buf)
+        _UniffiFfiConverterOptionalString.write(value.field, buf)
+        _UniffiFfiConverterString.write(value.kind, buf)
+        _UniffiFfiConverterString.write(value.detail, buf)
+
+class _UniffiFfiConverterSequenceTypeWireInvariantSpec(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeWireInvariantSpec.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeWireInvariantSpec.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeWireInvariantSpec.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class WireFieldSchema:
+    """
+    Discoverable field schema exposed over UniFFI.
+"""
+    def __init__(self, *, name:str, type_name:str, optional:bool, normalizers:typing.List[str], invariants:typing.List[WireInvariantSpec]):
+        self.name = name
+        self.type_name = type_name
+        self.optional = optional
+        self.normalizers = normalizers
+        self.invariants = invariants
+        
+        
+
+    
+    def __str__(self):
+        return "WireFieldSchema(name={}, type_name={}, optional={}, normalizers={}, invariants={})".format(self.name, self.type_name, self.optional, self.normalizers, self.invariants)
+    def __eq__(self, other):
+        if self.name != other.name:
+            return False
+        if self.type_name != other.type_name:
+            return False
+        if self.optional != other.optional:
+            return False
+        if self.normalizers != other.normalizers:
+            return False
+        if self.invariants != other.invariants:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireFieldSchema(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireFieldSchema(
+            name=_UniffiFfiConverterString.read(buf),
+            type_name=_UniffiFfiConverterString.read(buf),
+            optional=_UniffiFfiConverterBoolean.read(buf),
+            normalizers=_UniffiFfiConverterSequenceString.read(buf),
+            invariants=_UniffiFfiConverterSequenceTypeWireInvariantSpec.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.name)
+        _UniffiFfiConverterString.check_lower(value.type_name)
+        _UniffiFfiConverterBoolean.check_lower(value.optional)
+        _UniffiFfiConverterSequenceString.check_lower(value.normalizers)
+        _UniffiFfiConverterSequenceTypeWireInvariantSpec.check_lower(value.invariants)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.name, buf)
+        _UniffiFfiConverterString.write(value.type_name, buf)
+        _UniffiFfiConverterBoolean.write(value.optional, buf)
+        _UniffiFfiConverterSequenceString.write(value.normalizers, buf)
+        _UniffiFfiConverterSequenceTypeWireInvariantSpec.write(value.invariants, buf)
+
+class _UniffiFfiConverterSequenceTypeWireFieldSchema(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeWireFieldSchema.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeWireFieldSchema.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeWireFieldSchema.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class WireCommandSpec:
+    """
+    Discoverable command entry exposed over UniFFI.
+"""
+    def __init__(self, *, name:str, reply:str, fields:typing.List[WireFieldSchema], invariants:typing.List[WireInvariantSpec]):
+        self.name = name
+        self.reply = reply
+        self.fields = fields
+        self.invariants = invariants
+        
+        
+
+    
+    def __str__(self):
+        return "WireCommandSpec(name={}, reply={}, fields={}, invariants={})".format(self.name, self.reply, self.fields, self.invariants)
+    def __eq__(self, other):
+        if self.name != other.name:
+            return False
+        if self.reply != other.reply:
+            return False
+        if self.fields != other.fields:
+            return False
+        if self.invariants != other.invariants:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireCommandSpec(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireCommandSpec(
+            name=_UniffiFfiConverterString.read(buf),
+            reply=_UniffiFfiConverterString.read(buf),
+            fields=_UniffiFfiConverterSequenceTypeWireFieldSchema.read(buf),
+            invariants=_UniffiFfiConverterSequenceTypeWireInvariantSpec.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.name)
+        _UniffiFfiConverterString.check_lower(value.reply)
+        _UniffiFfiConverterSequenceTypeWireFieldSchema.check_lower(value.fields)
+        _UniffiFfiConverterSequenceTypeWireInvariantSpec.check_lower(value.invariants)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.name, buf)
+        _UniffiFfiConverterString.write(value.reply, buf)
+        _UniffiFfiConverterSequenceTypeWireFieldSchema.write(value.fields, buf)
+        _UniffiFfiConverterSequenceTypeWireInvariantSpec.write(value.invariants, buf)
+
+class _UniffiFfiConverterUInt16(_UniffiConverterPrimitiveInt):
+    CLASS_NAME = "u16"
+    VALUE_MIN = 0
+    VALUE_MAX = 2**16
+
+    @staticmethod
+    def read(buf):
+        return buf.read_u16()
+
+    @staticmethod
+    def write(value, buf):
+        buf.write_u16(value)
+
+class _UniffiFfiConverterOptionalUInt16(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterUInt16.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterUInt16.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterUInt16.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class WireOperationSpec:
+    """
+    Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
+"""
+    def __init__(self, *, name:str, body:typing.Optional[str], response:str, method:typing.Optional[str], path:typing.Optional[str], status:typing.Optional[int]):
+        self.name = name
+        self.body = body
+        self.response = response
+        self.method = method
+        self.path = path
+        self.status = status
+        
+        
+
+    
+    def __str__(self):
+        return "WireOperationSpec(name={}, body={}, response={}, method={}, path={}, status={})".format(self.name, self.body, self.response, self.method, self.path, self.status)
+    def __eq__(self, other):
+        if self.name != other.name:
+            return False
+        if self.body != other.body:
+            return False
+        if self.response != other.response:
+            return False
+        if self.method != other.method:
+            return False
+        if self.path != other.path:
+            return False
+        if self.status != other.status:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireOperationSpec(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireOperationSpec(
+            name=_UniffiFfiConverterString.read(buf),
+            body=_UniffiFfiConverterOptionalString.read(buf),
+            response=_UniffiFfiConverterString.read(buf),
+            method=_UniffiFfiConverterOptionalString.read(buf),
+            path=_UniffiFfiConverterOptionalString.read(buf),
+            status=_UniffiFfiConverterOptionalUInt16.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.name)
+        _UniffiFfiConverterOptionalString.check_lower(value.body)
+        _UniffiFfiConverterString.check_lower(value.response)
+        _UniffiFfiConverterOptionalString.check_lower(value.method)
+        _UniffiFfiConverterOptionalString.check_lower(value.path)
+        _UniffiFfiConverterOptionalUInt16.check_lower(value.status)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.name, buf)
+        _UniffiFfiConverterOptionalString.write(value.body, buf)
+        _UniffiFfiConverterString.write(value.response, buf)
+        _UniffiFfiConverterOptionalString.write(value.method, buf)
+        _UniffiFfiConverterOptionalString.write(value.path, buf)
+        _UniffiFfiConverterOptionalUInt16.write(value.status, buf)
+
+
+
+
+
+
+class WirePathSegment:
+    """
+    Parsed path segment AST exposed over UniFFI for custom router adapters.
+"""
+    def __init__(self):
+        raise RuntimeError("WirePathSegment cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class STATIC:
+        
+        def __init__(self, value:str):
+            self.value = value
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "WirePathSegment.STATIC(value={})".format(self.value)
+        def __eq__(self, other):
+            if not isinstance(other, WirePathSegment):
+                return NotImplemented
+            if not other.is_STATIC():
+                return False
+            if self.value != other.value:
+                return False
+            return True
+
+    @dataclass
+    class PARAM:
+        
+        def __init__(self, name:str):
+            self.name = name
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "WirePathSegment.PARAM(name={})".format(self.name)
+        def __eq__(self, other):
+            if not isinstance(other, WirePathSegment):
+                return NotImplemented
+            if not other.is_PARAM():
+                return False
+            if self.name != other.name:
+                return False
+            return True
+
+    @dataclass
+    class WILDCARD:
+        
+        def __init__(self, name:str):
+            self.name = name
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "WirePathSegment.WILDCARD(name={})".format(self.name)
+        def __eq__(self, other):
+            if not isinstance(other, WirePathSegment):
+                return NotImplemented
+            if not other.is_WILDCARD():
+                return False
+            if self.name != other.name:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_STATIC(self) -> bool:
+        return isinstance(self, WirePathSegment.STATIC)
+    def is_static(self) -> bool:
+        return isinstance(self, WirePathSegment.STATIC)
+    def is_PARAM(self) -> bool:
+        return isinstance(self, WirePathSegment.PARAM)
+    def is_param(self) -> bool:
+        return isinstance(self, WirePathSegment.PARAM)
+    def is_WILDCARD(self) -> bool:
+        return isinstance(self, WirePathSegment.WILDCARD)
+    def is_wildcard(self) -> bool:
+        return isinstance(self, WirePathSegment.WILDCARD)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+WirePathSegment.STATIC = type("WirePathSegment.STATIC", (WirePathSegment.STATIC, WirePathSegment,), {})  # type: ignore
+WirePathSegment.PARAM = type("WirePathSegment.PARAM", (WirePathSegment.PARAM, WirePathSegment,), {})  # type: ignore
+WirePathSegment.WILDCARD = type("WirePathSegment.WILDCARD", (WirePathSegment.WILDCARD, WirePathSegment,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeWirePathSegment(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return WirePathSegment.STATIC(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return WirePathSegment.PARAM(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 3:
+            return WirePathSegment.WILDCARD(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_STATIC():
+            _UniffiFfiConverterString.check_lower(value.value)
+            return
+        if value.is_PARAM():
+            _UniffiFfiConverterString.check_lower(value.name)
+            return
+        if value.is_WILDCARD():
+            _UniffiFfiConverterString.check_lower(value.name)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_STATIC():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.value, buf)
+        if value.is_PARAM():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.name, buf)
+        if value.is_WILDCARD():
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value.name, buf)
+
+
+
+class _UniffiFfiConverterSequenceTypeWirePathSegment(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeWirePathSegment.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeWirePathSegment.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeWirePathSegment.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class WireRoute:
+    """
+    Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
+"""
+    def __init__(self, *, name:str, method:str, path:str, pattern:str, status:int, colon_path:str, segments:typing.List[WirePathSegment]):
+        self.name = name
+        self.method = method
+        self.path = path
+        self.pattern = pattern
+        self.status = status
+        self.colon_path = colon_path
+        self.segments = segments
+        
+        
+
+    
+    def __str__(self):
+        return "WireRoute(name={}, method={}, path={}, pattern={}, status={}, colon_path={}, segments={})".format(self.name, self.method, self.path, self.pattern, self.status, self.colon_path, self.segments)
+    def __eq__(self, other):
+        if self.name != other.name:
+            return False
+        if self.method != other.method:
+            return False
+        if self.path != other.path:
+            return False
+        if self.pattern != other.pattern:
+            return False
+        if self.status != other.status:
+            return False
+        if self.colon_path != other.colon_path:
+            return False
+        if self.segments != other.segments:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireRoute(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireRoute(
+            name=_UniffiFfiConverterString.read(buf),
+            method=_UniffiFfiConverterString.read(buf),
+            path=_UniffiFfiConverterString.read(buf),
+            pattern=_UniffiFfiConverterString.read(buf),
+            status=_UniffiFfiConverterUInt16.read(buf),
+            colon_path=_UniffiFfiConverterString.read(buf),
+            segments=_UniffiFfiConverterSequenceTypeWirePathSegment.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.name)
+        _UniffiFfiConverterString.check_lower(value.method)
+        _UniffiFfiConverterString.check_lower(value.path)
+        _UniffiFfiConverterString.check_lower(value.pattern)
+        _UniffiFfiConverterUInt16.check_lower(value.status)
+        _UniffiFfiConverterString.check_lower(value.colon_path)
+        _UniffiFfiConverterSequenceTypeWirePathSegment.check_lower(value.segments)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.name, buf)
+        _UniffiFfiConverterString.write(value.method, buf)
+        _UniffiFfiConverterString.write(value.path, buf)
+        _UniffiFfiConverterString.write(value.pattern, buf)
+        _UniffiFfiConverterUInt16.write(value.status, buf)
+        _UniffiFfiConverterString.write(value.colon_path, buf)
+        _UniffiFfiConverterSequenceTypeWirePathSegment.write(value.segments, buf)
+
+@dataclass
+class WireViolation:
+    """
+    One field or cross-field invariant failure exposed over UniFFI.
+"""
+    def __init__(self, *, field:str, code:str, reason:str):
+        self.field = field
+        self.code = code
+        self.reason = reason
+        
+        
+
+    
+    def __str__(self):
+        return "WireViolation(field={}, code={}, reason={})".format(self.field, self.code, self.reason)
+    def __eq__(self, other):
+        if self.field != other.field:
+            return False
+        if self.code != other.code:
+            return False
+        if self.reason != other.reason:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeWireViolation(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return WireViolation(
+            field=_UniffiFfiConverterString.read(buf),
+            code=_UniffiFfiConverterString.read(buf),
+            reason=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.field)
+        _UniffiFfiConverterString.check_lower(value.code)
+        _UniffiFfiConverterString.check_lower(value.reason)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.field, buf)
+        _UniffiFfiConverterString.write(value.code, buf)
+        _UniffiFfiConverterString.write(value.reason, buf)
+
+
+
+
+
+
+class Endpoint(enum.Enum):
+    
+    LIST_USERS = 0
+    
+    CREATE_USER = 1
+    
+    LIST_TODOS = 2
+    
+    CREATE_TODO = 3
+    
+
+
+class _UniffiFfiConverterTypeEndpoint(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return Endpoint.LIST_USERS
+        if variant == 2:
+            return Endpoint.CREATE_USER
+        if variant == 3:
+            return Endpoint.LIST_TODOS
+        if variant == 4:
+            return Endpoint.CREATE_TODO
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == Endpoint.LIST_USERS:
+            return
+        if value == Endpoint.CREATE_USER:
+            return
+        if value == Endpoint.LIST_TODOS:
+            return
+        if value == Endpoint.CREATE_TODO:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == Endpoint.LIST_USERS:
+            buf.write_i32(1)
+        if value == Endpoint.CREATE_USER:
+            buf.write_i32(2)
+        if value == Endpoint.LIST_TODOS:
+            buf.write_i32(3)
+        if value == Endpoint.CREATE_TODO:
+            buf.write_i32(4)
+
+
+
 
 
 
@@ -1445,6 +2202,42 @@ class _UniffiFfiConverterTypeHostFormat(_UniffiConverterRustBuffer):
 
 
 
+class _UniffiFfiConverterUInt64(_UniffiConverterPrimitiveInt):
+    CLASS_NAME = "u64"
+    VALUE_MIN = 0
+    VALUE_MAX = 2**64
+
+    @staticmethod
+    def read(buf):
+        return buf.read_u64()
+
+    @staticmethod
+    def write(value, buf):
+        buf.write_u64(value)
+
+class _UniffiFfiConverterSequenceTypeWireViolation(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeWireViolation.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeWireViolation.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeWireViolation.read(buf) for i in range(count)
+        ]
+
 
 
 # WireBindError
@@ -1455,7 +2248,7 @@ class _UniffiFfiConverterTypeHostFormat(_UniffiConverterRustBuffer):
 # namespace.
 class WireBindError(Exception):
     """
-    Flat error UniFFI can throw. Carries the Rust `WireError` display text.
+    Rich structured error exposed across UniFFI (preserves machine code and field violations).
 """
     pass
 
@@ -1463,13 +2256,50 @@ _UniffiTempWireBindError = WireBindError
 
 class WireBindError:  # type: ignore
     """
-    Flat error UniFFI can throw. Carries the Rust `WireError` display text.
+    Rich structured error exposed across UniFFI (preserves machine code and field violations).
 """
     
-    class Failed(_UniffiTempWireBindError):
+    class FrameTooLarge(_UniffiTempWireBindError):
+        
+        def __init__(self, reason, max_frame_bytes, actual_bytes):
+            super().__init__(", ".join([
+                "reason={!r}".format(reason),
+                "max_frame_bytes={!r}".format(max_frame_bytes),
+                "actual_bytes={!r}".format(actual_bytes),
+            ]))
+            self.reason = reason
+            self.max_frame_bytes = max_frame_bytes
+            self.actual_bytes = actual_bytes
+
         def __repr__(self):
-            return "WireBindError.Failed({})".format(repr(str(self)))
-    _UniffiTempWireBindError.Failed = Failed # type: ignore
+            return "WireBindError.FrameTooLarge({})".format(str(self))
+    _UniffiTempWireBindError.FrameTooLarge = FrameTooLarge # type: ignore
+    class Codec(_UniffiTempWireBindError):
+        
+        def __init__(self, reason):
+            super().__init__(", ".join([
+                "reason={!r}".format(reason),
+            ]))
+            self.reason = reason
+
+        def __repr__(self):
+            return "WireBindError.Codec({})".format(str(self))
+    _UniffiTempWireBindError.Codec = Codec # type: ignore
+    class Invalid(_UniffiTempWireBindError):
+        
+        def __init__(self, code, reason, violations):
+            super().__init__(", ".join([
+                "code={!r}".format(code),
+                "reason={!r}".format(reason),
+                "violations={!r}".format(violations),
+            ]))
+            self.code = code
+            self.reason = reason
+            self.violations = violations
+
+        def __repr__(self):
+            return "WireBindError.Invalid({})".format(str(self))
+    _UniffiTempWireBindError.Invalid = Invalid # type: ignore
 
 WireBindError = _UniffiTempWireBindError # type: ignore
 del _UniffiTempWireBindError
@@ -1480,20 +2310,160 @@ class _UniffiFfiConverterTypeWireBindError(_UniffiConverterRustBuffer):
     def read(buf):
         variant = buf.read_i32()
         if variant == 1:
-            return WireBindError.Failed(
+            return WireBindError.FrameTooLarge(
                 _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
+            )
+        if variant == 2:
+            return WireBindError.Codec(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 3:
+            return WireBindError.Invalid(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterSequenceTypeWireViolation.read(buf),
             )
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
     def check_lower(value):
-        if isinstance(value, WireBindError.Failed):
+        if isinstance(value, WireBindError.FrameTooLarge):
+            _UniffiFfiConverterString.check_lower(value.reason)
+            _UniffiFfiConverterUInt64.check_lower(value.max_frame_bytes)
+            _UniffiFfiConverterUInt64.check_lower(value.actual_bytes)
+            return
+        if isinstance(value, WireBindError.Codec):
+            _UniffiFfiConverterString.check_lower(value.reason)
+            return
+        if isinstance(value, WireBindError.Invalid):
+            _UniffiFfiConverterString.check_lower(value.code)
+            _UniffiFfiConverterString.check_lower(value.reason)
+            _UniffiFfiConverterSequenceTypeWireViolation.check_lower(value.violations)
             return
 
     @staticmethod
     def write(value, buf):
-        if isinstance(value, WireBindError.Failed):
+        if isinstance(value, WireBindError.FrameTooLarge):
             buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.reason, buf)
+            _UniffiFfiConverterUInt64.write(value.max_frame_bytes, buf)
+            _UniffiFfiConverterUInt64.write(value.actual_bytes, buf)
+        if isinstance(value, WireBindError.Codec):
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.reason, buf)
+        if isinstance(value, WireBindError.Invalid):
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value.code, buf)
+            _UniffiFfiConverterString.write(value.reason, buf)
+            _UniffiFfiConverterSequenceTypeWireViolation.write(value.violations, buf)
+
+
+
+
+
+
+class WirePathStyle(enum.Enum):
+    """
+    Syntax preset for rendering parameterized paths and trailing wildcards across routers.
+"""
+    
+    BRACE = 0
+    
+    BRACE_STAR = 1
+    
+    BRACE_DOTS = 2
+    
+    BRACE_PATH = 3
+    
+    COLON_STAR = 4
+    
+    COLON_WILDCARD = 5
+    
+    ANGLE = 6
+    
+
+
+class _UniffiFfiConverterTypeWirePathStyle(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return WirePathStyle.BRACE
+        if variant == 2:
+            return WirePathStyle.BRACE_STAR
+        if variant == 3:
+            return WirePathStyle.BRACE_DOTS
+        if variant == 4:
+            return WirePathStyle.BRACE_PATH
+        if variant == 5:
+            return WirePathStyle.COLON_STAR
+        if variant == 6:
+            return WirePathStyle.COLON_WILDCARD
+        if variant == 7:
+            return WirePathStyle.ANGLE
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == WirePathStyle.BRACE:
+            return
+        if value == WirePathStyle.BRACE_STAR:
+            return
+        if value == WirePathStyle.BRACE_DOTS:
+            return
+        if value == WirePathStyle.BRACE_PATH:
+            return
+        if value == WirePathStyle.COLON_STAR:
+            return
+        if value == WirePathStyle.COLON_WILDCARD:
+            return
+        if value == WirePathStyle.ANGLE:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == WirePathStyle.BRACE:
+            buf.write_i32(1)
+        if value == WirePathStyle.BRACE_STAR:
+            buf.write_i32(2)
+        if value == WirePathStyle.BRACE_DOTS:
+            buf.write_i32(3)
+        if value == WirePathStyle.BRACE_PATH:
+            buf.write_i32(4)
+        if value == WirePathStyle.COLON_STAR:
+            buf.write_i32(5)
+        if value == WirePathStyle.COLON_WILDCARD:
+            buf.write_i32(6)
+        if value == WirePathStyle.ANGLE:
+            buf.write_i32(7)
+
+
+
+class _UniffiFfiConverterSequenceTypeWireOperationSpec(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeWireOperationSpec.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeWireOperationSpec.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeWireOperationSpec.read(buf) for i in range(count)
+        ]
 
 class _UniffiFfiConverterBytes(_UniffiConverterRustBuffer):
     @staticmethod
@@ -1527,6 +2497,61 @@ class _UniffiFfiConverterUInt8(_UniffiConverterPrimitiveInt):
     @staticmethod
     def write(value, buf):
         buf.write_u8(value)
+def contract_agent_tools_json_host() -> str:
+    _uniffi_lowered_args = (
+    )
+    _uniffi_lift_return = _UniffiFfiConverterString.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_contract_agent_tools_json_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def contract_idl_json_host() -> str:
+    _uniffi_lowered_args = (
+    )
+    _uniffi_lift_return = _UniffiFfiConverterString.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_contract_idl_json_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def contract_json_schema_host() -> str:
+    _uniffi_lowered_args = (
+    )
+    _uniffi_lift_return = _UniffiFfiConverterString.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_contract_json_schema_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def contract_openapi_json_host() -> str:
+    _uniffi_lowered_args = (
+    )
+    _uniffi_lift_return = _UniffiFfiConverterString.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_contract_openapi_json_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def contract_operations_host() -> typing.List[WireOperationSpec]:
+    _uniffi_lowered_args = (
+    )
+    _uniffi_lift_return = _UniffiFfiConverterSequenceTypeWireOperationSpec.lift
+    _uniffi_error_converter = None
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_contract_operations_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 def decode_create_todo_body_host(bytes: bytes,format: HostFormat) -> CreateTodoBody:
     
     _UniffiFfiConverterBytes.check_lower(bytes)
@@ -1799,11 +2824,62 @@ def encode_user_view_host(value: UserView,format: HostFormat) -> bytes:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+def format_path(endpoint: Endpoint,args: typing.List[str]) -> str:
+    
+    _UniffiFfiConverterTypeEndpoint.check_lower(endpoint)
+
+    _UniffiFfiConverterSequenceString.check_lower(args)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeEndpoint.lower(endpoint),
+        _UniffiFfiConverterSequenceString.lower(args),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterString.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeWireBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_format_path,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def route_of(endpoint: Endpoint) -> WireRoute:
+    
+    _UniffiFfiConverterTypeEndpoint.check_lower(endpoint)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeEndpoint.lower(endpoint),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeWireRoute.lift
+    _uniffi_error_converter = None
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_route_of,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def route_with(endpoint: Endpoint,style: WirePathStyle) -> WireRoute:
+    
+    _UniffiFfiConverterTypeEndpoint.check_lower(endpoint)
+
+    _UniffiFfiConverterTypeWirePathStyle.check_lower(style)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeEndpoint.lower(endpoint),
+        _UniffiFfiConverterTypeWirePathStyle.lower(style),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeWireRoute.lift
+    _uniffi_error_converter = None
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_route_with,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 
 __all__ = [
     "InternalError",
+    "WirePathSegment",
+    "Endpoint",
     "HostFormat",
     "WireBindError",
+    "WirePathStyle",
     "CreateTodoBody",
     "CreateUserBody",
     "ErrorView",
@@ -1812,6 +2888,17 @@ __all__ = [
     "UpdateTodoBody",
     "UserView",
     "UserListView",
+    "WireInvariantSpec",
+    "WireFieldSchema",
+    "WireCommandSpec",
+    "WireOperationSpec",
+    "WireRoute",
+    "WireViolation",
+    "contract_agent_tools_json_host",
+    "contract_idl_json_host",
+    "contract_json_schema_host",
+    "contract_openapi_json_host",
+    "contract_operations_host",
     "decode_create_todo_body_host",
     "decode_create_user_body_host",
     "decode_error_view_host",
@@ -1828,4 +2915,7 @@ __all__ = [
     "encode_update_todo_body_host",
     "encode_user_list_view_host",
     "encode_user_view_host",
+    "format_path",
+    "route_of",
+    "route_with",
 ]

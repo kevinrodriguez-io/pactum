@@ -1,5 +1,5 @@
 use serde::{de::DeserializeOwned, Serialize};
-use wire_annotations::{Normalize, Validate};
+use wire_annotations::{Normalize, Validate, ValidationContext};
 
 use crate::error::WireError;
 
@@ -19,18 +19,31 @@ impl WireFormat {
     }
 }
 
-/// Normalize, validate, then serialize. Enforces `max_frame_bytes` on the output.
+/// Normalize, validate with default context, then serialize. Enforces `max_frame_bytes`.
 pub fn encode<T>(
-    mut value: T,
+    value: T,
     format: WireFormat,
     max_frame_bytes: usize,
 ) -> Result<Vec<u8>, WireError>
 where
     T: Serialize + Normalize + Validate,
 {
+    encode_with(value, format, max_frame_bytes, &ValidationContext::default())
+}
+
+/// Normalize, validate with `ctx`, then serialize. Enforces `max_frame_bytes` on the output.
+pub fn encode_with<T>(
+    mut value: T,
+    format: WireFormat,
+    max_frame_bytes: usize,
+    ctx: &ValidationContext,
+) -> Result<Vec<u8>, WireError>
+where
+    T: Serialize + Normalize + Validate,
+{
     value.normalize();
     value
-        .validate()
+        .validate_with(ctx)
         .map_err(WireError::from_violations)?;
     let bytes = match format {
         #[cfg(feature = "msgpack")]
@@ -43,9 +56,16 @@ where
                 reason: "msgpack feature is disabled".into(),
             })
         }
+        #[cfg(feature = "json")]
         WireFormat::Json => serde_json::to_vec(&value).map_err(|err| WireError::Codec {
             reason: err.to_string(),
         })?,
+        #[cfg(not(feature = "json"))]
+        WireFormat::Json => {
+            return Err(WireError::Codec {
+                reason: "json feature is disabled".into(),
+            })
+        }
     };
     if bytes.len() > max_frame_bytes {
         return Err(WireError::FrameTooLarge {
@@ -60,11 +80,24 @@ where
     Ok(bytes)
 }
 
-/// Size-check, deserialize, normalize, validate.
+/// Size-check, deserialize, normalize, validate with default context.
 pub fn decode<T>(
     bytes: &[u8],
     format: WireFormat,
     max_frame_bytes: usize,
+) -> Result<T, WireError>
+where
+    T: DeserializeOwned + Normalize + Validate,
+{
+    decode_with(bytes, format, max_frame_bytes, &ValidationContext::default())
+}
+
+/// Size-check, deserialize, normalize, validate with `ctx`.
+pub fn decode_with<T>(
+    bytes: &[u8],
+    format: WireFormat,
+    max_frame_bytes: usize,
+    ctx: &ValidationContext,
 ) -> Result<T, WireError>
 where
     T: DeserializeOwned + Normalize + Validate,
@@ -90,18 +123,25 @@ where
                 reason: "msgpack feature is disabled".into(),
             })
         }
+        #[cfg(feature = "json")]
         WireFormat::Json => serde_json::from_slice(bytes).map_err(|err| WireError::Codec {
             reason: err.to_string(),
         })?,
+        #[cfg(not(feature = "json"))]
+        WireFormat::Json => {
+            return Err(WireError::Codec {
+                reason: "json feature is disabled".into(),
+            })
+        }
     };
     value.normalize();
     value
-        .validate()
+        .validate_with(ctx)
         .map_err(WireError::from_violations)?;
     Ok(value)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "json"))]
 mod tests {
     use serde::{Deserialize, Serialize};
     use wire_annotations::WireModel;
@@ -138,5 +178,30 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.code(), "STRING_TOO_SHORT");
+    }
+
+    #[test]
+    fn context_validation_round_trip() {
+        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, WireModel)]
+        struct Scheduled {
+            #[check(timestamp_ms(after_now))]
+            at_ms: i64,
+        }
+
+        let ok = encode_with(
+            Scheduled { at_ms: 200 },
+            WireFormat::Json,
+            512_000,
+            &ValidationContext::with_now_ms(100),
+        )
+        .unwrap();
+        let err = decode_with::<Scheduled>(
+            &ok,
+            WireFormat::Json,
+            512_000,
+            &ValidationContext::with_now_ms(300),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), "TIMESTAMP_NOT_AFTER_NOW");
     }
 }

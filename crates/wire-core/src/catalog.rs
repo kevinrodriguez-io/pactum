@@ -12,12 +12,63 @@ pub struct ContractCatalog {
     pub models: Vec<ModelSchema>,
 }
 
-/// HTTP-style operation: body type in, response type out. Path stays on the host.
+/// HTTP-style operation: optional body type, response type, and optional passive route metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OperationSpec {
     pub name: String,
-    pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub body: Option<String>,
     pub response: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub method: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub status: Option<u16>,
+}
+
+/// Compile-time HTTP route metadata emitted for `operations` with `@ METHOD "/path"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RouteMeta {
+    pub name: &'static str,
+    pub method: &'static str,
+    pub path: &'static str,
+    /// `"METHOD /path"` pattern (directly compatible with Go 1.22+ `http.ServeMux`).
+    pub pattern: &'static str,
+    pub status: u16,
+    /// Precomputed colon-style path (`/:id`, `/*rest`) for Express 5 / Gin / Hono / Fastify.
+    pub colon_path: &'static str,
+    /// Parsed segment AST (`Static` / `Param` / `Wildcard`) for custom router adapters.
+    pub segments: &'static [crate::path::PathSegmentMeta],
+}
+
+impl OperationSpec {
+    pub fn new(
+        name: impl Into<String>,
+        body: Option<String>,
+        response: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            body,
+            response: response.into(),
+            method: None,
+            path: None,
+            status: None,
+        }
+    }
+
+    pub fn with_route(
+        mut self,
+        method: impl Into<String>,
+        path: impl Into<String>,
+        status: Option<u16>,
+    ) -> Self {
+        self.method = Some(method.into());
+        self.path = Some(path.into());
+        self.status = status;
+        self
+    }
 }
 
 impl ContractCatalog {

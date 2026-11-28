@@ -1,10 +1,17 @@
 //! Peer chat contract. No sockets, no database.
 
 use serde::{Deserialize, Serialize};
-use wire::{export, wire_rule, WireModel};
+use wire::{contract, define_rule, export, wire_rule, WireModel};
 
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
+
+define_rule! {
+    pub rule message_body: String => [
+        norm(trim),
+        check(string(min = 1, max = 2000)),
+    ];
+}
 
 /// Lowercase handle: 2..=24 chars of `a-z`, `0-9`, `_`, `-`.
 #[wire_rule(code = "INVALID_HANDLE")]
@@ -23,7 +30,7 @@ pub fn peer_handle(val: &mut String) -> Result<(), &'static str> {
     }
 }
 
-#[export]
+#[export(reply_enum = PeerReply)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, WireModel)]
 #[serde(tag = "command", rename_all = "camelCase")]
 pub enum PeerCommand {
@@ -37,8 +44,7 @@ pub enum PeerCommand {
     SendMessage {
         #[check(rule = peer_handle)]
         to_peer: String,
-        #[norm(trim)]
-        #[check(string(min = 1, max = 2000))]
+        #[check(rule = message_body)]
         body: String,
         #[check(string(min = 1, max = 64))]
         client_id: String,
@@ -122,6 +128,7 @@ pub enum PeerEvent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, WireModel)]
 #[serde(tag = "frame", rename_all = "camelCase")]
 pub enum PeerServerFrame {
+    #[serde(rename_all = "camelCase")]
     MessageAck { id: String, message_id: i64 },
     Ok { id: String },
     Session { id: String, handle: String },
@@ -130,23 +137,17 @@ pub enum PeerServerFrame {
     Error { id: String, reason: String },
 }
 
-pub fn contract_catalog() -> wire::ContractCatalog {
-    use wire::DescribeModel;
-    wire::ContractCatalog::new("peer-chat", env!("CARGO_PKG_VERSION"))
-        .with_commands(peer_command_catalog())
-        .with_events(vec![
-            "messageReceived".into(),
-            "reactionUpdated".into(),
-            "peerTyping".into(),
-        ])
-        .with_models(vec![
-            PeerCommand::model_schema(),
-            SessionReady::model_schema(),
-            MessageAck::model_schema(),
-            OkView::model_schema(),
-            ChatMessage::model_schema(),
-            HistoryView::model_schema(),
-            PeerEvent::model_schema(),
-            PeerServerFrame::model_schema(),
-        ])
+contract! {
+    name: "peer-chat",
+    commands: [PeerCommand],
+    events: [PeerEvent],
+    models: [
+        SessionReady,
+        MessageAck,
+        OkView,
+        ChatMessage,
+        HistoryView,
+        PeerReply,
+        PeerServerFrame,
+    ],
 }

@@ -1,0 +1,274 @@
+{
+  "components": {
+    "schemas": {
+      "ContactListView": {
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "contacts"
+        ],
+        "type": "object"
+      },
+      "ContactView": {
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "reachAt": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "handle",
+          "fullName",
+          "reachAt",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "CreateContactBody": {
+        "properties": {
+          "fullName": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-wire-normalizers": [
+              "trim"
+            ],
+            "x-wire-rules": [
+              {
+                "code": "PLACEHOLDER_NAME",
+                "detail": "real name required",
+                "kind": "with"
+              }
+            ]
+          },
+          "handle": {
+            "maxLength": 32,
+            "minLength": 2,
+            "pattern": "^[a-z0-9_-]*$",
+            "type": "string",
+            "x-wire-normalizers": [
+              "trim",
+              "lowercase"
+            ]
+          },
+          "reachAt": {
+            "anyOf": [
+              {
+                "format": "email"
+              },
+              {
+                "pattern": "^\\+[1-9][0-9]{6,14}$"
+              }
+            ],
+            "type": "string",
+            "x-wire-normalizers": [
+              "trim"
+            ]
+          },
+          "tags": {
+            "items": {
+              "maxLength": 24,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string",
+              "x-wire-normalizers": [
+                "trim",
+                "lowercase"
+              ]
+            },
+            "maxItems": 5,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "handle",
+          "fullName",
+          "reachAt",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "ErrorView": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/FieldViolation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "reason",
+          "violations"
+        ],
+        "type": "object"
+      },
+      "OkView": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "WireErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/WireViolation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "WireViolation": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "reason"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "contacts",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/contacts": {
+      "get": {
+        "operationId": "list_contacts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListView"
+                }
+              }
+            },
+            "description": "ContactListView"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_contact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            },
+            "description": "ContactView"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WireErrorResponse"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        }
+      }
+    },
+    "/api/contacts/{id}": {
+      "delete": {
+        "operationId": "delete_contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkView"
+                }
+              }
+            },
+            "description": "OkView"
+          }
+        }
+      }
+    }
+  }
+}

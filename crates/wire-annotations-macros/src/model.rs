@@ -1,17 +1,31 @@
-use heck::ToLowerCamelCase;
+use heck::{
+    ToKebabCase, ToLowerCamelCase, ToShoutyKebabCase, ToShoutySnakeCase, ToSnakeCase,
+    ToUpperCamelCase,
+};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::parse::Parser;
 use syn::{
-    parse2, spanned::Spanned, Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, Lit,
-    Meta, Result, Type,
+    parse2, spanned::Spanned, Attribute, Data, DeriveInput, Error, Expr, Fields, Ident, Lit, Meta,
+    Path, Result, Type,
 };
 
-fn parse_metas(tokens: TokenStream) -> Result<syn::punctuated::Punctuated<Meta, syn::Token![,]>> {
+pub(crate) fn attr_path_is(attr: &Attribute, name: &str) -> bool {
+    attr.path()
+        .segments
+        .last()
+        .is_some_and(|seg| seg.ident == name)
+}
+
+pub(crate) fn parse_metas(
+    tokens: TokenStream,
+) -> Result<syn::punctuated::Punctuated<Meta, syn::Token![,]>> {
     syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated.parse2(tokens)
 }
 
-fn parse_exprs(tokens: TokenStream) -> Result<syn::punctuated::Punctuated<Expr, syn::Token![,]>> {
+fn parse_exprs(
+    tokens: TokenStream,
+) -> Result<syn::punctuated::Punctuated<Expr, syn::Token![,]>> {
     syn::punctuated::Punctuated::<Expr, syn::Token![,]>::parse_terminated.parse2(tokens)
 }
 
@@ -21,7 +35,33 @@ fn parse_lit_strs(
     syn::punctuated::Punctuated::<syn::LitStr, syn::Token![,]>::parse_terminated.parse2(tokens)
 }
 
-use crate::attr_path_is;
+pub(crate) fn resolve_crate_path(attrs: &[Attribute]) -> Result<Path> {
+    for attr in attrs {
+        if !attr_path_is(attr, "wire") {
+            continue;
+        }
+        let metas = attr.parse_args_with(
+            syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
+        )?;
+        for meta in metas {
+            if let Meta::NameValue(nv) = meta {
+                if nv.path.is_ident("crate") {
+                    if let Some(s) = lit_str(&nv.value) {
+                        return syn::parse_str::<Path>(&s);
+                    }
+                    if let Expr::Path(p) = nv.value {
+                        return Ok(p.path);
+                    }
+                    return Err(Error::new_spanned(
+                        nv.value,
+                        "expected crate path string or path",
+                    ));
+                }
+            }
+        }
+    }
+    syn::parse_str::<Path>(super::DEFAULT_CRATE)
+}
 
 fn lit_str(expr: &Expr) -> Option<String> {
     match expr {
@@ -54,6 +94,11 @@ fn lit_float(expr: &Expr) -> Option<f64> {
         Expr::Lit(syn::ExprLit {
             lit: Lit::Int(i), ..
         }) => i.base10_parse::<i64>().ok().map(|v| v as f64),
+        Expr::Unary(syn::ExprUnary {
+            op: syn::UnOp::Neg(_),
+            expr,
+            ..
+        }) => lit_float(expr).map(|v| -v),
         _ => None,
     }
 }
@@ -62,7 +107,7 @@ fn type_name_string(ty: &syn::Type) -> String {
     quote!(#ty).to_string().replace(' ', "")
 }
 
-fn is_option(ty: &syn::Type) -> bool {
+pub(crate) fn is_option(ty: &syn::Type) -> bool {
     matches!(
         ty,
         syn::Type::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "Option")
@@ -75,29 +120,120 @@ fn field_ident(index: usize, ident: Option<&Ident>) -> Ident {
         .unwrap_or_else(|| format_ident!("field_{index}"))
 }
 
+#[derive(Clone, Copy, Default)]
+enum RenameRule {
+    #[default]
+    None,
+    LowerCase,
+    UpperCase,
+    PascalCase,
+    CamelCase,
+    SnakeCase,
+    ScreamingSnakeCase,
+    KebabCase,
+    ScreamingKebabCase,
+}
+
+impl RenameRule {
+    fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "lowercase" => Some(Self::LowerCase),
+            "UPPERCASE" => Some(Self::UpperCase),
+            "PascalCase" => Some(Self::PascalCase),
+            "camelCase" => Some(Self::CamelCase),
+            "snake_case" => Some(Self::SnakeCase),
+            "SCREAMING_SNAKE_CASE" => Some(Self::ScreamingSnakeCase),
+            "kebab-case" => Some(Self::KebabCase),
+            "SCREAMING-KEBAB-CASE" => Some(Self::ScreamingKebabCase),
+            _ => None,
+        }
+    }
+
+    fn apply_field(self, ident: &str) -> String {
+        match self {
+            Self::None => ident.to_string(),
+            Self::LowerCase => ident.to_ascii_lowercase(),
+            Self::UpperCase => ident.to_ascii_uppercase(),
+            Self::PascalCase => ident.to_upper_camel_case(),
+            Self::CamelCase => ident.to_lower_camel_case(),
+            Self::SnakeCase => ident.to_snake_case(),
+            Self::ScreamingSnakeCase => ident.to_shouty_snake_case(),
+            Self::KebabCase => ident.to_kebab_case(),
+            Self::ScreamingKebabCase => ident.to_shouty_kebab_case(),
+        }
+    }
+
+    fn apply_variant(self, ident: &str) -> String {
+        self.apply_field(ident)
+    }
+}
+
+#[derive(Default)]
+struct SerdeAttrs {
+    rename: Option<String>,
+    rename_all: RenameRule,
+    tag: Option<String>,
+}
+
+fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
+    let mut out = SerdeAttrs::default();
+    for attr in attrs {
+        if !attr_path_is(attr, "serde") {
+            continue;
+        }
+        let Ok(metas) = attr.parse_args_with(
+            syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
+        ) else {
+            continue;
+        };
+        for meta in metas {
+            if let Meta::NameValue(nv) = meta {
+                if nv.path.is_ident("rename") {
+                    if let Some(s) = lit_str(&nv.value) {
+                        out.rename = Some(s);
+                    }
+                } else if nv.path.is_ident("rename_all") {
+                    if let Some(s) = lit_str(&nv.value) {
+                        if let Some(rule) = RenameRule::from_str(&s) {
+                            out.rename_all = rule;
+                        }
+                    }
+                } else if nv.path.is_ident("tag") {
+                    if let Some(s) = lit_str(&nv.value) {
+                        out.tag = Some(s);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 pub fn expand(input: DeriveInput) -> Result<TokenStream> {
+    let krate = resolve_crate_path(&input.attrs)?;
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let constraints = parse_constraints(&input.attrs)?;
+    let container_serde = parse_serde_attrs(&input.attrs);
 
     match &input.data {
         Data::Struct(data) => {
-            let fields = named_fields(&data.fields)?;
-            let norm = normalize_fields(&fields);
-            let validate = validate_fields(&fields, &constraints)?;
-            let schema = struct_schema(name, &fields, &constraints)?;
+            let fields = collect_fields(&data.fields, container_serde.rename_all)?;
+            let norm = normalize_fields(&fields, &krate);
+            let validate = validate_fields(&fields, &constraints, &krate)?;
+            let schema = struct_schema(name, &fields, &constraints, &krate)?;
             Ok(quote! {
-                impl #impl_generics ::wire_annotations::Normalize for #name #ty_generics #where_clause {
+                impl #impl_generics #krate::Normalize for #name #ty_generics #where_clause {
                     fn normalize(&mut self) {
                         #norm
                     }
                 }
 
-                impl #impl_generics ::wire_annotations::Validate for #name #ty_generics #where_clause {
+                impl #impl_generics #krate::Validate for #name #ty_generics #where_clause {
                     fn validate_with(
                         &self,
-                        ctx: &::wire_annotations::ValidationContext,
-                    ) -> ::core::result::Result<(), ::std::vec::Vec<::wire_annotations::FieldViolation>> {
+                        ctx: &#krate::ValidationContext,
+                    ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
                         let mut __violations = ::std::vec::Vec::new();
                         #validate
                         if __violations.is_empty() {
@@ -108,8 +244,8 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
                     }
                 }
 
-                impl #impl_generics ::wire_annotations::DescribeModel for #name #ty_generics #where_clause {
-                    fn model_schema() -> ::wire_annotations::ModelSchema {
+                impl #impl_generics #krate::DescribeModel for #name #ty_generics #where_clause {
+                    fn model_schema() -> #krate::ModelSchema {
                         #schema
                     }
                 }
@@ -119,81 +255,205 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
             let mut norm_arms = Vec::new();
             let mut validate_arms = Vec::new();
             let mut command_specs = Vec::new();
+            let mut variant_schemas = Vec::new();
+            let mut reply_assertions = Vec::new();
             let mut is_command_enum = false;
 
             for variant in &data.variants {
                 let vname = &variant.ident;
-                let fields = named_fields(&variant.fields)?;
+                let variant_serde = parse_serde_attrs(&variant.attrs);
+                let wire_vname = variant_serde
+                    .rename
+                    .unwrap_or_else(|| container_serde.rename_all.apply_variant(&vname.to_string()));
                 let reply = parse_reply(&variant.attrs)?;
                 if reply.is_some() {
                     is_command_enum = true;
                 }
+                let variant_constraints = parse_constraints(&variant.attrs)?;
 
-                let field_idents: Vec<_> = fields
-                    .iter()
-                    .enumerate()
-                    .map(|(i, f)| field_ident(i, f.ident.as_ref()))
-                    .collect();
-
-                let norm_body = normalize_binding_fields(&fields, &field_idents);
-                let validate_body = validate_binding_fields(&fields, &field_idents)?;
-
-                if field_idents.is_empty() {
-                    norm_arms.push(quote! { Self::#vname => {} });
-                    validate_arms.push(quote! { Self::#vname => {} });
-                } else {
-                    norm_arms.push(quote! {
-                        Self::#vname { #(ref mut #field_idents),* } => {
-                            #norm_body
+                match &variant.fields {
+                    Fields::Unit => {
+                        norm_arms.push(quote! { Self::#vname => {} });
+                        let vconstraint_checks =
+                            variant_constraint_tokens(&variant_constraints, &krate)?;
+                        validate_arms.push(quote! { Self::#vname => { #vconstraint_checks } });
+                        if let Some(reply_path) = reply {
+                            let reply_name = reply_short_name(&reply_path);
+                            reply_assertions.push(reply_assert_tokens(&reply_path, &krate));
+                            command_specs.push(quote! {
+                                #krate::CommandSpec {
+                                    name: #wire_vname.to_string(),
+                                    reply: #reply_name.to_string(),
+                                    fields: ::std::vec::Vec::new(),
+                                    invariants: ::std::vec::Vec::new(),
+                                }
+                            });
+                        } else {
+                            variant_schemas.push(quote! {
+                                #krate::VariantSchema {
+                                    name: #wire_vname.to_string(),
+                                    fields: ::std::vec::Vec::new(),
+                                    invariants: ::std::vec::Vec::new(),
+                                }
+                            });
                         }
-                    });
-                    validate_arms.push(quote! {
-                        Self::#vname { #(ref #field_idents),* } => {
-                            #validate_body
-                        }
-                    });
-                }
+                    }
+                    Fields::Named(_) => {
+                        let fields = collect_fields(&variant.fields, variant_serde.rename_all)?;
+                        let field_idents: Vec<_> = fields
+                            .iter()
+                            .enumerate()
+                            .map(|(i, f)| field_ident(i, f.ident.as_ref()))
+                            .collect();
 
-                if let Some(reply) = reply {
-                    let wire_name = vname.to_string().to_lower_camel_case();
-                    let field_schemas = field_schema_tokens(&fields)?;
-                    let invariants = field_invariant_tokens(&fields)?;
-                    command_specs.push(quote! {
-                        ::wire_annotations::CommandSpec {
-                            name: #wire_name.to_string(),
-                            reply: #reply.to_string(),
-                            fields: vec![#(#field_schemas),*],
-                            invariants: {
-                                let mut __inv = vec![#(#invariants),*];
-                                __inv
-                            },
+                        let norm_body = normalize_binding_fields(&fields, &field_idents, &krate);
+                        let validate_body = validate_binding_fields(&fields, &field_idents, &krate)?;
+                        let vconstraint_checks =
+                            variant_constraint_tokens(&variant_constraints, &krate)?;
+
+                        norm_arms.push(quote! {
+                            Self::#vname { #(ref mut #field_idents),* } => {
+                                #norm_body
+                            }
+                        });
+                        validate_arms.push(quote! {
+                            Self::#vname { #(ref #field_idents),* } => {
+                                #validate_body
+                                #vconstraint_checks
+                            }
+                        });
+
+                        let field_schemas = field_schema_tokens(&fields, &krate)?;
+                        let mut invariants = field_invariant_tokens(&fields, &krate)?;
+                        invariants.extend(constraint_spec_tokens(&variant_constraints, &krate));
+
+                        if let Some(reply_path) = reply {
+                            let reply_name = reply_short_name(&reply_path);
+                            reply_assertions.push(reply_assert_tokens(&reply_path, &krate));
+                            command_specs.push(quote! {
+                                #krate::CommandSpec {
+                                    name: #wire_vname.to_string(),
+                                    reply: #reply_name.to_string(),
+                                    fields: vec![#(#field_schemas),*],
+                                    invariants: {
+                                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                                        #(#invariants)*
+                                        __inv
+                                    },
+                                }
+                            });
+                        } else {
+                            variant_schemas.push(quote! {
+                                #krate::VariantSchema {
+                                    name: #wire_vname.to_string(),
+                                    fields: vec![#(#field_schemas),*],
+                                    invariants: {
+                                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                                        #(#invariants)*
+                                        __inv
+                                    },
+                                }
+                            });
                         }
-                    });
+                    }
+                    Fields::Unnamed(unnamed) => {
+                        let fields = collect_unnamed_fields(unnamed)?;
+                        let field_idents: Vec<_> = (0..fields.len())
+                            .map(|i| format_ident!("__f{i}"))
+                            .collect();
+                        let norm_body = normalize_binding_fields(&fields, &field_idents, &krate);
+                        let validate_body =
+                            validate_binding_fields(&fields, &field_idents, &krate)?;
+                        norm_arms.push(quote! {
+                            Self::#vname(#(ref mut #field_idents),*) => {
+                                #norm_body
+                            }
+                        });
+                        validate_arms.push(quote! {
+                            Self::#vname(#(ref #field_idents),*) => {
+                                #validate_body
+                            }
+                        });
+                        let field_schemas = field_schema_tokens(&fields, &krate)?;
+                        let invariants = field_invariant_tokens(&fields, &krate)?;
+                        if let Some(reply_path) = reply {
+                            let reply_name = reply_short_name(&reply_path);
+                            reply_assertions.push(reply_assert_tokens(&reply_path, &krate));
+                            command_specs.push(quote! {
+                                #krate::CommandSpec {
+                                    name: #wire_vname.to_string(),
+                                    reply: #reply_name.to_string(),
+                                    fields: vec![#(#field_schemas),*],
+                                    invariants: {
+                                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                                        #(#invariants)*
+                                        __inv
+                                    },
+                                }
+                            });
+                        } else {
+                            variant_schemas.push(quote! {
+                                #krate::VariantSchema {
+                                    name: #wire_vname.to_string(),
+                                    fields: vec![#(#field_schemas),*],
+                                    invariants: {
+                                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                                        #(#invariants)*
+                                        __inv
+                                    },
+                                }
+                            });
+                        }
+                    }
                 }
             }
 
-            let constraint_checks = constraint_tokens(&constraints)?;
+            let constraint_checks = constraint_tokens(&constraints, &krate)?;
+            let enum_constraint_specs = constraint_spec_tokens(&constraints, &krate);
+            let tag_expr = match &container_serde.tag {
+                Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
+                None => quote! { ::core::option::Option::None },
+            };
             let schema = if is_command_enum {
                 quote! {
-                    ::wire_annotations::ModelSchema::command_enum(
-                        stringify!(#name),
-                        vec![#(#command_specs),*],
-                    )
+                    {
+                        let mut __schema = #krate::ModelSchema::command_enum(
+                            stringify!(#name),
+                            vec![#(#command_specs),*],
+                        );
+                        __schema.tag = #tag_expr;
+                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                        #(#enum_constraint_specs)*
+                        __schema.invariants.extend(__inv);
+                        __schema
+                    }
                 }
             } else {
                 quote! {
-                    ::wire_annotations::ModelSchema {
-                        name: stringify!(#name).to_string(),
-                        kind: ::wire_annotations::ModelKind::Enum,
-                        fields: ::std::vec::Vec::new(),
-                        invariants: ::std::vec::Vec::new(),
-                        commands: ::std::vec::Vec::new(),
+                    {
+                        let __variants = vec![#(#variant_schemas),*];
+                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = __variants
+                            .iter()
+                            .flat_map(|v| v.invariants.iter().cloned())
+                            .collect();
+                        #(#enum_constraint_specs)*
+                        #krate::ModelSchema {
+                            name: stringify!(#name).to_string(),
+                            kind: #krate::ModelKind::Enum,
+                            tag: #tag_expr,
+                            fields: ::std::vec::Vec::new(),
+                            invariants: __inv,
+                            variants: __variants,
+                            commands: ::std::vec::Vec::new(),
+                        }
                     }
                 }
             };
 
             Ok(quote! {
-                impl #impl_generics ::wire_annotations::Normalize for #name #ty_generics #where_clause {
+                #(#reply_assertions)*
+
+                impl #impl_generics #krate::Normalize for #name #ty_generics #where_clause {
                     fn normalize(&mut self) {
                         match self {
                             #(#norm_arms),*
@@ -201,11 +461,11 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
                     }
                 }
 
-                impl #impl_generics ::wire_annotations::Validate for #name #ty_generics #where_clause {
+                impl #impl_generics #krate::Validate for #name #ty_generics #where_clause {
                     fn validate_with(
                         &self,
-                        ctx: &::wire_annotations::ValidationContext,
-                    ) -> ::core::result::Result<(), ::std::vec::Vec<::wire_annotations::FieldViolation>> {
+                        ctx: &#krate::ValidationContext,
+                    ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldViolation>> {
                         let mut __violations = ::std::vec::Vec::new();
                         match self {
                             #(#validate_arms),*
@@ -219,8 +479,8 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
                     }
                 }
 
-                impl #impl_generics ::wire_annotations::DescribeModel for #name #ty_generics #where_clause {
-                    fn model_schema() -> ::wire_annotations::ModelSchema {
+                impl #impl_generics #krate::DescribeModel for #name #ty_generics #where_clause {
+                    fn model_schema() -> #krate::ModelSchema {
                         #schema
                     }
                 }
@@ -230,24 +490,27 @@ pub fn expand(input: DeriveInput) -> Result<TokenStream> {
     }
 }
 
-struct FieldInfo {
-    ident: Option<Ident>,
-    ty: Type,
-    norms: Vec<Norm>,
-    checks: Vec<Check>,
+pub(crate) struct FieldInfo {
+    pub ident: Option<Ident>,
+    pub wire_name: String,
+    pub ty: Type,
+    pub norms: Vec<Norm>,
+    pub checks: Vec<Check>,
 }
 
 #[derive(Clone)]
-enum Norm {
+pub(crate) enum Norm {
     Trim,
     Lowercase,
     Uppercase,
     StripWhitespace,
     Clamp { min: f64, max: f64 },
+    With(Box<Expr>),
+    Rule(Path),
 }
 
 #[derive(Clone)]
-enum Check {
+pub(crate) enum Check {
     String {
         min: Option<usize>,
         max: Option<usize>,
@@ -262,6 +525,10 @@ enum Check {
     OneOf(Vec<String>),
     Email,
     Phone { locale: Option<PhoneLocale> },
+    Uuid,
+    Url { require_https: bool },
+    Slug,
+    Charset(String),
     Number {
         min: Option<f64>,
         max: Option<f64>,
@@ -285,13 +552,31 @@ enum Check {
         max: Option<usize>,
         unique: bool,
     },
+    Each {
+        norms: Vec<Norm>,
+        checks: Vec<Check>,
+    },
+    Keys {
+        checks: Vec<Check>,
+    },
+    Values {
+        norms: Vec<Norm>,
+        checks: Vec<Check>,
+    },
+    Any(Vec<Check>),
+    Not(Box<Check>),
     Nested,
     BoolIsTrue,
-    Rule(Ident),
+    Rule(Path),
+    With {
+        func: Box<Expr>,
+        code: String,
+        reason: String,
+    },
 }
 
 #[derive(Clone)]
-enum PhoneLocale {
+pub(crate) enum PhoneLocale {
     Static(String),
     Field(Ident),
 }
@@ -303,14 +588,21 @@ struct Constraint {
     reason: String,
 }
 
-fn named_fields(fields: &Fields) -> Result<Vec<FieldInfo>> {
+fn collect_fields(fields: &Fields, container_rename: RenameRule) -> Result<Vec<FieldInfo>> {
     match fields {
         Fields::Named(named) => named
             .named
             .iter()
             .map(|f| {
+                let ident = f.ident.clone();
+                let rust_name = ident.as_ref().map(|i| i.to_string()).unwrap_or_default();
+                let f_serde = parse_serde_attrs(&f.attrs);
+                let wire_name = f_serde
+                    .rename
+                    .unwrap_or_else(|| container_rename.apply_field(&rust_name));
                 Ok(FieldInfo {
-                    ident: f.ident.clone(),
+                    ident,
+                    wire_name,
                     ty: f.ty.clone(),
                     norms: parse_norms(&f.attrs)?,
                     checks: parse_checks(&f.attrs)?,
@@ -325,66 +617,106 @@ fn named_fields(fields: &Fields) -> Result<Vec<FieldInfo>> {
     }
 }
 
-fn parse_norms(attrs: &[Attribute]) -> Result<Vec<Norm>> {
+fn collect_unnamed_fields(fields: &syn::FieldsUnnamed) -> Result<Vec<FieldInfo>> {
+    fields
+        .unnamed
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            Ok(FieldInfo {
+                ident: None,
+                wire_name: format!("field_{i}"),
+                ty: f.ty.clone(),
+                norms: parse_norms(&f.attrs)?,
+                checks: parse_checks(&f.attrs)?,
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn parse_norms(attrs: &[Attribute]) -> Result<Vec<Norm>> {
     let mut out = Vec::new();
     for attr in attrs {
         if !attr_path_is(attr, "norm") {
             continue;
         }
-        let meta = attr.parse_args_with(syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated)?;
-        for item in meta {
-            match item {
-                Meta::Path(path) if path.is_ident("trim") => out.push(Norm::Trim),
-                Meta::Path(path) if path.is_ident("lowercase") => out.push(Norm::Lowercase),
-                Meta::Path(path) if path.is_ident("uppercase") => out.push(Norm::Uppercase),
-                Meta::Path(path) if path.is_ident("strip_whitespace") => {
-                    out.push(Norm::StripWhitespace)
-                }
-                Meta::List(list) if list.path.is_ident("clamp") => {
-                    let args = parse_metas(list.tokens.clone())?;
-                    let mut min = None;
-                    let mut max = None;
-                    for arg in args {
-                        if let Meta::NameValue(nv) = arg {
-                            if nv.path.is_ident("min") {
-                                min = lit_float(&nv.value);
-                            } else if nv.path.is_ident("max") {
-                                max = lit_float(&nv.value);
-                            }
-                        }
-                    }
-                    out.push(Norm::Clamp {
-                        min: min.ok_or_else(|| Error::new(list.span(), "clamp needs min"))?,
-                        max: max.ok_or_else(|| Error::new(list.span(), "clamp needs max"))?,
-                    });
-                }
-                other => {
-                    return Err(Error::new_spanned(other, "unknown norm"));
-                }
-            }
+        let metas = attr.parse_args_with(
+            syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
+        )?;
+        for item in metas {
+            out.push(parse_one_norm(item)?);
         }
     }
     Ok(out)
 }
 
-fn parse_checks(attrs: &[Attribute]) -> Result<Vec<Check>> {
+pub(crate) fn parse_one_norm(item: Meta) -> Result<Norm> {
+    match item {
+        Meta::Path(path) if path.is_ident("trim") => Ok(Norm::Trim),
+        Meta::Path(path) if path.is_ident("lowercase") => Ok(Norm::Lowercase),
+        Meta::Path(path) if path.is_ident("uppercase") => Ok(Norm::Uppercase),
+        Meta::Path(path) if path.is_ident("strip_whitespace") => Ok(Norm::StripWhitespace),
+        Meta::List(list) if list.path.is_ident("clamp") => {
+            let args = parse_metas(list.tokens.clone())?;
+            let mut min = None;
+            let mut max = None;
+            for arg in args {
+                if let Meta::NameValue(nv) = arg {
+                    if nv.path.is_ident("min") {
+                        min = lit_float(&nv.value);
+                    } else if nv.path.is_ident("max") {
+                        max = lit_float(&nv.value);
+                    }
+                }
+            }
+            Ok(Norm::Clamp {
+                min: min.ok_or_else(|| Error::new(list.span(), "clamp needs min"))?,
+                max: max.ok_or_else(|| Error::new(list.span(), "clamp needs max"))?,
+            })
+        }
+        Meta::NameValue(nv) if nv.path.is_ident("with") => Ok(Norm::With(Box::new(nv.value))),
+        Meta::List(list) if list.path.is_ident("with") => {
+            let expr: Expr = parse2(list.tokens.clone())?;
+            Ok(Norm::With(Box::new(expr)))
+        }
+        Meta::NameValue(nv) if nv.path.is_ident("rule") => {
+            let Expr::Path(path) = nv.value else {
+                return Err(Error::new_spanned(nv.value, "rule expects a path"));
+            };
+            Ok(Norm::Rule(path.path))
+        }
+        other => Err(Error::new_spanned(other, "unknown norm")),
+    }
+}
+
+pub(crate) fn parse_checks(attrs: &[Attribute]) -> Result<Vec<Check>> {
     let mut out = Vec::new();
     for attr in attrs {
         if !attr_path_is(attr, "check") {
             continue;
         }
-        let meta = attr.parse_args_with(syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated)?;
-        for item in meta {
+        let metas = attr.parse_args_with(
+            syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
+        )?;
+        for item in metas {
             out.push(parse_one_check(item)?);
         }
     }
     Ok(out)
 }
 
-fn parse_one_check(meta: Meta) -> Result<Check> {
+pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
     match meta {
         Meta::Path(path) if path.is_ident("email") => Ok(Check::Email),
         Meta::Path(path) if path.is_ident("phone") => Ok(Check::Phone { locale: None }),
+        Meta::Path(path) if path.is_ident("uuid") => Ok(Check::Uuid),
+        Meta::Path(path) if path.is_ident("url") => Ok(Check::Url {
+            require_https: false,
+        }),
+        Meta::Path(path) if path.is_ident("https_url") => Ok(Check::Url {
+            require_https: true,
+        }),
+        Meta::Path(path) if path.is_ident("slug") => Ok(Check::Slug),
         Meta::Path(path) if path.is_ident("non_empty") => Ok(Check::NonEmpty),
         Meta::Path(path) if path.is_ident("ascii") => Ok(Check::Ascii),
         Meta::Path(path) if path.is_ident("alphanumeric") => Ok(Check::Alphanumeric),
@@ -393,6 +725,10 @@ fn parse_one_check(meta: Meta) -> Result<Check> {
         Meta::Path(path) if path.is_ident("non_negative") => Ok(Check::NonNegative),
         Meta::Path(path) if path.is_ident("finite") => Ok(Check::Finite),
         Meta::Path(path) if path.is_ident("nested") => Ok(Check::Nested),
+        Meta::List(list) if list.path.is_ident("charset") => {
+            let s = parse2::<syn::LitStr>(list.tokens.clone())?;
+            Ok(Check::Charset(s.value()))
+        }
         Meta::List(list) if list.path.is_ident("string") => {
             let args = parse_nv_list(&list.tokens)?;
             Ok(Check::String {
@@ -405,10 +741,8 @@ fn parse_one_check(meta: Meta) -> Result<Check> {
             let args = parse_nv_list(&list.tokens)?;
             let locale = if let Some(s) = args.str("locale") {
                 Some(PhoneLocale::Static(s))
-            } else if let Some(ident) = args.path_as_self_field("locale") {
-                Some(PhoneLocale::Field(ident))
             } else {
-                None
+                args.path_as_self_field("locale").map(PhoneLocale::Field)
             };
             Ok(Check::Phone { locale })
         }
@@ -449,6 +783,36 @@ fn parse_one_check(meta: Meta) -> Result<Check> {
                 unique: args.flag("unique"),
             })
         }
+        Meta::List(list) if list.path.is_ident("each") => {
+            let (norms, checks) = parse_pipeline_items(&list.tokens)?;
+            Ok(Check::Each { norms, checks })
+        }
+        Meta::List(list) if list.path.is_ident("keys") => {
+            let (norms, checks) = parse_pipeline_items(&list.tokens)?;
+            if !norms.is_empty() {
+                return Err(Error::new(list.span(), "keys(...) cannot contain norm(...)"));
+            }
+            Ok(Check::Keys { checks })
+        }
+        Meta::List(list) if list.path.is_ident("values") => {
+            let (norms, checks) = parse_pipeline_items(&list.tokens)?;
+            Ok(Check::Values { norms, checks })
+        }
+        Meta::List(list) if list.path.is_ident("any") => {
+            let metas = parse_metas(list.tokens.clone())?;
+            let mut branches = Vec::new();
+            for m in metas {
+                branches.push(parse_one_check(m)?);
+            }
+            if branches.is_empty() {
+                return Err(Error::new(list.span(), "any(...) needs at least one check"));
+            }
+            Ok(Check::Any(branches))
+        }
+        Meta::List(list) if list.path.is_ident("not") => {
+            let inner: Meta = parse2(list.tokens.clone())?;
+            Ok(Check::Not(Box::new(parse_one_check(inner)?)))
+        }
         Meta::List(list) if list.path.is_ident("bool") => {
             let inner = list.tokens.to_string();
             if inner.contains("is_true") {
@@ -473,15 +837,87 @@ fn parse_one_check(meta: Meta) -> Result<Check> {
             let Expr::Path(path) = &nv.value else {
                 return Err(Error::new_spanned(&nv.value, "rule expects a path"));
             };
-            let ident = path
-                .path
-                .get_ident()
-                .cloned()
-                .ok_or_else(|| Error::new_spanned(path, "rule expects an ident"))?;
-            Ok(Check::Rule(ident))
+            Ok(Check::Rule(path.path.clone()))
         }
+        Meta::List(list) if list.path.is_ident("rule") => {
+            let path: Path = parse2(list.tokens.clone())?;
+            Ok(Check::Rule(path))
+        }
+        Meta::NameValue(nv) if nv.path.is_ident("with") => Ok(Check::With {
+            func: Box::new(nv.value),
+            code: "CUSTOM_CHECK".to_string(),
+            reason: "custom check failed".to_string(),
+        }),
+        Meta::List(list) if list.path.is_ident("with") => parse_with_check(&list, &list.tokens),
+        Meta::List(list) if list.path.is_ident("refine") => parse_with_check(&list, &list.tokens),
         other => Err(Error::new_spanned(other, "unknown check")),
     }
+}
+
+pub(crate) fn parse_pipeline_items(tokens: &TokenStream) -> Result<(Vec<Norm>, Vec<Check>)> {
+    let metas = parse_metas(tokens.clone())?;
+    let mut norms = Vec::new();
+    let mut checks = Vec::new();
+    for item in metas {
+        match item {
+            Meta::List(list) if list.path.is_ident("norm") => {
+                let inner = parse_metas(list.tokens.clone())?;
+                for n in inner {
+                    norms.push(parse_one_norm(n)?);
+                }
+            }
+            Meta::List(list) if list.path.is_ident("check") => {
+                let inner = parse_metas(list.tokens.clone())?;
+                for c in inner {
+                    checks.push(parse_one_check(c)?);
+                }
+            }
+            other => {
+                checks.push(parse_one_check(other)?);
+            }
+        }
+    }
+    Ok((norms, checks))
+}
+
+fn parse_with_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check> {
+    let exprs = parse_exprs(tokens.clone())?;
+    let mut func: Option<Expr> = None;
+    let mut code = "CUSTOM_CHECK".to_string();
+    let mut reason = "custom check failed".to_string();
+    for (idx, item) in exprs.into_iter().enumerate() {
+        if idx == 0 {
+            func = Some(item);
+            continue;
+        }
+        if let Expr::Assign(assign) = item {
+            let key = match &*assign.left {
+                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                _ => None,
+            };
+            let val = lit_str(&assign.right)
+                .ok_or_else(|| Error::new_spanned(&assign.right, "expected string literal"))?;
+            match key.as_deref() {
+                Some("code") => code = val,
+                Some("reason") => reason = val,
+                Some(other) => {
+                    return Err(Error::new_spanned(
+                        assign,
+                        format!("unknown with key {other}"),
+                    ))
+                }
+                None => return Err(Error::new_spanned(assign.left, "expected code or reason")),
+            }
+        } else {
+            return Err(Error::new_spanned(item, "expected code = ... or reason = ..."));
+        }
+    }
+    let func = func.ok_or_else(|| Error::new_spanned(list, "with(...) needs a function or closure"))?;
+    Ok(Check::With {
+        func: Box::new(func),
+        code,
+        reason,
+    })
 }
 
 struct NvArgs {
@@ -513,19 +949,16 @@ impl NvArgs {
     }
     fn flag(&self, key: &str) -> bool {
         self.flags.iter().any(|f| f == key)
-            || self
-                .items
-                .iter()
-                .any(|(k, e)| {
-                    k == key
-                        && matches!(
-                            e,
-                            Expr::Lit(syn::ExprLit {
-                                lit: Lit::Bool(b),
-                                ..
-                            }) if b.value()
-                        )
-                })
+            || self.items.iter().any(|(k, e)| {
+                k == key
+                    && matches!(
+                        e,
+                        Expr::Lit(syn::ExprLit {
+                            lit: Lit::Bool(b),
+                            ..
+                        }) if b.value()
+                    )
+            })
     }
     fn path_as_self_field(&self, key: &str) -> Option<Ident> {
         self.items.iter().find(|(k, _)| k == key).and_then(|(_, e)| {
@@ -574,19 +1007,15 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
         if !attr_path_is(attr, "constraint") {
             continue;
         }
-        // #[constraint(self.a > self.b, code = "...", field = "...", reason = "...")]
         let tokens = attr.meta.require_list()?.tokens.clone();
         let mut expr: Option<Expr> = None;
         let mut code = "CONSTRAINT".to_string();
         let mut field = "body".to_string();
         let mut reason = "constraint failed".to_string();
 
-        // Split on top-level commas carefully by parsing Expr then Meta leftovers is hard.
-        // Parse as: first tokens until a top-level `code`/`field`/`reason` name-value.
         let punct = parse_exprs(tokens)?;
         for (index, item) in punct.into_iter().enumerate() {
             if index == 0 {
-                // Could be the boolean expr, or already a name=value if written oddly.
                 if let Expr::Assign(assign) = &item {
                     if let Expr::Path(path) = &*assign.left {
                         if path.path.is_ident("code") {
@@ -639,228 +1068,310 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
     Ok(out)
 }
 
-fn parse_reply(attrs: &[Attribute]) -> Result<Option<String>> {
+fn parse_reply(attrs: &[Attribute]) -> Result<Option<Path>> {
     for attr in attrs {
         if !attr_path_is(attr, "reply") {
             continue;
         }
-        // #[reply(EmojiAck)] or #[wire::reply(EmojiAck)]
         if let Meta::List(list) = &attr.meta {
-            let path: syn::Path = parse2(list.tokens.clone())?;
-            return Ok(Some(
-                path.segments
-                    .last()
-                    .map(|s| s.ident.to_string())
-                    .unwrap_or_else(|| path.to_token_stream_string()),
-            ));
+            let path: Path = parse2(list.tokens.clone())?;
+            return Ok(Some(path));
         }
         if let Meta::Path(path) = &attr.meta {
-            return Ok(Some(
-                path.get_ident()
-                    .map(|i| i.to_string())
-                    .unwrap_or_else(|| quote!(#path).to_string()),
-            ));
+            return Ok(Some(path.clone()));
         }
     }
     Ok(None)
 }
 
-trait ToTokenStreamString {
-    fn to_token_stream_string(&self) -> String;
+fn reply_short_name(path: &Path) -> String {
+    path.segments
+        .last()
+        .map(|s| s.ident.to_string())
+        .unwrap_or_else(|| quote!(#path).to_string().replace(' ', ""))
 }
-impl ToTokenStreamString for syn::Path {
-    fn to_token_stream_string(&self) -> String {
-        quote!(#self).to_string().replace(' ', "")
+
+fn reply_assert_tokens(path: &Path, krate: &Path) -> TokenStream {
+    quote! {
+        const _: fn() = || {
+            fn __assert_reply<T: #krate::Normalize + #krate::Validate + #krate::DescribeModel + ::serde::Serialize>() {}
+            __assert_reply::<#path>();
+        };
     }
 }
 
-fn normalize_fields(fields: &[FieldInfo]) -> TokenStream {
+pub(crate) fn companion_path(path: &Path, suffix: &str) -> Path {
+    let mut out = path.clone();
+    if let Some(last) = out.segments.last_mut() {
+        last.ident = format_ident!("{}_{}", last.ident, suffix);
+    }
+    out
+}
+
+fn normalize_fields(fields: &[FieldInfo], krate: &Path) -> TokenStream {
     let mut stmts = Vec::new();
     for field in fields {
         let Some(ident) = &field.ident else { continue };
         stmts.push(normalize_value(
             quote! { self.#ident },
-            &field.ty,
+            is_option(&field.ty),
             &field.norms,
             &field.checks,
             false,
+            krate,
         ));
     }
     quote! { #(#stmts)* }
 }
 
-fn normalize_binding_fields(fields: &[FieldInfo], idents: &[Ident]) -> TokenStream {
+fn normalize_binding_fields(fields: &[FieldInfo], idents: &[Ident], krate: &Path) -> TokenStream {
     let mut stmts = Vec::new();
     for (field, ident) in fields.iter().zip(idents) {
-        // `ref mut ident` already yields `&mut T`.
         stmts.push(normalize_value(
             quote! { #ident },
-            &field.ty,
+            is_option(&field.ty),
             &field.norms,
             &field.checks,
             true,
+            krate,
         ));
     }
     quote! { #(#stmts)* }
 }
 
-fn normalize_value(
+pub(crate) fn normalize_value(
     access: TokenStream,
-    ty: &Type,
+    is_opt: bool,
     norms: &[Norm],
     checks: &[Check],
     already_mut_ref: bool,
+    krate: &Path,
 ) -> TokenStream {
     let mut stmts = Vec::new();
-    let is_opt = is_option(ty);
     let mut_place = if already_mut_ref {
         quote! { #access }
     } else {
         quote! { &mut #access }
     };
+
+    // 1. Run #[norm(...)] first (non-clamp, clamp, with, norm(rule = ...))
+    for norm in norms {
+        let stmt = norm_one_stmt(norm, &access, &mut_place, is_opt, already_mut_ref, krate);
+        stmts.push(stmt);
+    }
+
+    // 2. Run rule normalizers referenced from #[check(rule = ...)]
     for check in checks {
-        if let Check::Rule(ident) = check {
-            if is_option(ty) {
-                stmts.push(quote! {
-                    if let Some(ref mut __rule) = #mut_place {
-                        let _ = #ident(__rule);
-                    }
-                });
-            } else {
-                stmts.push(quote! {
-                    let _ = #ident(#mut_place);
-                });
-            }
-        }
-    }
-    for norm in norms {
-        if matches!(norm, Norm::Clamp { .. }) {
-            continue;
-        }
-        let call = match norm {
-            Norm::Trim => quote! { ::wire_annotations::trim(__v) },
-            Norm::Lowercase => quote! { ::wire_annotations::lowercase(__v) },
-            Norm::Uppercase => quote! { ::wire_annotations::uppercase(__v) },
-            Norm::StripWhitespace => quote! { ::wire_annotations::strip_whitespace(__v) },
-            Norm::Clamp { .. } => unreachable!(),
-        };
-        if is_opt {
-            if already_mut_ref {
-                stmts.push(quote! {
-                    if let Some(ref mut __v) = *#access {
-                        #call;
-                    }
-                });
-            } else {
-                stmts.push(quote! {
-                    if let Some(ref mut __v) = #access {
-                        #call;
-                    }
-                });
-            }
-        } else {
-            stmts.push(quote! {
-                {
-                    let __v = #mut_place;
-                    #call;
-                }
-            });
-        }
-    }
-    for norm in norms {
-        if let Norm::Clamp { min, max } = norm {
-            let min_i = *min as i64;
-            let max_i = *max as i64;
+        if let Check::Rule(path) = check {
+            let norm_fn = companion_path(path, "wire_norm");
             if is_opt {
-                if already_mut_ref {
-                    stmts.push(quote! {
-                        if let Some(ref mut __v) = *#access {
-                            ::wire_annotations::clamp_i64(__v, #min_i, #max_i);
-                        }
-                    });
+                let inner = if already_mut_ref {
+                    quote! { *#access }
                 } else {
-                    stmts.push(quote! {
-                        if let Some(ref mut __v) = #access {
-                            ::wire_annotations::clamp_i64(__v, #min_i, #max_i);
-                        }
-                    });
-                }
+                    quote! { #access }
+                };
+                stmts.push(quote! {
+                    if let Some(ref mut __rule) = #inner {
+                        #norm_fn(__rule);
+                    }
+                });
             } else {
                 stmts.push(quote! {
-                    ::wire_annotations::clamp_i64(#mut_place, #min_i, #max_i);
+                    #norm_fn(&mut *#mut_place);
                 });
             }
         }
     }
-    if stmts.is_empty() {
-        return if already_mut_ref {
-            quote! {
-                {
-                    #[allow(unused_imports)]
-                    use ::wire_annotations::Normalize as _;
-                    (*#access).normalize();
+
+    // 3. Run element/value normalizers inside each(...) and values(...)
+    for check in checks {
+        match check {
+            Check::Each {
+                norms: elem_norms,
+                checks: elem_checks,
+            } => {
+                let elem_body = normalize_value(
+                    quote! { __elem },
+                    false,
+                    elem_norms,
+                    elem_checks,
+                    true,
+                    krate,
+                );
+                if !elem_body.is_empty() {
+                    if is_opt {
+                        let inner = if already_mut_ref {
+                            quote! { *#access }
+                        } else {
+                            quote! { #access }
+                        };
+                        stmts.push(quote! {
+                            if let Some(ref mut __list) = #inner {
+                                for __elem in __list.iter_mut() {
+                                    #elem_body
+                                }
+                            }
+                        });
+                    } else {
+                        stmts.push(quote! {
+                            for __elem in (#mut_place).iter_mut() {
+                                #elem_body
+                            }
+                        });
+                    }
                 }
             }
-        } else {
-            quote! {
-                {
-                    #[allow(unused_imports)]
-                    use ::wire_annotations::Normalize as _;
-                    (#access).normalize();
+            Check::Values {
+                norms: val_norms,
+                checks: val_checks,
+            } => {
+                let val_body = normalize_value(
+                    quote! { __val },
+                    false,
+                    val_norms,
+                    val_checks,
+                    true,
+                    krate,
+                );
+                if !val_body.is_empty() {
+                    if is_opt {
+                        let inner = if already_mut_ref {
+                            quote! { *#access }
+                        } else {
+                            quote! { #access }
+                        };
+                        stmts.push(quote! {
+                            if let Some(ref mut __map) = #inner {
+                                for (_, __val) in __map.iter_mut() {
+                                    #val_body
+                                }
+                            }
+                        });
+                    } else {
+                        stmts.push(quote! {
+                            for (_, __val) in (#mut_place).iter_mut() {
+                                #val_body
+                            }
+                        });
+                    }
                 }
             }
-        };
+            _ => {}
+        }
     }
+
+    // 4. Recurse into nested models
+    let has_nested = checks.iter().any(|c| matches!(c, Check::Nested));
+    if has_nested || stmts.is_empty() {
+        let target = if already_mut_ref {
+            quote! { (*#access) }
+        } else {
+            quote! { (#access) }
+        };
+        stmts.push(quote! {
+            {
+                #[allow(unused_imports)]
+                use #krate::Normalize as _;
+                #target.normalize();
+            }
+        });
+    }
+
     quote! { #(#stmts)* }
 }
 
-fn validate_fields(fields: &[FieldInfo], constraints: &[Constraint]) -> Result<TokenStream> {
+fn norm_one_stmt(
+    norm: &Norm,
+    access: &TokenStream,
+    mut_place: &TokenStream,
+    is_opt: bool,
+    already_mut_ref: bool,
+    krate: &Path,
+) -> TokenStream {
+    let call_on_v = match norm {
+        Norm::Trim => quote! { #krate::trim(__v); },
+        Norm::Lowercase => quote! { #krate::lowercase(__v); },
+        Norm::Uppercase => quote! { #krate::uppercase(__v); },
+        Norm::StripWhitespace => quote! { #krate::strip_whitespace(__v); },
+        Norm::Clamp { min, max } => quote! { #krate::ClampNum::clamp_in_place(__v, #min, #max); },
+        Norm::With(expr) => quote! { (#expr)(__v); },
+        Norm::Rule(path) => {
+            let norm_fn = companion_path(path, "wire_norm");
+            quote! { #norm_fn(__v); }
+        }
+    };
+    if is_opt {
+        let inner = if already_mut_ref {
+            quote! { *#access }
+        } else {
+            quote! { #access }
+        };
+        quote! {
+            if let Some(ref mut __v) = #inner {
+                #call_on_v
+            }
+        }
+    } else {
+        quote! {
+            {
+                let __v = &mut *#mut_place;
+                #call_on_v
+            }
+        }
+    }
+}
+
+fn validate_fields(fields: &[FieldInfo], constraints: &[Constraint], krate: &Path) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for field in fields {
         let Some(ident) = &field.ident else { continue };
-        let name = ident.to_string();
         stmts.push(validate_value(
             quote! { self.#ident },
-            &name,
-            &field.ty,
+            &field.wire_name,
+            is_option(&field.ty),
             &field.checks,
             Some(quote! { self }),
             false,
+            krate,
         )?);
     }
-    let constraint_checks = constraint_tokens(constraints)?;
+    let constraint_checks = constraint_tokens(constraints, krate)?;
     Ok(quote! {
         #(#stmts)*
         #constraint_checks
     })
 }
 
-fn validate_binding_fields(fields: &[FieldInfo], idents: &[Ident]) -> Result<TokenStream> {
+fn validate_binding_fields(
+    fields: &[FieldInfo],
+    idents: &[Ident],
+    krate: &Path,
+) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for (field, ident) in fields.iter().zip(idents) {
-        let name = ident.to_string();
         stmts.push(validate_value(
             quote! { #ident },
-            &name,
-            &field.ty,
+            &field.wire_name,
+            is_option(&field.ty),
             &field.checks,
             None,
             true,
+            krate,
         )?);
     }
     Ok(quote! { #(#stmts)* })
 }
 
-fn validate_value(
+pub(crate) fn validate_value(
     owned_access: TokenStream,
     field_name: &str,
-    ty: &Type,
+    is_opt: bool,
     checks: &[Check],
     self_access: Option<TokenStream>,
     already_ref: bool,
+    krate: &Path,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
-    let is_opt = is_option(ty);
     let place = if already_ref {
         quote! { #owned_access }
     } else {
@@ -869,7 +1380,14 @@ fn validate_value(
     for check in checks {
         if is_opt && !matches!(check, Check::Nested) {
             let inner = quote! { __v };
-            let check_stmt = check_tokens(check, field_name, &inner, self_access.as_ref())?;
+            let check_stmt = check_tokens(
+                check,
+                quote! { #field_name },
+                &inner,
+                self_access.as_ref(),
+                quote! { __violations },
+                krate,
+            )?;
             if already_ref {
                 stmts.push(quote! {
                     if let Some(ref __v) = *#owned_access {
@@ -886,28 +1404,39 @@ fn validate_value(
         } else if is_opt && matches!(check, Check::Nested) {
             let check_stmt = check_tokens(
                 check,
-                field_name,
+                quote! { #field_name },
                 &quote! { #owned_access },
                 self_access.as_ref(),
+                quote! { __violations },
+                krate,
             )?;
             stmts.push(check_stmt);
         } else {
-            let check_stmt = check_tokens(check, field_name, &place, self_access.as_ref())?;
+            let check_stmt = check_tokens(
+                check,
+                quote! { #field_name },
+                &place,
+                self_access.as_ref(),
+                quote! { __violations },
+                krate,
+            )?;
             stmts.push(check_stmt);
         }
     }
     Ok(quote! { #(#stmts)* })
 }
 
-fn check_tokens(
+pub(crate) fn check_tokens(
     check: &Check,
-    field: &str,
+    field_expr: TokenStream,
     access: &TokenStream,
     self_access: Option<&TokenStream>,
+    sink: TokenStream,
+    krate: &Path,
 ) -> Result<TokenStream> {
     let push = quote! {
         if let ::core::result::Result::Err(__e) = __r {
-            __violations.push(__e);
+            #sink.push(__e);
         }
     };
     Ok(match check {
@@ -915,58 +1444,58 @@ fn check_tokens(
             let min_t = opt_usize(*min);
             let max_t = opt_usize(*max);
             let unit_t = match unit.as_str() {
-                "bytes" => quote! { ::wire_annotations::LengthUnit::Bytes },
-                "utf16" => quote! { ::wire_annotations::LengthUnit::Utf16 },
-                _ => quote! { ::wire_annotations::LengthUnit::Chars },
+                "bytes" => quote! { #krate::LengthUnit::Bytes },
+                "utf16" => quote! { #krate::LengthUnit::Utf16 },
+                _ => quote! { #krate::LengthUnit::Chars },
             };
             quote! {
-                let __r = ::wire_annotations::string_len(#field, #access, #min_t, #max_t, #unit_t);
+                let __r = #krate::string_len(#field_expr, #access, #min_t, #max_t, #unit_t);
                 #push
             }
         }
         Check::NonEmpty => quote! {
-            let __r = ::wire_annotations::non_empty(#field, #access);
+            let __r = #krate::non_empty(#field_expr, #access);
             #push
         },
         Check::Ascii => quote! {
-            let __r = ::wire_annotations::ascii(#field, #access);
+            let __r = #krate::ascii(#field_expr, #access);
             #push
         },
         Check::Alphanumeric => quote! {
-            let __r = ::wire_annotations::alphanumeric(#field, #access);
+            let __r = #krate::alphanumeric(#field_expr, #access);
             #push
         },
         Check::Digits => quote! {
-            let __r = ::wire_annotations::digits(#field, #access);
+            let __r = #krate::digits(#field_expr, #access);
             #push
         },
         Check::StartsWith(prefix) => quote! {
-            let __r = ::wire_annotations::starts_with(#field, #access, #prefix);
+            let __r = #krate::starts_with(#field_expr, #access, #prefix);
             #push
         },
         Check::EndsWith(suffix) => quote! {
-            let __r = ::wire_annotations::ends_with(#field, #access, #suffix);
+            let __r = #krate::ends_with(#field_expr, #access, #suffix);
             #push
         },
         Check::OneOf(vals) => {
             let lits = vals;
             quote! {
-                let __r = ::wire_annotations::one_of(#field, #access, &[#(#lits),*]);
+                let __r = #krate::one_of(#field_expr, #access, &[#(#lits),*]);
                 #push
             }
         }
         Check::Email => quote! {
-            let __r = ::wire_annotations::check_email(#field, #access);
+            let __r = #krate::check_email(#field_expr, #access);
             #push
         },
         Check::Phone { locale: None } => quote! {
-            let __r = ::wire_annotations::check_phone_e164(#field, #access);
+            let __r = #krate::check_phone_e164(#field_expr, #access);
             #push
         },
         Check::Phone {
             locale: Some(PhoneLocale::Static(locale)),
         } => quote! {
-            let __r = ::wire_annotations::check_phone_locale(#field, #access, #locale);
+            let __r = #krate::check_phone_locale(#field_expr, #access, #locale);
             #push
         },
         Check::Phone {
@@ -979,10 +1508,26 @@ fn check_tokens(
                 )
             })?;
             quote! {
-                let __r = ::wire_annotations::check_phone_locale(#field, #access, &#base.#ident);
+                let __r = #krate::check_phone_locale(#field_expr, #access, &#base.#ident);
                 #push
             }
         }
+        Check::Uuid => quote! {
+            let __r = #krate::check_uuid(#field_expr, #access);
+            #push
+        },
+        Check::Url { require_https } => quote! {
+            let __r = #krate::check_url(#field_expr, #access, #require_https);
+            #push
+        },
+        Check::Slug => quote! {
+            let __r = #krate::check_slug(#field_expr, #access);
+            #push
+        },
+        Check::Charset(spec) => quote! {
+            let __r = #krate::check_charset(#field_expr, #access, #spec);
+            #push
+        },
         Check::Number {
             min,
             max,
@@ -990,34 +1535,34 @@ fn check_tokens(
             lt,
             multiple_of,
         } => {
-            let min_t = opt_i64(min.map(|v| v as i64));
-            let max_t = opt_i64(max.map(|v| v as i64));
-            let gt_t = opt_i64(gt.map(|v| v as i64));
-            let lt_t = opt_i64(lt.map(|v| v as i64));
+            let min_t = opt_f64(*min);
+            let max_t = opt_f64(*max);
+            let gt_t = opt_f64(*gt);
+            let lt_t = opt_f64(*lt);
             let mult = opt_i64(*multiple_of);
             quote! {
-                let __r = ::wire_annotations::number_i64(#field, (*#access) as i64, #min_t, #max_t, #gt_t, #lt_t, #mult);
+                let __r = #krate::NumericValue::check_bounds(*#access, #field_expr, #min_t, #max_t, #gt_t, #lt_t, #mult);
                 #push
             }
         }
         Check::Positive => quote! {
-            let __r = ::wire_annotations::positive_i64(#field, (*#access) as i64);
+            let __r = #krate::NumericValue::check_positive(*#access, #field_expr);
             #push
         },
         Check::NonNegative => quote! {
-            let __r = ::wire_annotations::non_negative_i64(#field, (*#access) as i64);
+            let __r = #krate::NumericValue::check_non_negative(*#access, #field_expr);
             #push
         },
         Check::Finite => quote! {
-            let __r = ::wire_annotations::finite_f64(#field, *#access);
+            let __r = #krate::NumericValue::check_finite(*#access, #field_expr);
             #push
         },
         Check::DateYmd => quote! {
-            let __r = ::wire_annotations::check_ymd(#field, #access).map(|_| ());
+            let __r = #krate::check_ymd(#field_expr, #access).map(|_| ());
             #push
         },
         Check::DateRfc3339 => quote! {
-            let __r = ::wire_annotations::check_rfc3339(#field, #access);
+            let __r = #krate::check_rfc3339(#field_expr, #access);
             #push
         },
         Check::TimestampMs {
@@ -1029,8 +1574,8 @@ fn check_tokens(
             let min_t = opt_i64(*min);
             let max_t = opt_i64(*max);
             quote! {
-                let __r = ::wire_annotations::timestamp_ms(
-                    #field, *#access, #min_t, #max_t, #after_now, #before_now, ctx,
+                let __r = #krate::timestamp_ms(
+                    #field_expr, *#access, #min_t, #max_t, #after_now, #before_now, ctx,
                 );
                 #push
             }
@@ -1040,53 +1585,166 @@ fn check_tokens(
             let max_t = opt_usize(*max);
             let unique_check = if *unique {
                 quote! {
-                    let __r = ::wire_annotations::list_unique_strings(#field, #access);
+                    let __r = #krate::list_unique(#field_expr, #access);
                     #push
                 }
             } else {
                 quote! {}
             };
             quote! {
-                let __r = ::wire_annotations::list_len(#field, #access, #min_t, #max_t);
+                let __r = #krate::list_len(#field_expr, #access, #min_t, #max_t);
                 #push
                 #unique_check
+            }
+        }
+        Check::Each { checks, .. } => {
+            let mut inner_stmts = Vec::new();
+            for c in checks {
+                inner_stmts.push(check_tokens(
+                    c,
+                    quote! { &__elem_field },
+                    &quote! { __item },
+                    self_access,
+                    sink.clone(),
+                    krate,
+                )?);
+            }
+            quote! {
+                for (__idx, __item) in (#access).iter().enumerate() {
+                    let __elem_field = ::std::format!("{}[{__idx}]", #field_expr);
+                    #(#inner_stmts)*
+                }
+            }
+        }
+        Check::Keys { checks } => {
+            let mut inner_stmts = Vec::new();
+            for c in checks {
+                inner_stmts.push(check_tokens(
+                    c,
+                    quote! { &__key_field },
+                    &quote! { __k },
+                    self_access,
+                    sink.clone(),
+                    krate,
+                )?);
+            }
+            quote! {
+                for (__k, _) in (#access).iter() {
+                    let __key_field = ::std::format!("{}.{__k}", #field_expr);
+                    #(#inner_stmts)*
+                }
+            }
+        }
+        Check::Values { checks, .. } => {
+            let mut inner_stmts = Vec::new();
+            for c in checks {
+                inner_stmts.push(check_tokens(
+                    c,
+                    quote! { &__val_field },
+                    &quote! { __v_item },
+                    self_access,
+                    sink.clone(),
+                    krate,
+                )?);
+            }
+            quote! {
+                for (__k, __v_item) in (#access).iter() {
+                    let __val_field = ::std::format!("{}.{__k}", #field_expr);
+                    #(#inner_stmts)*
+                }
+            }
+        }
+        Check::Any(branches) => {
+            let mut branch_blocks = Vec::new();
+            for branch in branches {
+                let check_stmt = check_tokens(
+                    branch,
+                    quote! { __field_name },
+                    access,
+                    self_access,
+                    quote! { __branch },
+                    krate,
+                )?;
+                branch_blocks.push(quote! {
+                    {
+                        let mut __branch = ::std::vec::Vec::new();
+                        #check_stmt
+                        if __branch.is_empty() {
+                            __any_ok = true;
+                        }
+                    }
+                });
+            }
+            quote! {
+                {
+                    let __field_name = #field_expr;
+                    let mut __any_ok = false;
+                    #(#branch_blocks)*
+                    if !__any_ok {
+                        #sink.push(#krate::FieldViolation::new(
+                            __field_name,
+                            "ANY_FAILED",
+                            "did not match any allowed check",
+                        ));
+                    }
+                }
+            }
+        }
+        Check::Not(inner) => {
+            let inner_stmt = check_tokens(
+                inner,
+                quote! { __field_name },
+                access,
+                self_access,
+                quote! { __not_violations },
+                krate,
+            )?;
+            quote! {
+                {
+                    let __field_name = #field_expr;
+                    let mut __not_violations = ::std::vec::Vec::new();
+                    #inner_stmt
+                    if __not_violations.is_empty() {
+                        #sink.push(#krate::FieldViolation::new(
+                            __field_name,
+                            "NOT_FAILED",
+                            "matched a forbidden rule",
+                        ));
+                    }
+                }
             }
         }
         Check::Nested => quote! {
             {
                 #[allow(unused_imports)]
-                use ::wire_annotations::Validate as _;
+                use #krate::Validate as _;
                 if let ::core::result::Result::Err(__inner) = (#access).validate_with(ctx) {
-                    __violations.extend(::wire_annotations::prefix_nested(#field, __inner));
+                    #sink.extend(#krate::prefix_nested(#field_expr, __inner));
                 }
             }
         },
         Check::BoolIsTrue => quote! {
-            let __r = ::wire_annotations::bool_is_true(#field, *#access);
+            let __r = #krate::bool_is_true(#field_expr, *#access);
             #push
         },
-        Check::Rule(ident) => {
-            let spec_fn = format_ident!("{ident}_rule_spec");
+        Check::Rule(path) => {
+            let check_fn = companion_path(path, "wire_check");
             quote! {
-                {
-                    let mut __tmp = (#access).clone();
-                    match #ident(&mut __tmp) {
-                        ::core::result::Result::Ok(()) => {}
-                        ::core::result::Result::Err(__msg) => {
-                            __violations.push(::wire_annotations::FieldViolation::new(
-                                #field,
-                                #spec_fn().code,
-                                __msg,
-                            ));
-                        }
-                    }
+                if let ::core::result::Result::Err(__rule_errs) = #check_fn(#field_expr, #access, ctx) {
+                    #sink.extend(__rule_errs);
                 }
+            }
+        }
+        Check::With { func, code, reason } => quote! {
+            {
+                let __out = (#func)(#access);
+                #sink.extend(#krate::CheckOutcome::into_violations(__out, #field_expr, #code, #reason));
             }
         },
     })
 }
 
-fn constraint_tokens(constraints: &[Constraint]) -> Result<TokenStream> {
+fn constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for c in constraints {
         let expr = &c.expr;
@@ -1095,21 +1753,76 @@ fn constraint_tokens(constraints: &[Constraint]) -> Result<TokenStream> {
         let reason = &c.reason;
         stmts.push(quote! {
             if !(#expr) {
-                __violations.push(::wire_annotations::constraint_violation(#field, #code, #reason));
+                __violations.push(#krate::constraint_violation(#field, #code, #reason));
             }
         });
     }
     Ok(quote! { #(#stmts)* })
 }
 
-fn struct_schema(
-    name: &Ident,
-    fields: &[FieldInfo],
-    constraints: &[Constraint],
-) -> Result<TokenStream> {
-    let field_schemas = field_schema_tokens(fields)?;
-    let field_invariants = field_invariant_tokens(fields)?;
-    let constraint_specs: Vec<_> = constraints
+fn variant_constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result<TokenStream> {
+    let mut stmts = Vec::new();
+    for c in constraints {
+        let mut expr = c.expr.clone();
+        replace_self_fields(&mut expr);
+        let code = &c.code;
+        let field = &c.field;
+        let reason = &c.reason;
+        stmts.push(quote! {
+            if !(#expr) {
+                __violations.push(#krate::constraint_violation(#field, #code, #reason));
+            }
+        });
+    }
+    Ok(quote! { #(#stmts)* })
+}
+
+fn replace_self_fields(expr: &mut Expr) {
+    match expr {
+        Expr::Field(f) => {
+            let is_self = matches!(&*f.base, Expr::Path(p) if p.path.is_ident("self"));
+            if is_self {
+                if let syn::Member::Named(ident) = &f.member {
+                    let mut segs = syn::punctuated::Punctuated::new();
+                    segs.push(syn::PathSegment::from(ident.clone()));
+                    *expr = Expr::Path(syn::ExprPath {
+                        attrs: Vec::new(),
+                        qself: None,
+                        path: Path {
+                            leading_colon: None,
+                            segments: segs,
+                        },
+                    });
+                    return;
+                }
+            }
+            replace_self_fields(&mut f.base);
+        }
+        Expr::Binary(b) => {
+            replace_self_fields(&mut b.left);
+            replace_self_fields(&mut b.right);
+        }
+        Expr::Unary(u) => replace_self_fields(&mut u.expr),
+        Expr::Paren(p) => replace_self_fields(&mut p.expr),
+        Expr::Group(g) => replace_self_fields(&mut g.expr),
+        Expr::Call(c) => {
+            replace_self_fields(&mut c.func);
+            for arg in &mut c.args {
+                replace_self_fields(arg);
+            }
+        }
+        Expr::MethodCall(m) => {
+            replace_self_fields(&mut m.receiver);
+            for arg in &mut m.args {
+                replace_self_fields(arg);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn constraint_spec_tokens(constraints: &[Constraint], krate: &Path) -> Vec<TokenStream> {
+    constraints
         .iter()
         .map(|c| {
             let code = &c.code;
@@ -1117,130 +1830,411 @@ fn struct_schema(
             let expr = &c.expr;
             let detail = quote!(#expr).to_string();
             quote! {
-                ::wire_annotations::InvariantSpec {
+                __inv.push(#krate::InvariantSpec {
                     code: #code.to_string(),
                     field: ::core::option::Option::Some(#field.to_string()),
                     kind: "constraint".to_string(),
                     detail: #detail.to_string(),
-                }
+                });
             }
         })
-        .collect();
+        .collect()
+}
+
+fn struct_schema(
+    name: &Ident,
+    fields: &[FieldInfo],
+    constraints: &[Constraint],
+    krate: &Path,
+) -> Result<TokenStream> {
+    let field_schemas = field_schema_tokens(fields, krate)?;
+    let field_invariants = field_invariant_tokens(fields, krate)?;
+    let constraint_specs = constraint_spec_tokens(constraints, krate);
     Ok(quote! {
         {
-            let mut __fields = vec![#(#field_schemas),*];
-            let mut __invariants = vec![#(#field_invariants),*];
-            __invariants.extend([#(#constraint_specs),*]);
-            ::wire_annotations::ModelSchema {
+            let __fields = vec![#(#field_schemas),*];
+            let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+            #(#field_invariants)*
+            #(#constraint_specs)*
+            #krate::ModelSchema {
                 name: stringify!(#name).to_string(),
-                kind: ::wire_annotations::ModelKind::Struct,
+                kind: #krate::ModelKind::Struct,
+                tag: ::core::option::Option::None,
                 fields: __fields,
-                invariants: __invariants,
+                invariants: __inv,
+                variants: ::std::vec::Vec::new(),
                 commands: ::std::vec::Vec::new(),
             }
         }
     })
 }
 
-fn field_schema_tokens(fields: &[FieldInfo]) -> Result<Vec<TokenStream>> {
+pub(crate) fn norm_name(n: &Norm) -> &'static str {
+    match n {
+        Norm::Trim => "trim",
+        Norm::Lowercase => "lowercase",
+        Norm::Uppercase => "uppercase",
+        Norm::StripWhitespace => "strip_whitespace",
+        Norm::Clamp { .. } => "clamp",
+        Norm::With(_) => "with",
+        Norm::Rule(_) => "rule",
+    }
+}
+
+fn field_schema_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenStream>> {
     let mut out = Vec::new();
     for field in fields {
-        let Some(ident) = &field.ident else { continue };
-        let name = ident.to_string();
+        let name = &field.wire_name;
         let type_name = type_name_string(&field.ty);
         let optional = is_option(&field.ty);
-        let norms: Vec<_> = field
-            .norms
-            .iter()
-            .map(|n| match n {
-                Norm::Trim => "trim",
-                Norm::Lowercase => "lowercase",
-                Norm::Uppercase => "uppercase",
-                Norm::StripWhitespace => "strip_whitespace",
-                Norm::Clamp { .. } => "clamp",
-            })
-            .collect();
-        let invariants = checks_to_specs(&name, &field.checks);
+        let norms_expr = normalizer_vec_expr(&field.norms, &field.checks, krate);
+        let inv_expr = invariant_vec_expr(quote! { #name }, &field.checks, krate);
+        let items_expr = sub_schema_expr(
+            field.checks.iter().find_map(|c| match c {
+                Check::Each { norms, checks } => Some((norms.as_slice(), checks.as_slice())),
+                _ => None,
+            }),
+            &format!("{name}[]"),
+            "item",
+            krate,
+        );
+        let keys_expr = sub_schema_expr(
+            field.checks.iter().find_map(|c| match c {
+                Check::Keys { checks } => Some((&[][..], checks.as_slice())),
+                _ => None,
+            }),
+            &format!("{name}.key"),
+            "String",
+            krate,
+        );
+        let values_expr = sub_schema_expr(
+            field.checks.iter().find_map(|c| match c {
+                Check::Values { norms, checks } => Some((norms.as_slice(), checks.as_slice())),
+                _ => None,
+            }),
+            &format!("{name}.value"),
+            "value",
+            krate,
+        );
         out.push(quote! {
-            ::wire_annotations::FieldSchema {
+            #krate::FieldSchema {
                 name: #name.to_string(),
                 type_name: #type_name.to_string(),
                 optional: #optional,
-                normalizers: vec![#(#norms.to_string()),*],
-                invariants: vec![#(#invariants),*],
+                normalizers: #norms_expr,
+                invariants: #inv_expr,
+                items: #items_expr,
+                map_keys: #keys_expr,
+                map_values: #values_expr,
             }
         });
     }
     Ok(out)
 }
 
-fn field_invariant_tokens(fields: &[FieldInfo]) -> Result<Vec<TokenStream>> {
+fn sub_schema_expr(
+    sub: Option<(&[Norm], &[Check])>,
+    name: &str,
+    type_name: &str,
+    krate: &Path,
+) -> TokenStream {
+    let Some((norms, checks)) = sub else {
+        return quote! { ::core::option::Option::None };
+    };
+    let norms_expr = normalizer_vec_expr(norms, checks, krate);
+    let inv_expr = invariant_vec_expr(quote! { #name }, checks, krate);
+    quote! {
+        ::core::option::Option::Some(::std::boxed::Box::new(#krate::FieldSchema {
+            name: #name.to_string(),
+            type_name: #type_name.to_string(),
+            optional: false,
+            normalizers: #norms_expr,
+            invariants: #inv_expr,
+            items: ::core::option::Option::None,
+            map_keys: ::core::option::Option::None,
+            map_values: ::core::option::Option::None,
+        }))
+    }
+}
+
+pub(crate) fn normalizer_vec_expr(
+    norms: &[Norm],
+    checks: &[Check],
+    _krate: &Path,
+) -> TokenStream {
+    let mut stmts = Vec::new();
+    for n in norms {
+        match n {
+            Norm::Rule(path) => {
+                let norm_fn = companion_path(path, "wire_normalizers");
+                stmts.push(quote! { __norms.extend(#norm_fn()); });
+            }
+            other => {
+                let s = norm_name(other);
+                stmts.push(quote! { __norms.push(#s.to_string()); });
+            }
+        }
+    }
+    for c in checks {
+        if let Check::Rule(path) = c {
+            let norm_fn = companion_path(path, "wire_normalizers");
+            stmts.push(quote! { __norms.extend(#norm_fn()); });
+        }
+    }
+    quote! {{
+        let mut __norms: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
+        #(#stmts)*
+        __norms
+    }}
+}
+
+fn field_invariant_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenStream>> {
     let mut out = Vec::new();
     for field in fields {
-        let Some(ident) = &field.ident else { continue };
-        let name = ident.to_string();
-        out.extend(checks_to_specs(&name, &field.checks));
+        let name = &field.wire_name;
+        let inv_expr = invariant_vec_expr(quote! { #name }, &field.checks, krate);
+        out.push(quote! { __inv.extend(#inv_expr); });
     }
     Ok(out)
 }
 
-fn checks_to_specs(field: &str, checks: &[Check]) -> Vec<TokenStream> {
-    checks
-        .iter()
-        .map(|check| {
-            let (code, kind, detail) = match check {
-                Check::String { min, max, unit } => (
-                    "STRING_LEN",
-                    "string",
-                    format!("min={min:?} max={max:?} unit={unit}"),
-                ),
-                Check::NonEmpty => ("STRING_EMPTY", "non_empty", "non_empty".into()),
-                Check::Ascii => ("STRING_NOT_ASCII", "ascii", "ascii".into()),
-                Check::Alphanumeric => (
-                    "STRING_NOT_ALPHANUMERIC",
-                    "alphanumeric",
-                    "alphanumeric".into(),
-                ),
-                Check::Digits => ("STRING_NOT_DIGITS", "digits", "digits".into()),
-                Check::StartsWith(p) => ("STRING_PREFIX", "starts_with", p.clone()),
-                Check::EndsWith(s) => ("STRING_SUFFIX", "ends_with", s.clone()),
-                Check::OneOf(v) => ("STRING_ONE_OF", "one_of", format!("{v:?}")),
-                Check::Email => ("INVALID_EMAIL", "email", "email".into()),
-                Check::Phone { locale } => (
-                    "INVALID_PHONE",
-                    "phone",
-                    match locale {
-                        None => "e164".into(),
-                        Some(PhoneLocale::Static(s)) => format!("locale={s}"),
-                        Some(PhoneLocale::Field(i)) => format!("locale=self.{i}"),
-                    },
-                ),
-                Check::Number { .. } => ("NUMBER", "number", "number".into()),
-                Check::Positive => ("NUMBER_NOT_POSITIVE", "positive", "positive".into()),
-                Check::NonNegative => ("NUMBER_NEGATIVE", "non_negative", "non_negative".into()),
-                Check::Finite => ("NUMBER_NOT_FINITE", "finite", "finite".into()),
-                Check::DateYmd => ("INVALID_DATE", "date", "ymd".into()),
-                Check::DateRfc3339 => ("INVALID_DATE", "date", "rfc3339".into()),
-                Check::TimestampMs { .. } => ("TIMESTAMP", "timestamp_ms", "timestamp_ms".into()),
-                Check::List { min, max, unique } => (
-                    "LIST",
-                    "list",
-                    format!("min={min:?} max={max:?} unique={unique}"),
-                ),
-                Check::Nested => ("NESTED", "nested", "nested".into()),
-                Check::BoolIsTrue => ("BOOL_NOT_TRUE", "bool", "is_true".into()),
-                Check::Rule(id) => ("CUSTOM_RULE", "rule", id.to_string()),
-            };
+pub(crate) fn invariant_vec_expr(
+    field_expr: TokenStream,
+    checks: &[Check],
+    krate: &Path,
+) -> TokenStream {
+    let mut stmts = Vec::new();
+    for check in checks {
+        stmts.push(one_check_spec_stmt(field_expr.clone(), check, krate));
+    }
+    quote! {{
+        let mut __specs: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+        #(#stmts)*
+        __specs
+    }}
+}
+
+fn one_check_spec_stmt(field_expr: TokenStream, check: &Check, krate: &Path) -> TokenStream {
+    let push_one = |code: &str, kind: &str, detail: String| {
+        quote! {
+            __specs.push(#krate::InvariantSpec {
+                code: #code.to_string(),
+                field: ::core::option::Option::Some(#field_expr.to_string()),
+                kind: #kind.to_string(),
+                detail: #detail.to_string(),
+            });
+        }
+    };
+    match check {
+        Check::String { min, max, unit } => {
+            let mut s = TokenStream::new();
+            if let Some(m) = min {
+                s.extend(push_one(
+                    "STRING_TOO_SHORT",
+                    "string_min",
+                    format!("min={m};unit={unit}"),
+                ));
+            }
+            if let Some(m) = max {
+                s.extend(push_one(
+                    "STRING_TOO_LONG",
+                    "string_max",
+                    format!("max={m};unit={unit}"),
+                ));
+            }
+            s
+        }
+        Check::NonEmpty => push_one("STRING_EMPTY", "non_empty", "non_empty".into()),
+        Check::Ascii => push_one("STRING_NOT_ASCII", "ascii", "ascii".into()),
+        Check::Alphanumeric => push_one(
+            "STRING_NOT_ALPHANUMERIC",
+            "alphanumeric",
+            "alphanumeric".into(),
+        ),
+        Check::Digits => push_one("STRING_NOT_DIGITS", "digits", "digits".into()),
+        Check::StartsWith(p) => push_one("STRING_PREFIX", "starts_with", p.clone()),
+        Check::EndsWith(s) => push_one("STRING_SUFFIX", "ends_with", s.clone()),
+        Check::OneOf(vals) => {
+            let json_vals = format!(
+                "[{}]",
+                vals.iter()
+                    .map(|v| json_quote(v))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            push_one("STRING_ONE_OF", "one_of", json_vals)
+        }
+        Check::Email => push_one("INVALID_EMAIL", "email", "email".into()),
+        Check::Phone { locale } => push_one(
+            "INVALID_PHONE",
+            "phone",
+            match locale {
+                None => "e164".into(),
+                Some(PhoneLocale::Static(s)) => format!("locale={s}"),
+                Some(PhoneLocale::Field(i)) => format!("locale=self.{i}"),
+            },
+        ),
+        Check::Uuid => push_one("INVALID_UUID", "uuid", "uuid".into()),
+        Check::Url { require_https } => push_one(
+            "INVALID_URL",
+            if *require_https { "https_url" } else { "url" },
+            if *require_https {
+                "https".into()
+            } else {
+                "http_or_https".into()
+            },
+        ),
+        Check::Slug => push_one("INVALID_SLUG", "slug", "slug".into()),
+        Check::Charset(spec) => push_one("STRING_INVALID_CHARSET", "charset", spec.clone()),
+        Check::Number {
+            min,
+            max,
+            gt,
+            lt,
+            multiple_of,
+        } => {
+            let mut s = TokenStream::new();
+            if let Some(v) = min {
+                s.extend(push_one("NUMBER_TOO_SMALL", "number_min", v.to_string()));
+            }
+            if let Some(v) = max {
+                s.extend(push_one("NUMBER_TOO_LARGE", "number_max", v.to_string()));
+            }
+            if let Some(v) = gt {
+                s.extend(push_one("NUMBER_NOT_GT", "number_gt", v.to_string()));
+            }
+            if let Some(v) = lt {
+                s.extend(push_one("NUMBER_NOT_LT", "number_lt", v.to_string()));
+            }
+            if let Some(v) = multiple_of {
+                s.extend(push_one(
+                    "NUMBER_NOT_MULTIPLE",
+                    "number_multiple_of",
+                    v.to_string(),
+                ));
+            }
+            s
+        }
+        Check::Positive => push_one("NUMBER_NOT_POSITIVE", "positive", "positive".into()),
+        Check::NonNegative => push_one("NUMBER_NEGATIVE", "non_negative", "non_negative".into()),
+        Check::Finite => push_one("NUMBER_NOT_FINITE", "finite", "finite".into()),
+        Check::DateYmd => push_one("INVALID_DATE", "date", "ymd".into()),
+        Check::DateRfc3339 => push_one("INVALID_DATE", "date", "rfc3339".into()),
+        Check::TimestampMs {
+            min,
+            max,
+            after_now,
+            before_now,
+        } => {
+            let mut s = TokenStream::new();
+            if let Some(v) = min {
+                s.extend(push_one("TIMESTAMP_TOO_SMALL", "timestamp_min", v.to_string()));
+            }
+            if let Some(v) = max {
+                s.extend(push_one("TIMESTAMP_TOO_LARGE", "timestamp_max", v.to_string()));
+            }
+            if *after_now {
+                s.extend(push_one("TIMESTAMP_NOT_AFTER_NOW", "timestamp_after_now", "after_now".into()));
+            }
+            if *before_now {
+                s.extend(push_one("TIMESTAMP_NOT_BEFORE_NOW", "timestamp_before_now", "before_now".into()));
+            }
+            s
+        }
+        Check::List { min, max, unique } => {
+            let mut s = TokenStream::new();
+            if let Some(v) = min {
+                s.extend(push_one("LIST_TOO_SHORT", "list_min", v.to_string()));
+            }
+            if let Some(v) = max {
+                s.extend(push_one("LIST_TOO_LONG", "list_max", v.to_string()));
+            }
+            if *unique {
+                s.extend(push_one("LIST_NOT_UNIQUE", "list_unique", "unique".into()));
+            }
+            s
+        }
+        Check::Each { .. } | Check::Keys { .. } | Check::Values { .. } => TokenStream::new(),
+        Check::Any(branches) => {
+            let mut branch_exprs = Vec::new();
+            for b in branches {
+                let b_vec = invariant_vec_expr(quote! { __f }, std::slice::from_ref(b), krate);
+                branch_exprs.push(quote! {
+                    {
+                        let __items = #b_vec;
+                        let __parts: ::std::vec::Vec<::std::string::String> = __items
+                            .iter()
+                            .map(|it| {
+                                ::std::format!(
+                                    "{{\"code\":\"{}\",\"kind\":\"{}\",\"detail\":\"{}\"}}",
+                                    it.code.replace('\\', "\\\\").replace('"', "\\\""),
+                                    it.kind.replace('\\', "\\\\").replace('"', "\\\""),
+                                    it.detail.replace('\\', "\\\\").replace('"', "\\\"")
+                                )
+                            })
+                            .collect();
+                        ::std::format!("[{}]", __parts.join(","))
+                    }
+                });
+            }
             quote! {
-                ::wire_annotations::InvariantSpec {
-                    code: #code.to_string(),
-                    field: ::core::option::Option::Some(#field.to_string()),
-                    kind: #kind.to_string(),
-                    detail: #detail.to_string(),
+                {
+                    let __f = #field_expr;
+                    let __branches = vec![#(#branch_exprs),*];
+                    let __detail = ::std::format!("[{}]", __branches.join(","));
+                    __specs.push(#krate::InvariantSpec {
+                        code: "ANY_FAILED".to_string(),
+                        field: ::core::option::Option::Some(__f.to_string()),
+                        kind: "any".to_string(),
+                        detail: __detail,
+                    });
                 }
             }
-        })
-        .collect()
+        }
+        Check::Not(inner) => {
+            let inner_vec = invariant_vec_expr(quote! { __f }, std::slice::from_ref(inner), krate);
+            quote! {
+                {
+                    let __f = #field_expr;
+                    let __items = #inner_vec;
+                    let __parts: ::std::vec::Vec<::std::string::String> = __items
+                        .iter()
+                        .map(|it| {
+                            ::std::format!(
+                                "{{\"code\":\"{}\",\"kind\":\"{}\",\"detail\":\"{}\"}}",
+                                it.code.replace('\\', "\\\\").replace('"', "\\\""),
+                                it.kind.replace('\\', "\\\\").replace('"', "\\\""),
+                                it.detail.replace('\\', "\\\\").replace('"', "\\\"")
+                            )
+                        })
+                        .collect();
+                    __specs.push(#krate::InvariantSpec {
+                        code: "NOT_FAILED".to_string(),
+                        field: ::core::option::Option::Some(__f.to_string()),
+                        kind: "not".to_string(),
+                        detail: ::std::format!("[{}]", __parts.join(",")),
+                    });
+                }
+            }
+        }
+        Check::Nested => push_one("NESTED", "nested", "nested".into()),
+        Check::BoolIsTrue => push_one("BOOL_NOT_TRUE", "bool", "is_true".into()),
+        Check::Rule(path) => {
+            let inv_fn = companion_path(path, "wire_invariants");
+            quote! { __specs.extend(#inv_fn(&#field_expr)); }
+        }
+        Check::With { code, reason, .. } => push_one(code, "with", reason.clone()),
+    }
+}
+
+fn json_quote(s: &str) -> String {
+    let escaped = s
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t");
+    format!("\"{escaped}\"")
 }
 
 fn opt_usize(value: Option<usize>) -> TokenStream {
@@ -1257,3 +2251,9 @@ fn opt_i64(value: Option<i64>) -> TokenStream {
     }
 }
 
+fn opt_f64(value: Option<f64>) -> TokenStream {
+    match value {
+        Some(v) => quote! { ::core::option::Option::Some(#v) },
+        None => quote! { ::core::option::Option::None },
+    }
+}

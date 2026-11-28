@@ -52,6 +52,8 @@ final class PeerChatModel: ObservableObject {
                     Task { @MainActor in self?.status = error.localizedDescription }
                 }
             }
+        } catch let error as WireBindError {
+            status = Self.formatBindError(error)
         } catch {
             status = error.localizedDescription
         }
@@ -65,6 +67,8 @@ final class PeerChatModel: ObservableObject {
                 case .success(let message):
                     if case .string(let text) = message {
                         self.lines.append(ChatLine(text: Self.describe(text)))
+                    } else if case .data(let data) = message {
+                        self.lines.append(ChatLine(text: Self.describeData(data, format: .binary)))
                     }
                     self.listen()
                 case .failure(let error):
@@ -75,25 +79,53 @@ final class PeerChatModel: ObservableObject {
     }
 
     private static func describe(_ text: String) -> String {
-        guard
-            let data = text.data(using: .utf8),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return text }
-        let kind = (json["type"] as? String) ?? (json["frame"] as? String) ?? ""
-        switch kind {
-        case "messageReceived":
-            return "\(json["fromPeer"] as? String ?? "?"): \(json["body"] as? String ?? "")"
-        case "session":
-            return "signed in as \(json["handle"] as? String ?? "")"
-        case "messageAck":
-            return "sent #\(json["messageId"] ?? "")"
-        case "history":
-            let count = (json["messages"] as? [Any])?.count ?? 0
-            return "history: \(count) messages"
-        case "error":
-            return "error \(json["code"] as? String ?? ""): \(json["reason"] as? String ?? "")"
-        default:
-            return text
+        guard let data = text.data(using: .utf8) else { return text }
+        let out = describeData(data, format: .json)
+        return out.isEmpty ? text : out
+    }
+
+    private static func describeData(_ data: Data, format: HostFormat) -> String {
+        if let frame = try? decodePeerServerFrameHost(bytes: data, format: format) {
+            switch frame {
+            case .session(_, let handle):
+                return "signed in as \(handle)"
+            case .messageAck(_, let messageId):
+                return "sent #\(messageId)"
+            case .history(_, let messages):
+                return "history: \(messages.count) messages"
+            case .ok:
+                return "ok"
+            case .event(let event):
+                return describeEvent(event)
+            case .error(_, let reason):
+                return "error: \(reason)"
+            }
+        }
+        if let event = try? decodePeerEventHost(bytes: data, format: format) {
+            return describeEvent(event)
+        }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    private static func describeEvent(_ event: PeerEvent) -> String {
+        switch event {
+        case .messageReceived(_, let fromPeer, let body):
+            return "\(fromPeer): \(body)"
+        case .reactionUpdated(let messageId, let emoji):
+            return "reaction \(emoji) on #\(messageId)"
+        case .peerTyping(let fromPeer, let typing):
+            return typing ? "\(fromPeer) is typing..." : "\(fromPeer) stopped typing"
+        }
+    }
+
+    private static func formatBindError(_ error: WireBindError) -> String {
+        switch error {
+        case .Invalid(let code, let reason, _):
+            return "\(code): \(reason)"
+        case .Codec(let reason):
+            return "CODEC: \(reason)"
+        case .FrameTooLarge(let reason, _, _):
+            return "FRAME_TOO_LARGE: \(reason)"
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Multi-user todo contract. The host owns users, rows, and HTTP.
 
 use serde::{Deserialize, Serialize};
-use wire::{export, WireModel};
+use wire::{contract, export, WireModel};
 
 #[cfg(feature = "uniffi")]
 wire::setup_uniffi!();
@@ -40,7 +40,7 @@ pub struct UserListView {
 #[constraint(
     self.priority != "high" || self.due_date.is_some(),
     code = "DUE_DATE_REQUIRED",
-    field = "due_date",
+    field = "dueDate",
     reason = "a high priority todo needs a due date"
 )]
 pub struct CreateTodoBody {
@@ -95,4 +95,24 @@ pub struct TodoListView {
 pub struct ErrorView {
     pub code: String,
     pub reason: String,
+}
+
+contract! {
+    name: "todos",
+    operations: [
+        list_users() -> UserListView @ GET "/api/users" = 200,
+        create_user(CreateUserBody) -> UserView @ POST "/api/users" = 201,
+        list_todos() -> TodoListView @ GET "/api/users/{user_id}/todos" = 200,
+        create_todo(CreateTodoBody) -> TodoView @ POST "/api/users/{user_id}/todos" = 201,
+    ],
+    models: [
+        CreateUserBody,
+        UserView,
+        UserListView,
+        CreateTodoBody,
+        UpdateTodoBody,
+        TodoView,
+        TodoListView,
+        ErrorView,
+    ],
 }

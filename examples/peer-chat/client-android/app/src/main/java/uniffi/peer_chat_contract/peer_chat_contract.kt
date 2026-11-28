@@ -647,6 +647,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_peer_chat_contract_checksum_func_decode_peer_event_host(
     ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_decode_peer_reply_host(
+    ): Int
     external fun uniffi_peer_chat_contract_checksum_func_decode_peer_server_frame_host(
     ): Int
     external fun uniffi_peer_chat_contract_checksum_func_decode_session_ready_host(
@@ -663,9 +665,23 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_peer_chat_contract_checksum_func_encode_peer_event_host(
     ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_encode_peer_reply_host(
+    ): Int
     external fun uniffi_peer_chat_contract_checksum_func_encode_peer_server_frame_host(
     ): Int
     external fun uniffi_peer_chat_contract_checksum_func_encode_session_ready_host(
+    ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_peer_command_catalog_host(
+    ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_contract_agent_tools_json_host(
+    ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_contract_idl_json_host(
+    ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_contract_json_schema_host(
+    ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_contract_openapi_json_host(
+    ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_contract_operations_host(
     ): Int
     external fun ffi_peer_chat_contract_uniffi_contract_version(
     ): Int
@@ -681,143 +697,159 @@ internal object UniffiLib {
         
     }
     external fun uniffi_peer_chat_contract_fn_func_decode_chat_message_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_history_view_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_message_ack_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_ok_view_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_peer_command_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_peer_event_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_peer_server_frame_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_decode_session_ready_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_chat_message_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_history_view_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_message_ack_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_ok_view_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_peer_command_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_peer_event_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_peer_server_frame_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_peer_chat_contract_fn_func_encode_session_ready_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun ffi_peer_chat_contract_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun ffi_peer_chat_contract_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun ffi_peer_chat_contract_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    external fun ffi_peer_chat_contract_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun ffi_peer_chat_contract_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_u8(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_u8(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    external fun ffi_peer_chat_contract_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_i8(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_i8(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Byte
-    external fun ffi_peer_chat_contract_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_u16(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_u16(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    external fun ffi_peer_chat_contract_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_i16(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_i16(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Short
-    external fun ffi_peer_chat_contract_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_u32(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_u32(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    external fun ffi_peer_chat_contract_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_i32(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_i32(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Int
-    external fun ffi_peer_chat_contract_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_u64(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_u64(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    external fun ffi_peer_chat_contract_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_i64(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_i64(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Long
-    external fun ffi_peer_chat_contract_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_f32(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_f32(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Float
-    external fun ffi_peer_chat_contract_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_f64(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_f64(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Double
-    external fun ffi_peer_chat_contract_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_rust_buffer(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_rust_buffer(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun ffi_peer_chat_contract_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_cancel_void(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_free_void(`handle`: Long,
-    ): Unit
-    external fun ffi_peer_chat_contract_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_history_view_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_message_ack_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_ok_view_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_peer_command_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_peer_event_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_peer_reply_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_peer_server_frame_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_decode_session_ready_host(`bytes`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_chat_message_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_history_view_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_message_ack_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_ok_view_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_peer_command_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_peer_event_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_peer_reply_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_peer_server_frame_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_encode_session_ready_host(`value`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_peer_command_catalog_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_contract_agent_tools_json_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_contract_idl_json_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_contract_json_schema_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_contract_openapi_json_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_contract_operations_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun ffi_peer_chat_contract_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun ffi_peer_chat_contract_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun ffi_peer_chat_contract_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun ffi_peer_chat_contract_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun ffi_peer_chat_contract_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_u8(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_u8(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun ffi_peer_chat_contract_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_i8(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_i8(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+external fun ffi_peer_chat_contract_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_u16(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_u16(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun ffi_peer_chat_contract_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_i16(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_i16(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Short
+external fun ffi_peer_chat_contract_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_u32(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_u32(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun ffi_peer_chat_contract_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_i32(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_i32(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun ffi_peer_chat_contract_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_u64(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_u64(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun ffi_peer_chat_contract_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_i64(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_i64(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun ffi_peer_chat_contract_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_f32(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_f32(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Float
+external fun ffi_peer_chat_contract_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_f64(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_f64(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Double
+external fun ffi_peer_chat_contract_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_rust_buffer(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_rust_buffer(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun ffi_peer_chat_contract_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_cancel_void(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_free_void(`handle`: Long,
+): Unit
+external fun ffi_peer_chat_contract_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 
-        
+    
 }
 
 private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
@@ -849,6 +881,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_peer_chat_contract_checksum_func_decode_peer_event_host() != 8134) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_peer_chat_contract_checksum_func_decode_peer_reply_host() != 20800) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_peer_chat_contract_checksum_func_decode_peer_server_frame_host() != 44979) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -873,10 +908,31 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_peer_chat_contract_checksum_func_encode_peer_event_host() != 39811) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_peer_chat_contract_checksum_func_encode_peer_reply_host() != 43638) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_peer_chat_contract_checksum_func_encode_peer_server_frame_host() != 55975) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_peer_chat_contract_checksum_func_encode_session_ready_host() != 42148) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_peer_command_catalog_host() != 11055) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_contract_agent_tools_json_host() != 37052) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_contract_idl_json_host() != 24569) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_contract_json_schema_host() != 51763) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_contract_openapi_json_host() != 47935) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_contract_operations_host() != 6587) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -975,6 +1031,33 @@ object NoHandle
 /**
  * @suppress
  */
+public object FfiConverterUShort: FfiConverter<UShort, Short> {
+    override fun lift(value: Short): UShort {
+        return value.toUShort()
+    }
+
+    fun lift(value: Int): UShort {
+        return value.toUShort()
+    }
+
+    override fun read(buf: ByteBuffer): UShort {
+        return lift(buf.getShort())
+    }
+
+    override fun lower(value: UShort): Short {
+        return value.toShort()
+    }
+
+    override fun allocationSize(value: UShort) = 2UL
+
+    override fun write(value: UShort, buf: ByteBuffer) {
+        buf.putShort(value.toShort())
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterUInt: FfiConverter<UInt, Int> {
     override fun lift(value: Int): UInt {
         return value.toUInt()
@@ -992,6 +1075,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
     }
 }
 
@@ -1289,6 +1395,337 @@ public object FfiConverterTypeSessionReady: FfiConverterRustBuffer<SessionReady>
 
     override fun write(value: SessionReady, buf: ByteBuffer) {
             FfiConverterString.write(value.`handle`, buf)
+    }
+}
+
+
+
+/**
+ * Discoverable command entry exposed over UniFFI.
+ */
+data class WireCommandSpec (
+    var `name`: kotlin.String
+    , 
+    var `reply`: kotlin.String
+    , 
+    var `fields`: List<WireFieldSchema>
+    , 
+    var `invariants`: List<WireInvariantSpec>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireCommandSpec: FfiConverterRustBuffer<WireCommandSpec> {
+    override fun read(buf: ByteBuffer): WireCommandSpec {
+        return WireCommandSpec(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeWireFieldSchema.read(buf),
+            FfiConverterSequenceTypeWireInvariantSpec.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireCommandSpec) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`reply`) +
+            FfiConverterSequenceTypeWireFieldSchema.allocationSize(value.`fields`) +
+            FfiConverterSequenceTypeWireInvariantSpec.allocationSize(value.`invariants`)
+    )
+
+    override fun write(value: WireCommandSpec, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`reply`, buf)
+            FfiConverterSequenceTypeWireFieldSchema.write(value.`fields`, buf)
+            FfiConverterSequenceTypeWireInvariantSpec.write(value.`invariants`, buf)
+    }
+}
+
+
+
+/**
+ * Discoverable field schema exposed over UniFFI.
+ */
+data class WireFieldSchema (
+    var `name`: kotlin.String
+    , 
+    var `typeName`: kotlin.String
+    , 
+    var `optional`: kotlin.Boolean
+    , 
+    var `normalizers`: List<kotlin.String>
+    , 
+    var `invariants`: List<WireInvariantSpec>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireFieldSchema: FfiConverterRustBuffer<WireFieldSchema> {
+    override fun read(buf: ByteBuffer): WireFieldSchema {
+        return WireFieldSchema(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeWireInvariantSpec.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireFieldSchema) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`typeName`) +
+            FfiConverterBoolean.allocationSize(value.`optional`) +
+            FfiConverterSequenceString.allocationSize(value.`normalizers`) +
+            FfiConverterSequenceTypeWireInvariantSpec.allocationSize(value.`invariants`)
+    )
+
+    override fun write(value: WireFieldSchema, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`typeName`, buf)
+            FfiConverterBoolean.write(value.`optional`, buf)
+            FfiConverterSequenceString.write(value.`normalizers`, buf)
+            FfiConverterSequenceTypeWireInvariantSpec.write(value.`invariants`, buf)
+    }
+}
+
+
+
+/**
+ * Discoverable invariant spec exposed over UniFFI.
+ */
+data class WireInvariantSpec (
+    var `code`: kotlin.String
+    , 
+    var `field`: kotlin.String?
+    , 
+    var `kind`: kotlin.String
+    , 
+    var `detail`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireInvariantSpec: FfiConverterRustBuffer<WireInvariantSpec> {
+    override fun read(buf: ByteBuffer): WireInvariantSpec {
+        return WireInvariantSpec(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireInvariantSpec) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterOptionalString.allocationSize(value.`field`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`detail`)
+    )
+
+    override fun write(value: WireInvariantSpec, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterOptionalString.write(value.`field`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterString.write(value.`detail`, buf)
+    }
+}
+
+
+
+/**
+ * Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
+ */
+data class WireOperationSpec (
+    var `name`: kotlin.String
+    , 
+    var `body`: kotlin.String?
+    , 
+    var `response`: kotlin.String
+    , 
+    var `method`: kotlin.String?
+    , 
+    var `path`: kotlin.String?
+    , 
+    var `status`: kotlin.UShort?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireOperationSpec: FfiConverterRustBuffer<WireOperationSpec> {
+    override fun read(buf: ByteBuffer): WireOperationSpec {
+        return WireOperationSpec(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUShort.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireOperationSpec) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`body`) +
+            FfiConverterString.allocationSize(value.`response`) +
+            FfiConverterOptionalString.allocationSize(value.`method`) +
+            FfiConverterOptionalString.allocationSize(value.`path`) +
+            FfiConverterOptionalUShort.allocationSize(value.`status`)
+    )
+
+    override fun write(value: WireOperationSpec, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`body`, buf)
+            FfiConverterString.write(value.`response`, buf)
+            FfiConverterOptionalString.write(value.`method`, buf)
+            FfiConverterOptionalString.write(value.`path`, buf)
+            FfiConverterOptionalUShort.write(value.`status`, buf)
+    }
+}
+
+
+
+/**
+ * Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
+ */
+data class WireRoute (
+    var `name`: kotlin.String
+    , 
+    var `method`: kotlin.String
+    , 
+    var `path`: kotlin.String
+    , 
+    var `pattern`: kotlin.String
+    , 
+    var `status`: kotlin.UShort
+    , 
+    var `colonPath`: kotlin.String
+    , 
+    var `segments`: List<WirePathSegment>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireRoute: FfiConverterRustBuffer<WireRoute> {
+    override fun read(buf: ByteBuffer): WireRoute {
+        return WireRoute(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeWirePathSegment.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireRoute) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`method`) +
+            FfiConverterString.allocationSize(value.`path`) +
+            FfiConverterString.allocationSize(value.`pattern`) +
+            FfiConverterUShort.allocationSize(value.`status`) +
+            FfiConverterString.allocationSize(value.`colonPath`) +
+            FfiConverterSequenceTypeWirePathSegment.allocationSize(value.`segments`)
+    )
+
+    override fun write(value: WireRoute, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`method`, buf)
+            FfiConverterString.write(value.`path`, buf)
+            FfiConverterString.write(value.`pattern`, buf)
+            FfiConverterUShort.write(value.`status`, buf)
+            FfiConverterString.write(value.`colonPath`, buf)
+            FfiConverterSequenceTypeWirePathSegment.write(value.`segments`, buf)
+    }
+}
+
+
+
+/**
+ * One field or cross-field invariant failure exposed over UniFFI.
+ */
+data class WireViolation (
+    var `field`: kotlin.String
+    , 
+    var `code`: kotlin.String
+    , 
+    var `reason`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWireViolation: FfiConverterRustBuffer<WireViolation> {
+    override fun read(buf: ByteBuffer): WireViolation {
+        return WireViolation(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WireViolation) = (
+            FfiConverterString.allocationSize(value.`field`) +
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: WireViolation, buf: ByteBuffer) {
+            FfiConverterString.write(value.`field`, buf)
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`reason`, buf)
     }
 }
 
@@ -1629,6 +2066,137 @@ public object FfiConverterTypePeerEvent : FfiConverterRustBuffer<PeerEvent>{
 
 
 
+sealed class PeerReply {
+    
+    data class SessionReady(
+        val `value`: uniffi.peer_chat_contract.SessionReady) : PeerReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class MessageAck(
+        val `value`: uniffi.peer_chat_contract.MessageAck) : PeerReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class OkView(
+        val `value`: uniffi.peer_chat_contract.OkView) : PeerReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class HistoryView(
+        val `value`: uniffi.peer_chat_contract.HistoryView) : PeerReply()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePeerReply : FfiConverterRustBuffer<PeerReply>{
+    override fun read(buf: ByteBuffer): PeerReply {
+        return when(buf.getInt()) {
+            1 -> PeerReply.SessionReady(
+                FfiConverterTypeSessionReady.read(buf),
+                )
+            2 -> PeerReply.MessageAck(
+                FfiConverterTypeMessageAck.read(buf),
+                )
+            3 -> PeerReply.OkView(
+                FfiConverterTypeOkView.read(buf),
+                )
+            4 -> PeerReply.HistoryView(
+                FfiConverterTypeHistoryView.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PeerReply) = when(value) {
+        is PeerReply.SessionReady -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeSessionReady.allocationSize(value.`value`)
+            )
+        }
+        is PeerReply.MessageAck -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeMessageAck.allocationSize(value.`value`)
+            )
+        }
+        is PeerReply.OkView -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeOkView.allocationSize(value.`value`)
+            )
+        }
+        is PeerReply.HistoryView -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeHistoryView.allocationSize(value.`value`)
+            )
+        }
+    }
+
+    override fun write(value: PeerReply, buf: ByteBuffer) {
+        when(value) {
+            is PeerReply.SessionReady -> {
+                buf.putInt(1)
+                FfiConverterTypeSessionReady.write(value.`value`, buf)
+                Unit
+            }
+            is PeerReply.MessageAck -> {
+                buf.putInt(2)
+                FfiConverterTypeMessageAck.write(value.`value`, buf)
+                Unit
+            }
+            is PeerReply.OkView -> {
+                buf.putInt(3)
+                FfiConverterTypeOkView.write(value.`value`, buf)
+                Unit
+            }
+            is PeerReply.HistoryView -> {
+                buf.putInt(4)
+                FfiConverterTypeHistoryView.write(value.`value`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 sealed class PeerServerFrame {
     
     data class MessageAck(
@@ -1827,16 +2395,51 @@ public object FfiConverterTypePeerServerFrame : FfiConverterRustBuffer<PeerServe
 
 
 /**
- * Flat error UniFFI can throw. Carries the Rust `WireError` display text.
+ * Rich structured error exposed across UniFFI (preserves machine code and field violations).
  */
-sealed class WireBindException(message: String): kotlin.Exception(message) {
+sealed class WireBindException: kotlin.Exception() {
+    
+    class FrameTooLarge(
         
-        class Failed(message: String) : WireBindException(message)
+        val `reason`: kotlin.String, 
         
+        val `maxFrameBytes`: kotlin.ULong, 
+        
+        val `actualBytes`: kotlin.ULong
+        ) : WireBindException() {
+        override val message
+            get() = "reason=${ `reason` }, maxFrameBytes=${ `maxFrameBytes` }, actualBytes=${ `actualBytes` }"
+    }
+    
+    class Codec(
+        
+        val `reason`: kotlin.String
+        ) : WireBindException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
+    class Invalid(
+        
+        val `code`: kotlin.String, 
+        
+        val `reason`: kotlin.String, 
+        
+        val `violations`: List<WireViolation>
+        ) : WireBindException() {
+        override val message
+            get() = "code=${ `code` }, reason=${ `reason` }, violations=${ `violations` }"
+    }
+    
+
+    
+
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<WireBindException> {
         override fun lift(error_buf: RustBuffer.ByValue): WireBindException = FfiConverterTypeWireBindError.lift(error_buf)
     }
+
+    
 }
 
 /**
@@ -1845,26 +2448,317 @@ sealed class WireBindException(message: String): kotlin.Exception(message) {
 public object FfiConverterTypeWireBindError : FfiConverterRustBuffer<WireBindException> {
     override fun read(buf: ByteBuffer): WireBindException {
         
-            return when(buf.getInt()) {
-            1 -> WireBindException.Failed(FfiConverterString.read(buf))
+
+        return when(buf.getInt()) {
+            1 -> WireBindException.FrameTooLarge(
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            2 -> WireBindException.Codec(
+                FfiConverterString.read(buf),
+                )
+            3 -> WireBindException.Invalid(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterSequenceTypeWireViolation.read(buf),
+                )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
-        
     }
 
     override fun allocationSize(value: WireBindException): ULong {
-        return 4UL
+        return when(value) {
+            is WireBindException.FrameTooLarge -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+                + FfiConverterULong.allocationSize(value.`maxFrameBytes`)
+                + FfiConverterULong.allocationSize(value.`actualBytes`)
+            )
+            is WireBindException.Codec -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+            is WireBindException.Invalid -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`code`)
+                + FfiConverterString.allocationSize(value.`reason`)
+                + FfiConverterSequenceTypeWireViolation.allocationSize(value.`violations`)
+            )
+        }
     }
 
     override fun write(value: WireBindException, buf: ByteBuffer) {
         when(value) {
-            is WireBindException.Failed -> {
+            is WireBindException.FrameTooLarge -> {
                 buf.putInt(1)
+                FfiConverterString.write(value.`reason`, buf)
+                FfiConverterULong.write(value.`maxFrameBytes`, buf)
+                FfiConverterULong.write(value.`actualBytes`, buf)
+                Unit
+            }
+            is WireBindException.Codec -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is WireBindException.Invalid -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`code`, buf)
+                FfiConverterString.write(value.`reason`, buf)
+                FfiConverterSequenceTypeWireViolation.write(value.`violations`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
+}
+
+
+
+/**
+ * Parsed path segment AST exposed over UniFFI for custom router adapters.
+ */
+sealed class WirePathSegment {
+    
+    data class Static(
+        val `value`: kotlin.String) : WirePathSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Param(
+        val `name`: kotlin.String) : WirePathSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Wildcard(
+        val `name`: kotlin.String) : WirePathSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWirePathSegment : FfiConverterRustBuffer<WirePathSegment>{
+    override fun read(buf: ByteBuffer): WirePathSegment {
+        return when(buf.getInt()) {
+            1 -> WirePathSegment.Static(
+                FfiConverterString.read(buf),
+                )
+            2 -> WirePathSegment.Param(
+                FfiConverterString.read(buf),
+                )
+            3 -> WirePathSegment.Wildcard(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: WirePathSegment) = when(value) {
+        is WirePathSegment.Static -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`value`)
+            )
+        }
+        is WirePathSegment.Param -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`name`)
+            )
+        }
+        is WirePathSegment.Wildcard -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`name`)
+            )
+        }
+    }
+
+    override fun write(value: WirePathSegment, buf: ByteBuffer) {
+        when(value) {
+            is WirePathSegment.Static -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`value`, buf)
+                Unit
+            }
+            is WirePathSegment.Param -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`name`, buf)
+                Unit
+            }
+            is WirePathSegment.Wildcard -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`name`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Syntax preset for rendering parameterized paths and trailing wildcards across routers.
+ */
+
+enum class WirePathStyle {
+    
+    BRACE,
+    BRACE_STAR,
+    BRACE_DOTS,
+    BRACE_PATH,
+    COLON_STAR,
+    COLON_WILDCARD,
+    ANGLE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWirePathStyle: FfiConverterRustBuffer<WirePathStyle> {
+    override fun read(buf: ByteBuffer) = try {
+        WirePathStyle.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WirePathStyle) = 4UL
+
+    override fun write(value: WirePathStyle, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalUShort: FfiConverterRustBuffer<kotlin.UShort?> {
+    override fun read(buf: ByteBuffer): kotlin.UShort? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUShort.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UShort?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUShort.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UShort?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUShort.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
 }
 
 
@@ -1891,6 +2785,174 @@ public object FfiConverterSequenceTypeChatMessage: FfiConverterRustBuffer<List<C
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeChatMessage.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWireCommandSpec: FfiConverterRustBuffer<List<WireCommandSpec>> {
+    override fun read(buf: ByteBuffer): List<WireCommandSpec> {
+        val len = buf.getInt()
+        return List<WireCommandSpec>(len) {
+            FfiConverterTypeWireCommandSpec.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WireCommandSpec>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWireCommandSpec.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WireCommandSpec>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWireCommandSpec.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWireFieldSchema: FfiConverterRustBuffer<List<WireFieldSchema>> {
+    override fun read(buf: ByteBuffer): List<WireFieldSchema> {
+        val len = buf.getInt()
+        return List<WireFieldSchema>(len) {
+            FfiConverterTypeWireFieldSchema.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WireFieldSchema>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWireFieldSchema.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WireFieldSchema>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWireFieldSchema.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWireInvariantSpec: FfiConverterRustBuffer<List<WireInvariantSpec>> {
+    override fun read(buf: ByteBuffer): List<WireInvariantSpec> {
+        val len = buf.getInt()
+        return List<WireInvariantSpec>(len) {
+            FfiConverterTypeWireInvariantSpec.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WireInvariantSpec>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWireInvariantSpec.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WireInvariantSpec>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWireInvariantSpec.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWireOperationSpec: FfiConverterRustBuffer<List<WireOperationSpec>> {
+    override fun read(buf: ByteBuffer): List<WireOperationSpec> {
+        val len = buf.getInt()
+        return List<WireOperationSpec>(len) {
+            FfiConverterTypeWireOperationSpec.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WireOperationSpec>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWireOperationSpec.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WireOperationSpec>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWireOperationSpec.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWireViolation: FfiConverterRustBuffer<List<WireViolation>> {
+    override fun read(buf: ByteBuffer): List<WireViolation> {
+        val len = buf.getInt()
+        return List<WireViolation>(len) {
+            FfiConverterTypeWireViolation.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WireViolation>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWireViolation.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WireViolation>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWireViolation.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWirePathSegment: FfiConverterRustBuffer<List<WirePathSegment>> {
+    override fun read(buf: ByteBuffer): List<WirePathSegment> {
+        val len = buf.getInt()
+        return List<WirePathSegment>(len) {
+            FfiConverterTypeWirePathSegment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WirePathSegment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWirePathSegment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WirePathSegment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWirePathSegment.write(it, buf)
         }
     }
 }
@@ -1953,6 +3015,17 @@ public object FfiConverterSequenceTypeChatMessage: FfiConverterRustBuffer<List<C
             return FfiConverterTypePeerEvent.lift(
     uniffiRustCallWithError(WireBindException) { _status ->
     UniffiLib.uniffi_peer_chat_contract_fn_func_decode_peer_event_host(
+    
+        FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WireBindException::class) fun `decodePeerReplyHost`(`bytes`: kotlin.ByteArray, `format`: HostFormat): PeerReply {
+            return FfiConverterTypePeerReply.lift(
+    uniffiRustCallWithError(WireBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_decode_peer_reply_host(
     
         FfiConverterByteArray.lower(`bytes`),FfiConverterTypeHostFormat.lower(`format`),_status)
 }
@@ -2048,6 +3121,17 @@ public object FfiConverterSequenceTypeChatMessage: FfiConverterRustBuffer<List<C
     }
     
 
+    @Throws(WireBindException::class) fun `encodePeerReplyHost`(`value`: PeerReply, `format`: HostFormat): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(WireBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_encode_peer_reply_host(
+    
+        FfiConverterTypePeerReply.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
+}
+    )
+    }
+    
+
     @Throws(WireBindException::class) fun `encodePeerServerFrameHost`(`value`: PeerServerFrame, `format`: HostFormat): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
     uniffiRustCallWithError(WireBindException) { _status ->
@@ -2065,6 +3149,70 @@ public object FfiConverterSequenceTypeChatMessage: FfiConverterRustBuffer<List<C
     UniffiLib.uniffi_peer_chat_contract_fn_func_encode_session_ready_host(
     
         FfiConverterTypeSessionReady.lower(`value`),FfiConverterTypeHostFormat.lower(`format`),_status)
+}
+    )
+    }
+    
+ fun `peerCommandCatalogHost`(): List<WireCommandSpec> {
+            return FfiConverterSequenceTypeWireCommandSpec.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_peer_command_catalog_host(
+    
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(WireBindException::class) fun `contractAgentToolsJsonHost`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(WireBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_contract_agent_tools_json_host(
+    
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(WireBindException::class) fun `contractIdlJsonHost`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(WireBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_contract_idl_json_host(
+    
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(WireBindException::class) fun `contractJsonSchemaHost`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(WireBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_contract_json_schema_host(
+    
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(WireBindException::class) fun `contractOpenapiJsonHost`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(WireBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_contract_openapi_json_host(
+    
+        _status)
+}
+    )
+    }
+    
+ fun `contractOperationsHost`(): List<WireOperationSpec> {
+            return FfiConverterSequenceTypeWireOperationSpec.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_contract_operations_host(
+    
+        _status)
 }
     )
     }
