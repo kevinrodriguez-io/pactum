@@ -118,6 +118,16 @@ cargo pactum init billing --with-logic
 - **Existing `[workspace]`:** Creates `crates/billing-contract` (and `crates/billing-logic`) and inserts only the new paths into `[workspace].members` without touching existing crates.
 - **Single-package `[package]`:** Creates `crates/billing-contract` and appends `[workspace]`. Add `billing-contract = { path = "crates/billing-contract" }` to your server crate's `[dependencies]` (e.g. Axum, Actix).
 
+#### Option C — Existing shared Rust core (UniFFI / NAPI-RS / `rust-domain`)
+
+If you already share a zero-IO Rust crate across mobile or Node.js — such as a [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain) `core/` workspace, a hand-rolled UniFFI/NAPI-RS setup, `wasm-bindgen`, or a `serde` DTO crate — you can standardize incrementally without rewriting existing `#[uniffi::export]` objects or mobile build pipelines:
+
+- **Wrap or adopt in-place:** Keep `core/` pure and add a `*-contract` crate in front of it, or add `pactum` directly inside `core/` alongside existing UniFFI types.
+- **Standardize validation & drop NAPI mirrors:** Replace ad-hoc field validation with `define_rule!` + `Model` (`FieldIssue` errors, OpenAPI 3.1, `cargo pactum diff`) and retire `bindings/napi/` `#[napi(object)]` mirror structs with `pactum::setup_napi!()` / `#[pactum::export]`.
+- **Enforce purity on existing crates:** Lint any crate name with `cargo pactum check -p <your-core-crate>`.
+
+See [docs/existing-rust-cores.md](docs/existing-rust-cores.md) for the step-by-step migration guide, before/after examples, and UniFFI `0.32.1` vs `0.31.2` alignment rules.
+
 #### Day-to-day workflow: add items, check boundaries, generate bindings
 
 ```bash

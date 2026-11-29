@@ -1,10 +1,10 @@
 ---
 name: pactum
-description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
+description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, standardizing or migrating existing shared Rust cores (rust-domain, hand-rolled UniFFI, NAPI-RS, wasm-bindgen, or serde DTO crates), adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
 license: Apache-2.0
 compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.2"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
 metadata:
-  version: "0.4.1"
+  version: "0.4.2"
   verified-on: "2026-11-28"
 ---
 
@@ -31,6 +31,8 @@ Install the CLI once: `cargo install cargo-pactum` (installs both `cargo pactum`
   `cargo pactum init my-app [--with-logic] [--targets wasm,node]` creates a workspace `Cargo.toml`, `contract/` (`cdylib`/`staticlib`/`rlib` + feature-gated `uniffi`), starter `src/logic.rs`, round-trip test, and installs this skill.
 - **Existing Rust workspace or single crate:**
   `cargo pactum init my-app` inside the repo root creates `crates/my-app-contract` (plus `*-logic` with `--with-logic`) and wires it into `[workspace].members` without clobbering existing crates.
+- **Existing shared Rust core (`rust-domain`, hand-rolled UniFFI / NAPI-RS / `wasm-bindgen`):**
+  Either wrap `core/` alongside a new `*-contract` crate or adopt `pactum` in-place while preserving existing `#[uniffi::export]` types, IDE project boundaries, and mobile/Node pipelines. See [references/existing-rust-cores.md](references/existing-rust-cores.md).
 
 See [references/setup-and-adoption.md](references/setup-and-adoption.md) for manual `Cargo.toml` anatomy, incremental adoption, and target wiring.
 
@@ -127,6 +129,7 @@ contract! {
 | File | Use when |
 |---|---|
 | [references/setup-and-adoption.md](references/setup-and-adoption.md) | Greenfield setup, existing Rust/polyglot repos, `Cargo.toml` & WASM/Node config |
+| [references/existing-rust-cores.md](references/existing-rust-cores.md) | Standardizing existing shared Rust cores (especially `rust-domain`, UniFFI, NAPI-RS, `wasm-bindgen`), UniFFI 0.32 vs 0.31 alignment, retiring NAPI mirrors |
 | [references/adding-items.md](references/adding-items.md) | Step-by-step recipes for operations, commands, events, fields, rules & logic |
 | [references/versions.md](references/versions.md) | Pinning FFI vs pure-Rust crates |
 | [references/annotations-model.md](references/annotations-model.md) | `define_rule!`, `#[pactum_rule]`, `#[norm]`, `#[check]`, `each`/`any`/`not`, `with`, `#[constraint]` |

@@ -9,6 +9,10 @@ pub const SKILL_FILES: &[(&str, &str)] = &[
         include_str!("../embedded-skill/references/setup-and-adoption.md"),
     ),
     (
+        "references/existing-rust-cores.md",
+        include_str!("../embedded-skill/references/existing-rust-cores.md"),
+    ),
+    (
         "references/adding-items.md",
         include_str!("../embedded-skill/references/adding-items.md"),
     ),
@@ -141,6 +145,22 @@ mod tests {
             assert_eq!(
                 &disk, embedded,
                 "embedded-skill/{rel} is out of sync with .agents/skills/pactum/{rel}"
+            );
+        }
+
+        let mut on_disk = vec!["SKILL.md".to_string()];
+        let refs_dir = canonical_root.join("references");
+        for entry in fs::read_dir(&refs_dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "md") {
+                let name = path.file_name().unwrap().to_str().unwrap();
+                on_disk.push(format!("references/{name}"));
+            }
+        }
+        for rel in on_disk {
+            assert!(
+                SKILL_FILES.iter().any(|(embedded_rel, _)| *embedded_rel == rel),
+                ".agents/skills/pactum/{rel} is missing from SKILL_FILES in skill.rs"
             );
         }
     }

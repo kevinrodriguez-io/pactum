@@ -63,6 +63,10 @@ my-app-contract = { path = "crates/my-app-contract" }
 
 Your existing binary/server keeps its HTTP router, database, and async runtime (`axum`, `tokio`, `sqlx`), while `my-app-contract` stays pure and IO-free.
 
+### Existing shared Rust core (`rust-domain`, UniFFI, NAPI-RS, `wasm-bindgen`)
+
+If your repository already has a zero-IO shared Rust crate (such as a [`rust-domain`](https://github.com/kevinrodriguez-io/rust-domain) `core/` crate with UniFFI and optional NAPI-RS), you can either wrap `core/` alongside a new `*-contract` crate or adopt `pactum` in-place side-by-side with existing `#[uniffi::export]` types without breaking Xcode/Android Studio projects. See [existing-rust-cores.md](existing-rust-cores.md) for the detection checklist, UniFFI `0.32.1` vs `0.31.2` alignment, and eliminating NAPI mirror structs.
+
 ---
 
 ## 4. Anatomy of a `*-contract/Cargo.toml`
