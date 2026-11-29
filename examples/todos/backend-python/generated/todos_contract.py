@@ -26,6 +26,7 @@ import threading
 import itertools
 import traceback
 import typing
+import asyncio
 import platform
 
 
@@ -492,6 +493,10 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_create_user_body_host() != 32218:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_decode_create_user_body_server_async_host() != 11012:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_decode_create_user_body_server_host() != 41345:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_error_view_host() != 24765:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_todo_list_view_host() != 62950:
@@ -509,6 +514,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_todos_contract_checksum_func_encode_create_todo_body_host() != 24677:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_create_user_body_host() != 31838:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_encode_create_user_body_server_host() != 33514:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_encode_error_view_host() != 15081:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -532,7 +539,13 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_route_with() != 9816:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_validate_create_user_body_server_async_host() != 30594:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_validate_create_user_body_server_host() != 46544:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_validate_todo_draft() != 63738:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_method_userstore_email_available() != 17831:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
 
 # A ctypes library to expose the extern-C FFI definitions.
@@ -797,6 +810,39 @@ _UniffiLib.ffi_todos_contract_rust_future_free_void.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.ffi_todos_contract_rust_future_free_void.restype = None
+_UniffiLib.uniffi_todos_contract_fn_clone_userstore.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_clone_userstore.restype = ctypes.c_uint64
+_UniffiLib.uniffi_todos_contract_fn_free_userstore.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_free_userstore.restype = None
+class _UniffiForeignFutureResultI8(ctypes.Structure):
+    _fields_ = [
+        ("return_value", ctypes.c_int8),
+        ("call_status", _UniffiRustCallStatus),
+    ]
+_UNIFFI_FOREIGN_FUTURE_COMPLETEI8 = ctypes.CFUNCTYPE(None,ctypes.c_uint64,_UniffiForeignFutureResultI8,
+)
+_UNIFFI_CALLBACK_INTERFACE_TODOS_CONTRACT_USER_STORE_METHOD0 = ctypes.CFUNCTYPE(None,ctypes.c_uint64,_UniffiRustBuffer,_UNIFFI_FOREIGN_FUTURE_COMPLETEI8,ctypes.c_uint64,ctypes.POINTER(_UniffiForeignFutureDroppedCallbackStruct),
+)
+_UNIFFI_CALLBACK_INTERFACE_CLONE_TODOS_CONTRACT_USER_STORE = ctypes.CFUNCTYPE(ctypes.c_uint64,ctypes.c_uint64,
+)
+_UNIFFI_CALLBACK_INTERFACE_FREE_TODOS_CONTRACT_USER_STORE = ctypes.CFUNCTYPE(None,ctypes.c_uint64,
+)
+class _UniffiVTableCallbackInterfaceTodosContractUserStore(ctypes.Structure):
+    _fields_ = [
+        ("uniffi_free", _UNIFFI_CALLBACK_INTERFACE_FREE_TODOS_CONTRACT_USER_STORE),
+        ("uniffi_clone", _UNIFFI_CALLBACK_INTERFACE_CLONE_TODOS_CONTRACT_USER_STORE),
+        ("email_available", _UNIFFI_CALLBACK_INTERFACE_TODOS_CONTRACT_USER_STORE_METHOD0),
+    ]
+_UniffiLib.uniffi_todos_contract_fn_init_callback_vtable_userstore.argtypes = (
+    ctypes.POINTER(_UniffiVTableCallbackInterfaceTodosContractUserStore),
+)
+_UniffiLib.uniffi_todos_contract_fn_init_callback_vtable_userstore.restype = None
 _UniffiLib.uniffi_todos_contract_fn_func_contract_agent_tools_json_host.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
@@ -829,6 +875,18 @@ _UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_host.argtypes =
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_server_async_host.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_server_async_host.restype = ctypes.c_uint64
+_UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_server_host.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_server_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_decode_error_view_host.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -883,6 +941,12 @@ _UniffiLib.uniffi_todos_contract_fn_func_encode_create_user_body_host.argtypes =
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_encode_create_user_body_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_encode_create_user_body_server_host.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_encode_create_user_body_server_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_encode_error_view_host.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -950,6 +1014,16 @@ _UniffiLib.uniffi_todos_contract_fn_func_route_with.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_route_with.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_validate_create_user_body_server_async_host.argtypes = (
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_todos_contract_fn_func_validate_create_user_body_server_async_host.restype = ctypes.c_uint64
+_UniffiLib.uniffi_todos_contract_fn_func_validate_create_user_body_server_host.argtypes = (
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_validate_create_user_body_server_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_validate_todo_draft.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -958,6 +1032,11 @@ _UniffiLib.uniffi_todos_contract_fn_func_validate_todo_draft.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_validate_todo_draft.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_method_userstore_email_available.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_todos_contract_fn_method_userstore_email_available.restype = ctypes.c_uint64
 _UniffiLib.ffi_todos_contract_uniffi_contract_version.argtypes = (
 )
 _UniffiLib.ffi_todos_contract_uniffi_contract_version.restype = ctypes.c_uint32
@@ -982,6 +1061,12 @@ _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host.rest
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_user_body_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_user_body_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_decode_create_user_body_server_async_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_decode_create_user_body_server_async_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_decode_create_user_body_server_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_decode_create_user_body_server_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_error_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_error_view_host.restype = ctypes.c_uint16
@@ -1009,6 +1094,9 @@ _UniffiLib.uniffi_todos_contract_checksum_func_encode_create_todo_body_host.rest
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_create_user_body_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_create_user_body_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_encode_create_user_body_server_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_encode_create_user_body_server_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_error_view_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_encode_error_view_host.restype = ctypes.c_uint16
@@ -1042,14 +1130,147 @@ _UniffiLib.uniffi_todos_contract_checksum_func_route_of.restype = ctypes.c_uint1
 _UniffiLib.uniffi_todos_contract_checksum_func_route_with.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_route_with.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_validate_create_user_body_server_async_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_validate_create_user_body_server_async_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_validate_create_user_body_server_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_validate_create_user_body_server_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_validate_todo_draft.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_validate_todo_draft.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_method_userstore_email_available.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_method_userstore_email_available.restype = ctypes.c_uint16
 
 _uniffi_check_contract_api_version(_UniffiLib)
 # _uniffi_check_api_checksums(_UniffiLib)
 
+# RustFuturePoll values
+_UNIFFI_RUST_FUTURE_POLL_READY = 0
+_UNIFFI_RUST_FUTURE_POLL_WAKE = 1
 
+# Stores futures for _uniffi_continuation_callback
+_UniffiContinuationHandleMap = _UniffiHandleMap()
+
+_UNIFFI_GLOBAL_EVENT_LOOP = None
+
+"""
+Set the event loop to use for async functions
+
+This is needed if some async functions run outside of the eventloop, for example:
+    - A non-eventloop thread is spawned, maybe from `EventLoop.run_in_executor` or maybe from the
+      Rust code spawning its own thread.
+    - The Rust code calls an async callback method from a sync callback function, using something
+      like `pollster` to block on the async call.
+
+In this case, we need an event loop to run the Python async function, but there's no eventloop set
+for the thread.  Use `uniffi_set_event_loop` to force an eventloop to be used in this case.
+"""
+def uniffi_set_event_loop(eventloop: asyncio.BaseEventLoop):
+    global _UNIFFI_GLOBAL_EVENT_LOOP
+    _UNIFFI_GLOBAL_EVENT_LOOP = eventloop
+
+def _uniffi_get_event_loop():
+    if _UNIFFI_GLOBAL_EVENT_LOOP is not None:
+        return _UNIFFI_GLOBAL_EVENT_LOOP
+    else:
+        return asyncio.get_running_loop()
+
+# Continuation callback for async functions
+# lift the return value or error and resolve the future, causing the async function to resume.
+@_UNIFFI_RUST_FUTURE_CONTINUATION_CALLBACK
+def _uniffi_continuation_callback(future_ptr, poll_code):
+    (eventloop, future) = _UniffiContinuationHandleMap.remove(future_ptr)
+    eventloop.call_soon_threadsafe(_uniffi_set_future_result, future, poll_code)
+
+def _uniffi_set_future_result(future, poll_code):
+    if not future.cancelled():
+        future.set_result(poll_code)
+
+async def _uniffi_rust_call_async(rust_future, ffi_poll, ffi_complete, ffi_free, lift_func, error_ffi_converter):
+    try:
+        eventloop = _uniffi_get_event_loop()
+
+        # Loop and poll until we see a _UNIFFI_RUST_FUTURE_POLL_READY value
+        while True:
+            future = eventloop.create_future()
+            ffi_poll(
+                rust_future,
+                _uniffi_continuation_callback,
+                _UniffiContinuationHandleMap.insert((eventloop, future)),
+            )
+            poll_code = await future
+            if poll_code == _UNIFFI_RUST_FUTURE_POLL_READY:
+                break
+
+        return lift_func(
+            _uniffi_rust_call_with_error(error_ffi_converter, ffi_complete, rust_future)
+        )
+    finally:
+        ffi_free(rust_future)
+def _uniffi_trait_interface_call_async(make_call, uniffi_out_dropped_callback, handle_success, handle_error):
+    async def make_call_and_call_callback():
+        # Note: it's important we call either `handle_success` or `handle_error` exactly once.  Each
+        # call consumes an Arc reference, which means there should be no possibility of a double
+        # call.  The following code is structured so that will will never call both `handle_success`
+        # and `handle_error`, even in the face of weird exceptions.
+        #
+        # In extreme circumstances we may not call either, for example if we fail to make the ctypes
+        # call to `handle_success`.  This means we will leak the Arc reference, which is better than
+        # double-freeing it.
+        try:
+            call_result = await make_call()
+        except Exception as e:
+            print("UniFFI: Unhandled exception in trait interface call", file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
+            handle_error(
+                _UniffiRustCallStatus.CALL_UNEXPECTED_ERROR,
+                _UniffiFfiConverterString.lower(repr(e)),
+            )
+        else:
+            handle_success(call_result)
+    eventloop = _uniffi_get_event_loop()
+    task = asyncio.run_coroutine_threadsafe(make_call_and_call_callback(), eventloop)
+    handle = _UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.insert((eventloop, task))
+    uniffi_out_dropped_callback[0] = _UniffiForeignFutureDroppedCallbackStruct(handle, _uniffi_future_dropped_callback)
+
+def _uniffi_trait_interface_call_async_with_error(make_call, uniffi_out_dropped_callback, handle_success, handle_error, error_type, lower_error):
+    async def make_call_and_call_callback():
+        # See the note in _uniffi_trait_interface_call_async for details on `handle_success` and
+        # `handle_error`.
+        try:
+            try:
+                call_result = await make_call()
+            except error_type as e:
+                handle_error(
+                    _UniffiRustCallStatus.CALL_ERROR,
+                    lower_error(e),
+                )
+            else:
+                handle_success(call_result)
+        except Exception as e:
+            print("UniFFI: Unhandled exception in trait interface call", file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
+            handle_error(
+                _UniffiRustCallStatus.CALL_UNEXPECTED_ERROR,
+                _UniffiFfiConverterString.lower(repr(e)),
+            )
+    eventloop = _uniffi_get_event_loop()
+    task = asyncio.run_coroutine_threadsafe(make_call_and_call_callback(), eventloop)
+    handle = _UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.insert((eventloop, task))
+    uniffi_out_dropped_callback[0] = _UniffiForeignFutureDroppedCallbackStruct(handle, _uniffi_future_dropped_callback)
+
+_UNIFFI_FOREIGN_FUTURE_HANDLE_MAP = _UniffiHandleMap()
+
+@_UNIFFI_FOREIGN_FUTURE_DROPPED_CALLBACK
+def _uniffi_future_dropped_callback(handle):
+    (eventloop, task) = _UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.remove(handle)
+    eventloop.call_soon(_uniffi_cancel_task, task)
+
+def _uniffi_cancel_task(task):
+    if not task.done():
+        task.cancel()
 
 # Public interface members begin here.
 
@@ -1280,17 +1501,18 @@ class PactumInvariantSpec:
     """
     Discoverable invariant spec exposed over UniFFI.
 """
-    def __init__(self, *, code:str, field:typing.Optional[str], kind:str, detail:str):
+    def __init__(self, *, code:str, field:typing.Optional[str], kind:str, detail:str, scope:typing.Optional[str]):
         self.code = code
         self.field = field
         self.kind = kind
         self.detail = detail
+        self.scope = scope
         
         
 
     
     def __str__(self):
-        return "PactumInvariantSpec(code={}, field={}, kind={}, detail={})".format(self.code, self.field, self.kind, self.detail)
+        return "PactumInvariantSpec(code={}, field={}, kind={}, detail={}, scope={})".format(self.code, self.field, self.kind, self.detail, self.scope)
     def __eq__(self, other):
         if self.code != other.code:
             return False
@@ -1299,6 +1521,8 @@ class PactumInvariantSpec:
         if self.kind != other.kind:
             return False
         if self.detail != other.detail:
+            return False
+        if self.scope != other.scope:
             return False
         return True
 
@@ -1310,6 +1534,7 @@ class _UniffiFfiConverterTypePactumInvariantSpec(_UniffiConverterRustBuffer):
             field=_UniffiFfiConverterOptionalString.read(buf),
             kind=_UniffiFfiConverterString.read(buf),
             detail=_UniffiFfiConverterString.read(buf),
+            scope=_UniffiFfiConverterOptionalString.read(buf),
         )
 
     @staticmethod
@@ -1318,6 +1543,7 @@ class _UniffiFfiConverterTypePactumInvariantSpec(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.check_lower(value.field)
         _UniffiFfiConverterString.check_lower(value.kind)
         _UniffiFfiConverterString.check_lower(value.detail)
+        _UniffiFfiConverterOptionalString.check_lower(value.scope)
 
     @staticmethod
     def write(value, buf):
@@ -1325,6 +1551,7 @@ class _UniffiFfiConverterTypePactumInvariantSpec(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.write(value.field, buf)
         _UniffiFfiConverterString.write(value.kind, buf)
         _UniffiFfiConverterString.write(value.detail, buf)
+        _UniffiFfiConverterOptionalString.write(value.scope, buf)
 
 class _UniffiFfiConverterSequenceTypePactumInvariantSpec(_UniffiConverterRustBuffer):
     @classmethod
@@ -2403,6 +2630,19 @@ class PactumBindError:  # type: ignore
         def __repr__(self):
             return "PactumBindError.Invalid({})".format(str(self))
     _UniffiTempPactumBindError.Invalid = Invalid # type: ignore
+    class Host(_UniffiTempPactumBindError):
+        
+        def __init__(self, code, reason):
+            super().__init__(", ".join([
+                "code={!r}".format(code),
+                "reason={!r}".format(reason),
+            ]))
+            self.code = code
+            self.reason = reason
+
+        def __repr__(self):
+            return "PactumBindError.Host({})".format(str(self))
+    _UniffiTempPactumBindError.Host = Host # type: ignore
 
 PactumBindError = _UniffiTempPactumBindError # type: ignore
 del _UniffiTempPactumBindError
@@ -2428,6 +2668,11 @@ class _UniffiFfiConverterTypePactumBindError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
                 _UniffiFfiConverterSequenceTypePactumIssue.read(buf),
             )
+        if variant == 4:
+            return PactumBindError.Host(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
@@ -2445,6 +2690,10 @@ class _UniffiFfiConverterTypePactumBindError(_UniffiConverterRustBuffer):
             _UniffiFfiConverterString.check_lower(value.reason)
             _UniffiFfiConverterSequenceTypePactumIssue.check_lower(value.issues)
             return
+        if isinstance(value, PactumBindError.Host):
+            _UniffiFfiConverterString.check_lower(value.code)
+            _UniffiFfiConverterString.check_lower(value.reason)
+            return
 
     @staticmethod
     def write(value, buf):
@@ -2461,6 +2710,10 @@ class _UniffiFfiConverterTypePactumBindError(_UniffiConverterRustBuffer):
             _UniffiFfiConverterString.write(value.code, buf)
             _UniffiFfiConverterString.write(value.reason, buf)
             _UniffiFfiConverterSequenceTypePactumIssue.write(value.issues, buf)
+        if isinstance(value, PactumBindError.Host):
+            buf.write_i32(4)
+            _UniffiFfiConverterString.write(value.code, buf)
+            _UniffiFfiConverterString.write(value.reason, buf)
 
 
 
@@ -2544,6 +2797,156 @@ class _UniffiFfiConverterTypePactumPathStyle(_UniffiConverterRustBuffer):
             buf.write_i32(7)
 
 
+
+
+class UserStore():
+    
+    async def email_available(self, email: str) -> bool:
+        raise NotImplementedError
+
+class UserStoreImpl(UserStore):
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_todos_contract_fn_free_userstore, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_todos_contract_fn_clone_userstore, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    async def email_available(self, email: str) -> bool:
+        
+        _UniffiFfiConverterString.check_lower(email)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(email),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterBoolean.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_todos_contract_fn_method_userstore_email_available(*_uniffi_lowered_args),
+            _UniffiLib.ffi_todos_contract_rust_future_poll_i8,
+            _UniffiLib.ffi_todos_contract_rust_future_complete_i8,
+            _UniffiLib.ffi_todos_contract_rust_future_free_i8,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+
+
+
+
+# Put all the bits inside a class to keep the top-level namespace clean
+class _UniffiTraitImplUserStoreImpl:
+    # For each method, generate a callback function to pass to Rust
+
+    @_UNIFFI_CALLBACK_INTERFACE_TODOS_CONTRACT_USER_STORE_METHOD0
+    def email_available(
+            uniffi_handle,
+            email,
+            uniffi_future_callback,
+            uniffi_callback_data,
+            uniffi_out_dropped_callback,
+        ):
+        uniffi_obj = _UniffiFfiConverterTypeUserStore._handle_map.get(uniffi_handle)
+        def make_call():
+            uniffi_args = (_UniffiFfiConverterString.lift(email), )
+            uniffi_method = uniffi_obj.email_available
+            return uniffi_method(*uniffi_args)
+        def handle_success(return_value):
+            uniffi_future_callback(
+                uniffi_callback_data,
+                _UniffiForeignFutureResultI8(
+                    _UniffiFfiConverterBoolean.lower(return_value),
+                    _UniffiRustCallStatus.default()
+                )
+            )
+
+        def handle_error(status_code, rust_buffer):
+            uniffi_future_callback(
+                uniffi_callback_data,
+                _UniffiForeignFutureResultI8(
+                    0,
+                    _UniffiRustCallStatus(status_code, rust_buffer),
+                )
+            )
+        _uniffi_trait_interface_call_async_with_error(
+            make_call,
+            uniffi_out_dropped_callback,
+            handle_success,
+            handle_error,
+            PactumBindError,
+            _UniffiFfiConverterTypePactumBindError.lower,
+        )
+
+    @_UNIFFI_CALLBACK_INTERFACE_FREE_TODOS_CONTRACT_USER_STORE
+    def _uniffi_free(uniffi_handle):
+        _UniffiFfiConverterTypeUserStore._handle_map.remove(uniffi_handle)
+
+    @_UNIFFI_CALLBACK_INTERFACE_CLONE_TODOS_CONTRACT_USER_STORE
+    def _uniffi_clone(uniffi_handle):
+        return _UniffiFfiConverterTypeUserStore._handle_map.clone(uniffi_handle)
+
+    # Generate the FFI VTable.  This has a field for each callback interface method.
+    _uniffi_vtable = _UniffiVTableCallbackInterfaceTodosContractUserStore(
+        _uniffi_free,
+        _uniffi_clone,
+        email_available,
+    )
+    # Send Rust a pointer to the VTable.  Note: this means we need to keep the struct alive forever,
+    # or else bad things will happen when Rust tries to access it.
+    _UniffiLib.uniffi_todos_contract_fn_init_callback_vtable_userstore(ctypes.byref(_uniffi_vtable))
+
+class _UniffiFfiConverterTypeUserStore:
+    _handle_map = _UniffiHandleMap()
+
+    @staticmethod
+    def lift(value: int):
+        if (value & 1) == 0:
+            # Rust-generated handle, construct a new class that uses the handle to implement the
+            # interface
+            return UserStoreImpl._uniffi_make_instance(value)
+        else:
+            # Python-generated handle, get the object from the handle map
+            return _UniffiFfiConverterTypeUserStore._handle_map.remove(value)
+
+    @staticmethod
+    def check_lower(value: UserStore):
+        if not isinstance(value, UserStore):
+            raise TypeError("Expected UserStore subclass, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: UserStore):
+         if isinstance(value, UserStoreImpl):
+            # Rust-implementated object.  Clone the handle and return it
+            return value._uniffi_clone_handle()
+         else:
+            # Python-implementated object, generate a new vtable handle and return that.
+            return _UniffiFfiConverterTypeUserStore._handle_map.insert(value)
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer):
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: UserStore, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
 
 class _UniffiFfiConverterSequenceTypePactumOperationSpec(_UniffiConverterRustBuffer):
     @classmethod
@@ -2673,6 +3076,45 @@ def decode_create_user_body_host(bytes: bytes,format: HostFormat) -> CreateUserB
     _uniffi_ffi_result = _uniffi_rust_call_with_error(
         _uniffi_error_converter,
         _UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+async def decode_create_user_body_server_async_host(bytes: bytes,format: HostFormat,resolver: UserStore) -> CreateUserBody:
+    
+    _UniffiFfiConverterBytes.check_lower(bytes)
+
+    _UniffiFfiConverterTypeHostFormat.check_lower(format)
+
+    _UniffiFfiConverterTypeUserStore.check_lower(resolver)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterBytes.lower(bytes),
+        _UniffiFfiConverterTypeHostFormat.lower(format),
+        _UniffiFfiConverterTypeUserStore.lower(resolver),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeCreateUserBody.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+    return await _uniffi_rust_call_async(
+        _UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_server_async_host(*_uniffi_lowered_args),
+        _UniffiLib.ffi_todos_contract_rust_future_poll_rust_buffer,
+        _UniffiLib.ffi_todos_contract_rust_future_complete_rust_buffer,
+        _UniffiLib.ffi_todos_contract_rust_future_free_rust_buffer,
+        _uniffi_lift_return,
+        _uniffi_error_converter,
+    )
+def decode_create_user_body_server_host(bytes: bytes,format: HostFormat) -> CreateUserBody:
+    
+    _UniffiFfiConverterBytes.check_lower(bytes)
+
+    _UniffiFfiConverterTypeHostFormat.check_lower(format)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterBytes.lower(bytes),
+        _UniffiFfiConverterTypeHostFormat.lower(format),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeCreateUserBody.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_decode_create_user_body_server_host,
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
@@ -2826,6 +3268,23 @@ def encode_create_user_body_host(value: CreateUserBody,format: HostFormat) -> by
     _uniffi_ffi_result = _uniffi_rust_call_with_error(
         _uniffi_error_converter,
         _UniffiLib.uniffi_todos_contract_fn_func_encode_create_user_body_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
+def encode_create_user_body_server_host(value: CreateUserBody,format: HostFormat) -> bytes:
+    
+    _UniffiFfiConverterTypeCreateUserBody.check_lower(value)
+
+    _UniffiFfiConverterTypeHostFormat.check_lower(format)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeCreateUserBody.lower(value),
+        _UniffiFfiConverterTypeHostFormat.lower(format),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterBytes.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_encode_create_user_body_server_host,
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
@@ -3019,6 +3478,39 @@ def route_with(endpoint: Endpoint,style: PactumPathStyle) -> PactumRoute:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+async def validate_create_user_body_server_async_host(value: CreateUserBody,resolver: UserStore) -> CreateUserBody:
+    
+    _UniffiFfiConverterTypeCreateUserBody.check_lower(value)
+
+    _UniffiFfiConverterTypeUserStore.check_lower(resolver)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeCreateUserBody.lower(value),
+        _UniffiFfiConverterTypeUserStore.lower(resolver),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeCreateUserBody.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+    return await _uniffi_rust_call_async(
+        _UniffiLib.uniffi_todos_contract_fn_func_validate_create_user_body_server_async_host(*_uniffi_lowered_args),
+        _UniffiLib.ffi_todos_contract_rust_future_poll_rust_buffer,
+        _UniffiLib.ffi_todos_contract_rust_future_complete_rust_buffer,
+        _UniffiLib.ffi_todos_contract_rust_future_free_rust_buffer,
+        _uniffi_lift_return,
+        _uniffi_error_converter,
+    )
+def validate_create_user_body_server_host(value: CreateUserBody) -> CreateUserBody:
+    
+    _UniffiFfiConverterTypeCreateUserBody.check_lower(value)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeCreateUserBody.lower(value),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeCreateUserBody.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_validate_create_user_body_server_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 def validate_todo_draft(title: str,priority: str,due_date: typing.Optional[str],notes: str) -> CreateTodoBody:
     
     _UniffiFfiConverterString.check_lower(title)
@@ -3072,6 +3564,8 @@ __all__ = [
     "contract_operations_host",
     "decode_create_todo_body_host",
     "decode_create_user_body_host",
+    "decode_create_user_body_server_async_host",
+    "decode_create_user_body_server_host",
     "decode_error_view_host",
     "decode_todo_list_view_host",
     "decode_todo_urgency_host",
@@ -3081,6 +3575,7 @@ __all__ = [
     "decode_user_view_host",
     "encode_create_todo_body_host",
     "encode_create_user_body_host",
+    "encode_create_user_body_server_host",
     "encode_error_view_host",
     "encode_todo_list_view_host",
     "encode_todo_urgency_host",
@@ -3092,5 +3587,9 @@ __all__ = [
     "format_path",
     "route_of",
     "route_with",
+    "validate_create_user_body_server_async_host",
+    "validate_create_user_body_server_host",
     "validate_todo_draft",
+    "UserStoreImpl",
+    "UserStore",
 ]

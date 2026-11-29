@@ -404,6 +404,7 @@ mod tests {
                 field: Some("title".into()),
                 kind: "string_max".into(),
                 detail: "max=200;unit=chars".into(),
+                scope: None,
             }],
             items: None,
             map_keys: None,

@@ -1,7 +1,7 @@
 import {
   Endpoint,
   HostFormat,
-  encodeCreateUserBodyHost,
+  encodeCreateUserBodyClientHost,
   routeOf,
   type CreateUserBody,
 } from "./generated/todos_contract";
@@ -13,7 +13,7 @@ export async function addUser(body: CreateUserBody): Promise<void> {
   const response = await fetch(`${api}${path}`, {
     method,
     headers: { "content-type": "application/json" },
-    body: encodeCreateUserBodyHost(body, HostFormat.Json),
+    body: encodeCreateUserBodyClientHost(body, HostFormat.Json),
   });
   if (!response.ok) throw new Error(await response.text());
 }

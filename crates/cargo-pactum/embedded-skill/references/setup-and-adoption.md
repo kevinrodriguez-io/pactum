@@ -80,9 +80,12 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [features]
 default = []
 uniffi = ["dep:uniffi"]
+server = [] # Optional scope feature for server-only async traits/checks
+client = [] # Optional scope feature for client-only checks
 
 [dependencies]
-pactum = "0.1"
+async-trait = "0.1"
+pactum = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
@@ -111,10 +114,10 @@ You do not have to migrate every endpoint at once:
 ## 6. Generating Bindings
 
 ```bash
-# Built-in UniFFI 0.31.2 bindgen (no extra Rust binary install needed):
-cargo pactum bindgen --lang python --out backend/generated
-cargo pactum bindgen --lang kotlin --out android/app/src/main/java
-cargo pactum bindgen --lang swift  --out ios/App/Generated
+# Built-in UniFFI 0.31.2 bindgen (use `--features server` / `--features client` to split scoped contracts):
+cargo pactum bindgen --lang python --features server --out backend/generated
+cargo pactum bindgen --lang kotlin --features client --out android/app/src/main/java
+cargo pactum bindgen --lang swift  --features client --out ios/App/Generated
 
 # Browser WASM2 (requires `uniffi-bindgen-react-native` / `ubrn` in frontend):
 cargo pactum bindgen --lang wasm --dir frontend --release

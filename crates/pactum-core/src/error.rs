@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use pactum_annotations::FieldIssue;
+use pactum_annotations::{
+    AsyncCheckResult, AsyncValidationError, FieldIssue, HostError, IntoAsyncError,
+};
 
-/// Contract-level failure: frame size, codec, or validation.
+/// Contract-level failure: frame size, codec, validation, or host resolver failure.
 #[derive(Debug, Clone, PartialEq, Eq, Error, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Error {
@@ -20,6 +22,8 @@ pub enum Error {
         reason: String,
         issues: Vec<FieldIssue>,
     },
+    #[error("{code}: {reason}")]
+    Host { code: String, reason: String },
 }
 
 /// Alias for [`Error`] when disambiguation with `std::error::Error` is preferred.
@@ -31,6 +35,13 @@ impl Error {
             code: code.into(),
             reason: reason.into(),
             issues: Vec::new(),
+        }
+    }
+
+    pub fn host(code: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::Host {
+            code: code.into(),
+            reason: reason.into(),
         }
     }
 
@@ -56,7 +67,7 @@ impl Error {
         match self {
             Self::FrameTooLarge { .. } => "FRAME_TOO_LARGE",
             Self::Codec { .. } => "CODEC",
-            Self::Invalid { code, .. } => code,
+            Self::Invalid { code, .. } | Self::Host { code, .. } => code,
         }
     }
 
@@ -64,7 +75,8 @@ impl Error {
         match self {
             Self::FrameTooLarge { reason, .. }
             | Self::Codec { reason }
-            | Self::Invalid { reason, .. } => reason,
+            | Self::Invalid { reason, .. }
+            | Self::Host { reason, .. } => reason,
         }
     }
 
@@ -89,5 +101,57 @@ impl Error {
             reason,
             issues,
         }
+    }
+}
+
+impl From<HostError> for Error {
+    fn from(err: HostError) -> Self {
+        Self::Host {
+            code: err.code,
+            reason: err.reason,
+        }
+    }
+}
+
+impl From<AsyncValidationError> for Error {
+    fn from(err: AsyncValidationError) -> Self {
+        match err {
+            AsyncValidationError::Issues(issues) => Self::from_issues(issues),
+            AsyncValidationError::Host(err) => Self::from(err),
+        }
+    }
+}
+
+fn error_into_async_result(err: Error, field: &str) -> AsyncCheckResult {
+    match err {
+        Error::Invalid {
+            code,
+            reason,
+            issues,
+        } => {
+            if issues.is_empty() {
+                AsyncCheckResult::Issues(vec![FieldIssue::new(field, code, reason)])
+            } else {
+                AsyncCheckResult::Issues(
+                    issues
+                        .into_iter()
+                        .map(|mut v| {
+                            if v.field.is_empty() {
+                                v.field = field.to_string();
+                            }
+                            v
+                        })
+                        .collect(),
+                )
+            }
+        }
+        Error::Host { code, reason } => AsyncCheckResult::Host(HostError::new(code, reason)),
+        other => AsyncCheckResult::Host(HostError::new(other.code(), other.reason())),
+    }
+}
+
+impl IntoAsyncError for Error {
+    fn into_async_error_result(self, field: &str, _code: &str) -> AsyncCheckResult {
+        error_into_async_result(self, field)
     }
 }

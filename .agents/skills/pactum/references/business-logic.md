@@ -14,7 +14,35 @@ Pure business logic belongs in Rust alongside—or in a dedicated `*-logic` crat
 3. **Derived state, parsers & formatters:** Extracting mentions (`extract_mentions`), canonical URL domain parsing (`bookmark_domain`), formatting labels or slugs.
 4. **Live in-memory model/draft validation:** Zero-serialization draft checks (`pactum::validate_model`) returning structured `FieldIssue` errors.
 
-> **Keep shared logic pure & synchronous:** No HTTP clients, sockets, database handles, clocks (`std::time::SystemTime` without explicit input), or `async fn`. Pass state inputs (e.g. `doing_count: u32`, `today_ymd: &str`, `role: &str`) as arguments so the exact same function runs identically in browser WASM2, mobile apps, and backend hosts.
+> **Keep shared logic free of IO crates:** No HTTP clients, sockets, database handles, or `tokio` inside `*-contract` or `*-logic`. For deterministic sync logic, pass state inputs directly (`doing_count: u32`, `today_ymd: &str`). When Rust logic must query host state (DB/RPC/cache), declare a host-implemented trait with `#[pactum::export] pub trait` and `.await` it from `#[pactum::export] pub async fn` — the host drives the future on its own runtime.
+
+## Host-resolved async traits & `async fn`
+
+```rust
+use pactum::{export, Error};
+
+#[export]
+pub trait BoardStore {
+    async fn doing_count(&self, board_id: &str) -> Result<u32, Error>;
+}
+
+#[export]
+pub async fn can_move_to_doing(
+    board_id: &str,
+    has_assignee: bool,
+    store: &dyn BoardStore,
+) -> Result<bool, Error> {
+    if !has_assignee {
+        return Ok(false);
+    }
+    Ok(store.doing_count(board_id).await? < 3)
+}
+```
+
+- Pure Rust `impl BoardStore for MyDb` uses `#[pactum::async_trait]`.
+- `cargo pactum check` stays green (`async-trait` is a pure proc-macro crate; `tokio_rt` lives only behind `#[cfg(feature = "napi")]` in NAPI builds).
+- Use `#[export(feature = "server")]` to strip server-only functions/traits from client builds, and `cargo pactum bindgen --features server` vs `--features client` for split artifacts.
+- Return `Error::host(code, reason)` (maps to `502`/`503`) for infrastructure failures so they stay distinct from `Error::Invalid` (`422`).
 
 ## Choosing `#[pactum::export]` vs direct `#[uniffi::export]`
 

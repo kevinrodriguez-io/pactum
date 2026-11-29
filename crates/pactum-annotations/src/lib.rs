@@ -14,6 +14,9 @@ mod phone;
 mod schema;
 mod traits;
 
+#[doc(hidden)]
+pub use async_trait as __async_trait;
+
 pub use checks::{
     alphanumeric, ascii, bool_is_true, digits, ends_with, finite_f64, list_len, list_unique,
     list_unique_strings, non_empty, non_negative_i64, number_f64, number_i64, one_of, positive_i64,
@@ -22,12 +25,15 @@ pub use checks::{
 pub use civil_date::{check_rfc3339, check_ymd, CivilDate};
 pub use context::ValidationContext;
 pub use email::check_email;
-pub use error::FieldIssue;
+pub use error::{AsyncValidationError, FieldIssue, HostError};
 pub use formats::{check_charset, check_slug, check_url, check_uuid};
 pub use norms::{clamp_f64, clamp_i64, lowercase, strip_whitespace, trim, uppercase, ClampNum};
 pub use phone::{check_phone_e164, check_phone_locale, dial_plan, DialPlan, DIAL_PLANS};
 pub use schema::{CommandSpec, FieldSchema, InvariantSpec, ModelKind, ModelSchema, VariantSchema};
-pub use traits::{CheckOutcome, DescribeModel, Normalize, Validate};
+pub use traits::{
+    AsyncCheckOutcome, AsyncCheckResult, AsyncValidate, CheckOutcome, Client, DescribeModel,
+    IntoAsyncError, Normalize, ScopedValidate, Server, Validate,
+};
 
 /// Derive `Normalize`, `Validate`, and `DescribeModel` from `#[norm]` / `#[check]` / `#[constraint]`.
 pub use pactum_annotations_macros::Model;

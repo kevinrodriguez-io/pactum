@@ -12,8 +12,11 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [features]
 default = []
 uniffi = ["dep:uniffi"]
+server = []
+client = []
 
 [dependencies]
+async-trait = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 uniffi = { version = "=0.31.2", optional = true }
@@ -25,3 +28,7 @@ uniffi-runtime-wasm = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+
+[[test]]
+name = "scoped_async"
+required-features = ["server", "client"]

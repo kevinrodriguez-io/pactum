@@ -13,8 +13,11 @@ pub mod peek;
 
 pub use catalog::{ContractCatalog, OperationSpec, RouteMeta};
 pub use codec::{
-    decode, decode_with, encode, encode_with, validate_model, validate_model_with, Format,
-    WireFormat,
+    decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with,
+    decode_scoped, decode_scoped_with, decode_with, encode, encode_scoped, encode_scoped_with,
+    encode_with, validate_model, validate_model_async, validate_model_async_in,
+    validate_model_async_in_with, validate_model_async_with, validate_model_scoped,
+    validate_model_scoped_with, validate_model_with, Format, WireFormat,
 };
 pub use envelope::{ClientEnvelope, ServerEnvelope};
 pub use error::{Error, PactumError};

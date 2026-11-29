@@ -11,7 +11,8 @@ Verified **2026-11-28**. Keep exact `=` pins on FFI/bindgen crates so scaffoldin
 | `uniffi-bindgen-react-native` | `0.31.0-8` | Exact | npm CLI `ubrn`; wasm2 flavor |
 | `@ubjs/core` / `@ubjs/wasm` | `0.31.0-8` | SemVer/lock | Browser player |
 | `uniffi-runtime-wasm` | `=0.31.0-8` | Exact `=` | wasm32 allocator, via `pactum::setup_uniffi!` |
-| `napi` / `napi-derive` / `napi-build` | `=3.16.3` / `=3.7.2` / `=2.7.0` | Exact `=` | Node addon |
+| `napi` / `napi-derive` / `napi-build` | `=3.16.3` / `=3.7.2` / `=2.7.0` | Exact `=` | Node addon (`"async"` feature needed on `napi` for async resolver traits/fns) |
+| `async-trait` | `"0.1"` | SemVer + lock | Required for `#[pactum::async_trait]` and UniFFI `=0.31.2` async foreign traits |
 | `serde` / `serde_json` | `"1.0"` | SemVer + lock | |
 | `rmp-serde` | `"1.3"` | SemVer + lock | MessagePack named maps |
 | `thiserror` | `"2.0"` | SemVer + lock | |

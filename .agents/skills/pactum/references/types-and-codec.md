@@ -17,16 +17,28 @@ Serde chooses the on-wire shape (`tag`, `rename_all`, `rename`). For internally 
 pactum::encode(value, Format::Binary, max_frame_bytes)?;
 pactum::decode::<T>(bytes, Format::Json, max_frame_bytes)?;
 pactum::decode_with::<T>(bytes, Format::Json, max_frame_bytes, &ctx)?;
+
+// Scoped sync validation & codecs (`Server`, `Client`, or custom ZST):
+pactum::validate_model_scoped::<pactum::Client, _>(value)?;
+pactum::encode_scoped::<pactum::Client, _>(value, Format::Json, max_frame_bytes)?;
+pactum::decode_scoped::<pactum::Server, T>(bytes, Format::Json, max_frame_bytes)?;
+
+// Host-resolved async validation & decode (`Scope = ()` or `Server`/`Client`/custom):
+pactum::validate_model_async(value, &resolver).await?;
+pactum::validate_model_async_in::<pactum::Server, _, _>(value, &resolver).await?;
+pactum::decode_async::<T, _>(bytes, Format::Json, max_frame_bytes, &resolver).await?;
+pactum::decode_async_in::<pactum::Server, T, _>(bytes, Format::Json, max_frame_bytes, &resolver).await?;
 ```
 
 - `Format::Binary` — MessagePack named maps (`rmp_serde::to_vec_named`). Unknown fields ignored; `#[serde(default)]` covers fields older peers omit.
 - `Format::Json` — UTF-8 JSON with the same serde attributes (`json` feature).
 - `peek_string_field(bytes, format, "id")` — read one top-level string without validating the rest.
+- `Error::Host { code, reason }` (`Error::host(code, reason)`) — distinguishes infrastructure/resolver failures from `Error::Invalid` validation failures (`AsyncValidationError::Host` vs `AsyncValidationError::Issues`).
 
-`#[export]` (or `#[export(max_frame_bytes = 65_536)]`) emits `decode_*`, `encode_*`, `decode_*_with`, `encode_*_with`, plus `*_host` (UniFFI) and `*_napi` (NAPI). Command enums also emit `*_catalog` and `*_catalog_host`. Applied to a pure `pub fn`, `#[export]` is recommended when targeting Node.js NAPI, `Error` bridging, or optional `uniffi` feature-gating (direct `#[uniffi::export]` also works alongside `pactum::setup_uniffi!()` for UniFFI-only crates; see [business-logic.md](business-logic.md)). Use `pactum::validate_model` / `pactum::validate_model_with` to normalize and validate drafts without byte serialization.
+`#[export]` (or `#[export(max_frame_bytes = 65_536)]`) emits `decode_*`, `encode_*`, `decode_*_with`, `encode_*_with`, plus `*_host` (UniFFI) and `*_napi` (NAPI). Adding `scope(...)` / `resolver = ...` also generates `validate/encode/decode_<snake>_<scope>[_async][_with|_host|_napi]`. Command enums also emit `*_catalog` and `*_catalog_host`. Applied to a pure `pub fn`, `async fn`, or resolver `trait`, `#[export]` is recommended when targeting Node.js NAPI, async foreign traits, `Error` bridging, or optional `uniffi` / scope feature-gating (direct `#[uniffi::export]` also works alongside `pactum::setup_uniffi!()` for UniFFI-only crates; see [business-logic.md](business-logic.md)). Use `pactum::validate_model` / `pactum::validate_model_with` to normalize and validate drafts without byte serialization.
 
 ## `pactum::contract!`, IDL, JSON Schema & OpenAPI 3.1
 
-`pactum::contract!` generates `Endpoint` (when HTTP routes are declared), `route_of`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()` (Draft 2020-12 `$defs` with `pattern` and `x-pactum-*`), `contract_openapi_json()` (OpenAPI 3.1.0), and `contract_agent_tools_json()` (plus `*_host` / `*_napi` exports).
+`pactum::contract!` generates `Endpoint` (when HTTP routes are declared), `route_of`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()` (Draft 2020-12 `$defs` with `pattern` and `x-pactum-*`, including `scope` on `InvariantSpec` and `x-pactum-rules` / `x-pactum-constraints`), `contract_openapi_json()` (OpenAPI 3.1.0), and `contract_agent_tools_json()` (plus `*_host` / `*_napi` exports).
 
 Use `cargo pactum schema` / `cargo pactum openapi` / `cargo pactum diff` to render or diff IDL snapshots in CI.

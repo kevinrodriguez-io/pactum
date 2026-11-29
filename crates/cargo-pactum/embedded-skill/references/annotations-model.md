@@ -5,7 +5,9 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 ## Traits
 
 - `Normalize` — mutate into canonical form before checks (runs `#[norm]` -> `#[check(rule = ...)]` normalizers -> `each`/`values` element normalizers -> `nested`).
-- `Validate` / `validate_with(&ValidationContext)` — accumulate `FieldIssue`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
+- `Validate` / `validate_with(&ValidationContext)` — accumulate shared `FieldIssue`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
+- `ScopedValidate<Scope>` (`Server`, `Client`, or custom ZST) — runs shared + scope-specific synchronous checks and propagates through `#[check(nested)]`.
+- `AsyncValidate<R, Scope = ()>` — runs sync validation first, then awaits scope-matching async checks via resolver `&R`, returning `AsyncValidationError::Issues` or `Host(HostError)`.
 - `DescribeModel` — static `ModelSchema` for catalogs, IDL, JSON Schema, and OpenAPI 3.1.
 
 ## `#[norm(...)]`
@@ -22,11 +24,37 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 | phone | `phone`, `phone(locale = "US")`, `phone(locale = self.country_code)` |
 | numbers | `number(min, max, gt, lt, multiple_of)`, `positive`, `non_negative`, `finite` (all int + float types) |
 | dates | `date(ymd)`, `date(rfc3339)` (strict `Z` or `±HH:MM`), `timestamp_ms(after_now, before_now, min, max)` |
-| collections & maps | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested` |
+| collections & maps | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested`, `async_nested` |
 | combinators | `any(email, phone)`, `not(one_of("admin", "root"))` |
 | bool | `bool(is_true)` |
 | arbitrary fn / closure | `with = fn_path` or `with(\|v: &str\| !v.contains(".."), code = "NO_DOTDOT", reason = "...")` |
 | named pipeline | `rule = path::to::rule` (from `define_rule!` or `#[pactum_rule(code = "…")]`) |
+| scoped (sync or async) | `server(not(ends_with("@corp.local")))`, `client(string(min = 12))`, `scope(admin, ...)` |
+| host-resolved async | `resolve(email_available, code = "EMAIL_TAKEN", reason = "...")`, `resolve(server::email_available, ...)`, `async_with(fn_expr, ...)`, `async_rule = my_async_rule` |
+
+## Scoped & Async Model Validation
+
+```rust
+#[pactum::export]
+pub trait UserDb {
+    async fn email_not_exists(&self, email: &str) -> Result<bool, pactum::Error>;
+}
+
+#[pactum::export(scope(server, resolver = UserDb, feature = "server"))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, pactum::Model)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateUserBody {
+    #[norm(trim, lowercase)]
+    #[check(email)] // shared: runs on both client and server
+    #[check(server(resolve(email_not_exists, code = "EMAIL_TAKEN", reason = "email taken")))]
+    pub email: String,
+}
+```
+
+- Field-level async checks skip fields that already failed sync validation (override with `always = true`).
+- `Error::Host` short-circuits immediately; domain `FieldIssue`s aggregate across fields into `Error::Invalid`.
+- `#[pactum_rule(code = "...")]` supports `pub async fn my_rule<R: MyResolver + ?Sized>(val: &str, resolver: &R) -> Result<bool, Error>`.
+- `#[constraint(async_with(fn_expr), code = "...", field = "...", reason = "...", scope = "server")]` and `#[constraint(resolve(server::method), ...)]` support cross-field async constraints.
 
 ## Composable pipelines (`define_rule!`)
 

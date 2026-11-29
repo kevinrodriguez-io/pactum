@@ -7,6 +7,8 @@
 #[doc(hidden)]
 pub use pactum_annotations as __annotations;
 #[doc(hidden)]
+pub use pactum_annotations::__async_trait;
+#[doc(hidden)]
 pub use serde as __serde;
 #[doc(hidden)]
 pub use serde_json as __serde_json;
@@ -17,9 +19,11 @@ pub use pactum_annotations::{
     clamp_i64, constraint_issue, dial_plan, digits, ends_with, finite_f64, list_len,
     list_unique, list_unique_strings, lowercase, non_empty, non_negative_i64, number_f64,
     number_i64, one_of, positive_i64, prefix_nested, starts_with, string_len, strip_whitespace,
-    timestamp_ms, trim, uppercase, CheckOutcome, CivilDate, ClampNum, CommandSpec, DescribeModel,
-    DialPlan, FieldIssue, FieldSchema, InvariantSpec, LengthUnit, ModelKind, ModelSchema,
-    Normalize, NumericValue, Validate, ValidationContext, VariantSchema, DIAL_PLANS,
+    timestamp_ms, trim, uppercase, AsyncCheckOutcome, AsyncCheckResult, AsyncValidate,
+    AsyncValidationError, CheckOutcome, CivilDate, ClampNum, Client, CommandSpec, DescribeModel,
+    DialPlan, FieldIssue, FieldSchema, HostError, IntoAsyncError, InvariantSpec, LengthUnit,
+    ModelKind, ModelSchema, Normalize, NumericValue, ScopedValidate, Server, Validate,
+    ValidationContext, VariantSchema, DIAL_PLANS,
 };
 
 #[cfg(feature = "json")]
@@ -28,14 +32,19 @@ pub use pactum_core::{
     RouteBinding,
 };
 pub use pactum_core::{
-    decode, decode_with, encode, encode_with, format_segments, parse_path_template,
-    peek_string_field, render_owned_segments, render_segments, validate_model, validate_model_with,
-    ClientEnvelope, ContractCatalog, Error, Format, OperationSpec, PactumError, PathSegment,
-    PathSegmentMeta, PathStyle, RouteMeta, ServerEnvelope, WireFormat,
+    decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with,
+    decode_scoped, decode_scoped_with, decode_with, encode, encode_scoped, encode_scoped_with,
+    encode_with, format_segments, parse_path_template, peek_string_field, render_owned_segments,
+    render_segments, validate_model, validate_model_async, validate_model_async_in,
+    validate_model_async_in_with, validate_model_async_with, validate_model_scoped,
+    validate_model_scoped_with, validate_model_with, ClientEnvelope, ContractCatalog, Error,
+    Format, OperationSpec, PactumError, PathSegment, PathSegmentMeta, PathStyle, RouteMeta,
+    ServerEnvelope, WireFormat,
 };
 
 pub use pactum_macros::{
-    contract, define_rule, describe, export, pactum_rule, Model, PactumExport, PactumModel,
+    async_trait, contract, define_rule, describe, export, pactum_rule, Model, PactumExport,
+    PactumModel,
 };
 
 /// Scaffold UniFFI once in a contract crate and pull in the wasm2 allocator on `wasm32`.
@@ -83,6 +92,16 @@ macro_rules! setup_uniffi {
             }
         }
 
+        impl From<PactumIssue> for $crate::FieldIssue {
+            fn from(v: PactumIssue) -> Self {
+                Self {
+                    field: v.field,
+                    code: v.code,
+                    reason: v.reason,
+                }
+            }
+        }
+
         /// Discoverable invariant spec exposed over UniFFI.
         #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
         pub struct PactumInvariantSpec {
@@ -90,6 +109,7 @@ macro_rules! setup_uniffi {
             pub field: ::core::option::Option<String>,
             pub kind: String,
             pub detail: String,
+            pub scope: ::core::option::Option<String>,
         }
 
         impl From<$crate::InvariantSpec> for PactumInvariantSpec {
@@ -99,6 +119,7 @@ macro_rules! setup_uniffi {
                     field: v.field,
                     kind: v.kind,
                     detail: v.detail,
+                    scope: v.scope,
                 }
             }
         }
@@ -299,6 +320,8 @@ macro_rules! setup_uniffi {
                 reason: String,
                 issues: ::std::vec::Vec<PactumIssue>,
             },
+            #[error("{code}: {reason}")]
+            Host { code: String, reason: String },
         }
 
         impl From<$crate::Error> for PactumBindError {
@@ -323,6 +346,43 @@ macro_rules! setup_uniffi {
                         reason,
                         issues: issues.into_iter().map(PactumIssue::from).collect(),
                     },
+                    $crate::Error::Host { code, reason } => Self::Host { code, reason },
+                }
+            }
+        }
+
+        impl From<PactumBindError> for $crate::Error {
+            fn from(value: PactumBindError) -> Self {
+                match value {
+                    PactumBindError::FrameTooLarge {
+                        reason,
+                        max_frame_bytes,
+                        actual_bytes,
+                    } => Self::FrameTooLarge {
+                        reason,
+                        max_frame_bytes,
+                        actual_bytes,
+                    },
+                    PactumBindError::Codec { reason } => Self::Codec { reason },
+                    PactumBindError::Invalid {
+                        code,
+                        reason,
+                        issues,
+                    } => Self::Invalid {
+                        code,
+                        reason,
+                        issues: issues.into_iter().map($crate::FieldIssue::from).collect(),
+                    },
+                    PactumBindError::Host { code, reason } => Self::Host { code, reason },
+                }
+            }
+        }
+
+        impl From<::uniffi::UnexpectedUniFFICallbackError> for PactumBindError {
+            fn from(err: ::uniffi::UnexpectedUniFFICallbackError) -> Self {
+                Self::Host {
+                    code: "UNEXPECTED_HOST_ERROR".to_string(),
+                    reason: err.reason,
                 }
             }
         }
@@ -353,7 +413,7 @@ macro_rules! setup_napi {
             env: &'env ::napi::Env,
             val: &$crate::__serde_json::Value,
         ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-            use ::napi::bindgen_prelude::{Null, Object, ToNapiValue};
+            use ::napi::bindgen_prelude::{JsObjectValue as _, Null, Object, ToNapiValue};
             match val {
                 $crate::__serde_json::Value::Null => ToNapiValue::into_unknown(Null, env),
                 $crate::__serde_json::Value::Bool(b) => ToNapiValue::into_unknown(*b, env),
@@ -386,7 +446,8 @@ macro_rules! setup_napi {
             env: &::napi::Env,
             val: ::napi::bindgen_prelude::Unknown<'_>,
         ) -> ::napi::Result<$crate::__serde_json::Value> {
-            use ::napi::bindgen_prelude::{Array, FromNapiValue, Object, ValueType};
+            use ::napi::bindgen_prelude::{Array, FromNapiValue, JsObjectValue as _, Object, ValueType};
+            use ::napi::JsValue as _;
             match val.get_type()? {
                 ValueType::Undefined | ValueType::Null => {
                     ::core::result::Result::Ok($crate::__serde_json::Value::Null)
@@ -444,6 +505,146 @@ macro_rules! setup_napi {
                     "unsupported JS value type: {other:?}"
                 ))),
             }
+        }
+
+        #[allow(dead_code)]
+        pub(crate) struct PactumNapiJson(pub $crate::__serde_json::Value);
+
+        impl ::napi::bindgen_prelude::TypeName for PactumNapiJson {
+            fn type_name() -> &'static str {
+                "unknown"
+            }
+
+            fn value_type() -> ::napi::ValueType {
+                ::napi::ValueType::Unknown
+            }
+        }
+
+        impl ::napi::bindgen_prelude::ValidateNapiValue for PactumNapiJson {
+            unsafe fn validate(
+                _env: ::napi::sys::napi_env,
+                _napi_val: ::napi::sys::napi_value,
+            ) -> ::napi::Result<::napi::sys::napi_value> {
+                ::core::result::Result::Ok(::core::ptr::null_mut())
+            }
+        }
+
+        impl ::napi::bindgen_prelude::ToNapiValue for PactumNapiJson {
+            unsafe fn to_napi_value(
+                env: ::napi::sys::napi_env,
+                val: Self,
+            ) -> ::napi::Result<::napi::sys::napi_value> {
+                use ::napi::JsValue as _;
+                let env_wrapper = ::napi::Env::from_raw(env);
+                let unknown = json_to_napi(&env_wrapper, &val.0)?;
+                ::core::result::Result::Ok(unknown.raw())
+            }
+        }
+
+        impl ::napi::bindgen_prelude::FromNapiValue for PactumNapiJson {
+            unsafe fn from_napi_value(
+                env: ::napi::sys::napi_env,
+                napi_val: ::napi::sys::napi_value,
+            ) -> ::napi::Result<Self> {
+                let env_wrapper = ::napi::Env::from_raw(env);
+                let unknown = <::napi::bindgen_prelude::Unknown<'_> as ::napi::bindgen_prelude::FromNapiValue>::from_napi_value(env, napi_val)?;
+                ::core::result::Result::Ok(Self(napi_to_json(&env_wrapper, unknown)?))
+            }
+        }
+
+        #[allow(dead_code)]
+        pub(crate) struct PactumNapiArgs(pub ::std::vec::Vec<$crate::__serde_json::Value>);
+
+        impl ::napi::bindgen_prelude::JsValuesTupleIntoVec for PactumNapiArgs {
+            fn into_vec(
+                self,
+                env: ::napi::sys::napi_env,
+            ) -> ::napi::Result<::std::vec::Vec<::napi::sys::napi_value>> {
+                let mut out = ::std::vec::Vec::with_capacity(self.0.len());
+                for val in self.0 {
+                    out.push(unsafe {
+                        <PactumNapiJson as ::napi::bindgen_prelude::ToNapiValue>::to_napi_value(
+                            env,
+                            PactumNapiJson(val),
+                        )?
+                    });
+                }
+                ::core::result::Result::Ok(out)
+            }
+        }
+
+        #[allow(dead_code)]
+        pub(crate) type PactumJsMethod = ::napi::threadsafe_function::ThreadsafeFunction<
+            PactumNapiArgs,
+            ::napi::bindgen_prelude::Either<
+                ::napi::bindgen_prelude::Promise<PactumNapiJson>,
+                PactumNapiJson,
+            >,
+            PactumNapiArgs,
+            ::napi::Status,
+            false,
+        >;
+
+        #[allow(dead_code)]
+        pub(crate) fn bind_js_method(
+            env: &::napi::Env,
+            obj: &::napi::bindgen_prelude::Object<'_>,
+            camel: &str,
+            snake: &str,
+        ) -> ::napi::Result<PactumJsMethod> {
+            use ::napi::bindgen_prelude::{
+                Either, FromNapiValue, Function, JsObjectValue as _, Promise, Unknown, ValueType,
+            };
+            use ::napi::JsValue as _;
+            let raw_fn: Unknown<'_> = {
+                let candidate: Unknown<'_> = obj.get_named_property(camel)?;
+                if matches!(candidate.get_type()?, ValueType::Undefined) {
+                    obj.get_named_property(snake)?
+                } else {
+                    candidate
+                }
+            };
+            if !matches!(raw_fn.get_type()?, ValueType::Function) {
+                return ::core::result::Result::Err(::napi::Error::from_reason(format!(
+                    "JS resolver object missing method `{camel}` (or `{snake}`)"
+                )));
+            }
+            let func: Function<'_, PactumNapiArgs, Either<Promise<PactumNapiJson>, PactumNapiJson>> =
+                unsafe { FromNapiValue::from_napi_value(env.raw(), raw_fn.raw())? };
+            let bound = func.bind(obj)?;
+            bound
+                .build_threadsafe_function::<PactumNapiArgs>()
+                .callee_handled::<false>()
+                .build()
+        }
+
+        #[allow(dead_code)]
+        pub(crate) async fn call_js_async_method<R: $crate::__serde::de::DeserializeOwned>(
+            method: &PactumJsMethod,
+            args: ::std::vec::Vec<$crate::__serde_json::Value>,
+        ) -> ::core::result::Result<R, $crate::Error> {
+            use ::napi::bindgen_prelude::Either;
+            let res = method
+                .call_async_catch(PactumNapiArgs(args))
+                .await
+                .map_err(napi_err_to_pactum_err)?;
+            let json_val = match res {
+                Either::A(promise) => promise.await.map_err(napi_err_to_pactum_err)?.0,
+                Either::B(val) => val.0,
+            };
+            $crate::__serde_json::from_value(json_val).map_err(|err| {
+                $crate::Error::host("JS_RESOLVER_DECODE", err.to_string())
+            })
+        }
+
+        #[allow(dead_code)]
+        pub(crate) fn napi_err_to_pactum_err(err: ::napi::Error) -> $crate::Error {
+            if let ::core::result::Result::Ok(parsed) =
+                $crate::__serde_json::from_str::<$crate::Error>(&err.reason)
+            {
+                return parsed;
+            }
+            $crate::Error::host("JS_RESOLVER_ERROR", err.reason)
         }
     };
 }

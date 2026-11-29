@@ -9,15 +9,30 @@ pub use logic::*;
 #[cfg(feature = "uniffi")]
 pactum::setup_uniffi!();
 
-#[export]
+#[export(feature = "server")]
+pub trait UserStore {
+    async fn email_available(&self, email: &str) -> Result<bool, pactum::Error>;
+}
+
+#[export(
+    scope(server, resolver = UserStore, feature = "server"),
+    scope(client, feature = "client")
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateUserBody {
     #[norm(trim, lowercase)]
-    #[check(email)]
+    #[check(
+        email,
+        resolve(
+            server::email_available,
+            code = "EMAIL_TAKEN",
+            reason = "an account with this email already exists"
+        )
+    )]
     pub email: String,
     #[norm(trim)]
-    #[check(string(min = 1, max = 80))]
+    #[check(string(min = 1, max = 80), client(string(min = 2)))]
     pub display_name: String,
 }
 

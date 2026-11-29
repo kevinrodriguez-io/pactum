@@ -10,6 +10,7 @@ fi
 
 echo "== cargo test =="
 cargo test --workspace --quiet
+cargo test -p todos-contract --features server,client --quiet
 
 echo "== cargo clippy =="
 cargo clippy --workspace --all-targets -- -D warnings
@@ -22,7 +23,7 @@ echo "== cargo-pactum check =="
 cargo run -p cargo-pactum -- check
 
 echo "== build host native artifacts for python & node =="
-cargo build -p todos-contract --features uniffi --quiet
+cargo build -p todos-contract --features uniffi,server --quiet
 cp target/debug/libtodos_contract.dylib examples/todos/backend-python/generated/libtodos_contract.dylib 2>/dev/null || \
   cp target/debug/libtodos_contract.so examples/todos/backend-python/generated/libtodos_contract.so
 
@@ -41,9 +42,12 @@ oa = client.get("/openapi.json")
 assert oa.status_code == 200 and "/api/users" in oa.json()["paths"], oa.text
 ok = client.post("/api/users", content=json.dumps({"email":"Ada@Example.com","displayName":"Ada"}))
 assert ok.status_code == 201 and ok.json()["email"] == "ada@example.com", ok.text
+dup = client.post("/api/users", content=json.dumps({"email":"  ADA@example.com ","displayName":"Ada 2"}))
+assert dup.status_code == 422 and dup.json()["code"] == "EMAIL_TAKEN", dup.text
 bad = client.post(f"/api/users/{ok.json()['id']}/todos", content=json.dumps({"title":"Ship","priority":"high","notes":""}))
 assert bad.status_code == 422 and bad.json()["code"] == "DUE_DATE_REQUIRED", bad.text
 import contract as todos_mod
+assert not hasattr(todos_mod.contract, "encode_create_user_body_client_host"), "client scope should be stripped"
 draft = todos_mod.contract.validate_todo_draft("  Ship ", "high", "2026-12-01", "  notes ")
 assert draft.title == "Ship" and draft.notes == "notes", draft
 urgency = todos_mod.contract.evaluate_todo_urgency("high", "2026-11-01", "2026-11-27", False)

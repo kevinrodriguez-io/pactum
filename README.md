@@ -133,14 +133,14 @@ cargo pactum add logic validate_booking_draft
 cargo test --workspace
 cargo pactum check
 
-# Generate bindings for any target
-cargo pactum bindgen --lang python --out backend/generated
-cargo pactum bindgen --lang kotlin --out android/app/src/main/java
-cargo pactum bindgen --lang swift  --out ios/App/Generated
+# Generate bindings for any target (use `--features server` / `--features client` to split scoped contracts)
+cargo pactum bindgen --lang python --features server --out backend/generated
+cargo pactum bindgen --lang kotlin --features client --out android/app/src/main/java
+cargo pactum bindgen --lang swift  --features client --out ios/App/Generated
 cargo pactum bindgen --lang wasm   --dir frontend --release
-cargo pactum bindgen --lang node   --out backend/native --release
-cargo pactum bindgen --lang go     --out backend/internal
-cargo pactum bindgen --lang cs     --out backend/Generated
+cargo pactum bindgen --lang node   --features server --out backend/native --release
+cargo pactum bindgen --lang go     --features server --out backend/internal
+cargo pactum bindgen --lang cs     --features server --out backend/Generated
 ```
 
 ---
@@ -159,7 +159,7 @@ edition = "2021"
 rust-version = "1.90"
 
 [dependencies]
-pactum = "0.1"
+pactum = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -178,9 +178,12 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [features]
 default = []
 uniffi = ["dep:uniffi"]
+server = [] # Optional compile-time scope gate (`--features server`)
+client = [] # Optional compile-time scope gate (`--features client`)
 
 [dependencies]
-pactum = "0.1"
+async-trait = "0.1"
+pactum = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
@@ -291,8 +294,10 @@ contract! {
 
 ### Generated Surface
 
-- **Per `#[export]` struct/enum:** `encode_<type>`, `decode_<type>`, `encode_<type>_with`, `decode_<type>_with` (plus `*_host` with UniFFI scaffolding and `*_napi` for Node.js). Command enums also generate `<cmd>_catalog()` / `<cmd>_catalog_host()` and an optional deduplicated `reply_enum`.
-- **Per `#[export]` pure function (`pub fn`):** Keeps the idiomatic Rust function (`&str`, `&[T]`, `&T`, `Result<T, Error>`) untouched while exporting UniFFI/WASM2 bindings (`#[uniffi::export]`) and Node.js NAPI wrappers (`<fn>_napi`), including `Error` -> `PactumBindError` and `FieldIssue` -> `PactumIssue` mapping.
+- **Per `#[export]` struct/enum:** `encode_<type>`, `decode_<type>`, `encode_<type>_with`, `decode_<type>_with`, plus `*_host` (UniFFI) and `*_napi` (Node.js). When `scope(...)` / `resolver = ...` is configured, also emits scoped sync/async helpers (`validate_<type>_<scope>`, `encode_<type>_<scope>`, `decode_<type>_<scope>`, `validate_<type>_<scope>_async`, `decode_<type>_<scope>_async`, plus `*_host` / `*_napi`). Command enums also generate `<cmd>_catalog()` / `<cmd>_catalog_host()` and an optional deduplicated `reply_enum`.
+- **Per `#[export]` pure/async function or resolver trait:**
+  - `#[export] pub fn` keeps its idiomatic Rust signature (`&str`, `&[T]`, `&T`, `Result<T, Error>`) while exporting UniFFI/WASM2 and Node.js NAPI (`<fn>_napi`) bindings.
+  - `#[export] pub trait` + `#[export] pub async fn(..., r: &dyn Resolver)` lets contract crates declare host-resolved async interfaces (DB uniqueness, permission/policy lookups) with zero IO or Tokio dependencies inside the contract crate, generating UniFFI `with_foreign` async callbacks and NAPI `ThreadsafeFunction` JS-object adapters.
 - **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, and `contract_agent_tools_json()` (plus `*_host` / `*_napi` wrappers).
 
 ---
@@ -316,9 +321,51 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 | **Collections & maps** | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested` |
 | **Combinators & custom** | `any(email, phone)`, `not(digits)`, `with = fn_path`, `with(\|v: &str\| !v.contains(".."), code = "NO_DOTDOT", reason = "...")`, `rule = path` |
 | **Named pipelines** | `define_rule! { pub rule name: Type => [ norm(...), check(...), rule(other) ]; }` or `#[pactum_rule(code = "...")]` |
-| **Cross-field invariants** | `#[constraint(expr, code = "...", field = "...", reason = "...")]` on structs, enums, or individual enum variants |
+| **Cross-field invariants** | `#[constraint(expr, code = "...", field = "...", reason = "...")]`, `#[constraint(async_with(fn_path), ...)]`, `#[constraint(resolve(method \| scope::method), ...)]` on structs, enums, or variants |
+| **Scopes & async checks** | `server(...)`, `client(...)`, `scope(name, ...)`, `resolve(method \| scope::method, code = "...", reason = "...", always = true)`, `async_with(fn_path)`, `async_rule(path)`, `async_nested` |
 
-> **Pure, synchronous checks only:** Custom `with(...)` predicates, rules, and `#[export]` functions are pure CPU logic (e.g. Unicode character checks, checksums, workflow transitions, scoring, or structural syntax) that run identically across WASM, mobile, and server hosts. Async or stateful checks (database uniqueness, blocklists, permissions) belong in the host after decode.
+---
+
+## Host-Resolved Async Logic & Validation Scopes
+
+Contracts remain 100% pure and IO-free (zero Tokio, HTTP, or database drivers), while letting hosts supply async side-effect resolvers and separating server-only from client-only validation rules:
+
+1. **Declare host resolver traits cleanly in `*-contract`:** Annotate a trait with `#[export]` (or `#[export(feature = "server")]` to strip it from client builds). Each `async fn` runs on the caller's executor (`asyncio`, Swift `async/await`, Kotlin coroutines, JS `Promise`, Tokio, or a zero-dep Rust poller).
+2. **Scope checks cleanly across client & server (`examples/todos`):** Attach `scope(server, resolver = UserStore, feature = "server")` and `scope(client, feature = "client")` to `CreateUserBody`, then express rules in one place:
+
+```rust
+#[export(feature = "server")]
+pub trait UserStore {
+    async fn email_available(&self, email: &str) -> Result<bool, pactum::Error>;
+}
+
+#[export(
+    scope(server, resolver = UserStore, feature = "server"),
+    scope(client, feature = "client")
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateUserBody {
+    #[norm(trim, lowercase)]
+    #[check(
+        email,
+        resolve(server::email_available, code = "EMAIL_TAKEN", reason = "an account with this email already exists")
+    )]
+    pub email: String,
+    #[norm(trim)]
+    #[check(string(min = 1, max = 80), client(string(min = 2)))]
+    pub display_name: String,
+}
+```
+
+- **Host adapters (zero boilerplate):**
+  - **Python FastAPI (`examples/todos`):** Subclass `contract.UserStore` with `async def email_available(self, email: str) -> bool` and call `await contract.decode_create_user_body_server_async_host(raw, FORMAT, USER_STORE)`.
+  - **Rust Axum:** Implement `#[pactum::async_trait] impl UserStore for AppDb` and call `decode_create_user_body_server_async(...)`.
+  - **Node.js (NAPI-RS):** Pass either an ES6 `class` instance (bound `this` preserved across `await`) or a plain JS object with sync or Promise-returning methods; rejecting Promises surface cleanly as `Error::Host`.
+- **Execution & error semantics:**
+  - All synchronous checks on a field run first; if a field already has a sync error, its async check is skipped unless `always = true` is set.
+  - Validation failures aggregate into `Error::Invalid { issues }` (`422`), whereas host IO/network/exception failures short-circuit immediately as `Error::Host { code, reason }` (`502`/`503` — `PactumBindError.Host` over UniFFI).
+- **Split builds for isomorphic targets (Rust, JS/TS, Swift, Kotlin, Python, C#):** Gate scopes with `feature = "server"` / `feature = "client"` and build separately via `cargo pactum bindgen --features server` and `--features client` (or `wasm2.features: [uniffi, client]` in `ubrn.config.yaml`) so client binaries never carry server traits or schemas.
 
 ---
 
@@ -394,17 +441,17 @@ pub fn validate_todo_draft(
 
 > **Legend:** ✅ Supported natively · ⚠️ Partial / manual or server-side only · ❌ Unsupported (static schema outlier)
 
-| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(Shared Business Logic — recommended)* | Direct `#[uniffi::export] fn` |
-|---|---|---|---|---|---|
-| **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native |
-| **Browser / React (`WASM2`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
-| **Swift (`iOS / macOS`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
-| **Kotlin (`Android / JVM`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
-| **Python** | ✅ Both | ✅ `route_of` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
-| **Go** | ✅ Both | ✅ `RouteOf` (`Pattern`) | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
-| **C# (`.NET`)** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
-| **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ Native (`*_napi`) | ⚠️ Manual NAPI wrapper |
-| **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` + `operationId` | ⚠️ Server-side (`422` + `x-pactum-*`) | ❌ Not executable | ❌ Not executable |
+| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(Shared Business Logic — recommended)* | Scoped &amp; Async (`#[export] trait` / `resolve`) | Direct `#[uniffi::export] fn` |
+|---|---|---|---|---|---|---|
+| **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native (`#[async_trait]`) | ✅ Native |
+| **Browser / React (`WASM2`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Auto | ✅ Native (UniFFI `?Send`) | ✅ Native (UniFFI) |
+| **Swift (`iOS / macOS`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Auto | ✅ Native (UniFFI `async`) | ✅ Native (UniFFI) |
+| **Kotlin (`Android / JVM`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Auto | ✅ Native (UniFFI `suspend`) | ✅ Native (UniFFI) |
+| **Python** | ✅ Both | ✅ `route_of` | ✅ Auto | ✅ Auto | ✅ Native (UniFFI `asyncio`) | ✅ Native (UniFFI) |
+| **Go** | ✅ Both | ✅ `RouteOf` (`Pattern`) | ✅ Auto | ✅ Auto | ✅ Native (UniFFI) | ✅ Native (UniFFI) |
+| **C# (`.NET`)** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ Auto | ✅ Native (UniFFI `Task`) | ✅ Native (UniFFI) |
+| **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ Auto | ✅ Native (`Promise` / JS objects) | ⚠️ Manual NAPI wrapper |
+| **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` + `operationId` | ⚠️ Server-side (`422` + `x-pactum-*`) | ❌ Not executable | ⚠️ Server-side (`422` + `x-pactum-rules` `scope`) | ❌ Not executable |
 
 > **Why OpenAPI 3.1 is the only outlier:** OpenAPI 3.1 is a static JSON/YAML contract description rather than an executable runtime. Zero-WASM OpenAPI clients cannot run `#[norm]` normalizers, `#[constraint]` expressions, or `#[export] pub fn` shared business logic (such as calculations, state transitions, permissions, derived UI state, or live form validation) in the browser — they rely on the server's Rust `decode_*` and logic pass, handling structured `422` `{ code, reason, issues }` responses (see [examples/contacts](examples/contacts)).
 
@@ -536,7 +583,7 @@ cargo pactum init [name] [--with-logic] [--targets wasm,node]
 cargo pactum add operation create_item --method POST --path "/api/items" --body CreateItemBody --response ItemView --status 201
 
 # Build & generate bindings (Python/Kotlin/Swift built-in; WASM2/Node/Go/C# drivers)
-cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--out <dir>]
+cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <csv>] [--out <dir>]
 
 # Install the `.agents/skills/pactum/` skill offline
 cargo pactum skill [--dir <path>] [--global] [--claude]
@@ -576,7 +623,7 @@ cargo pactum openapi <idl.json> [--routes <routes.json>]
 | Example | Transport | Host Stack | Client Stack |
 |---|---|---|---|
 | [examples/peer-chat](examples/peer-chat) | WebSocket | Node.js (NAPI direct JS objects + shared `validate_direct_message`) + SQLite | Android (Kotlin Compose), iOS (SwiftUI) |
-| [examples/todos](examples/todos) | HTTP | Python FastAPI (`Endpoint` + `route_of` + `/openapi.json`) + SQLite | React (WASM2 + TS destructuring + live `validate_todo_draft` / `evaluate_todo_urgency`) |
+| [examples/todos](examples/todos) | HTTP | Python FastAPI (`Endpoint`, `route_of`, `/openapi.json`, `SqliteUserStore` async `server` scope via `--features server`) + SQLite | React (WASM2 via `features: [uniffi, client]`, live `validate_todo_draft` / `evaluate_todo_urgency`, `encodeCreateUserBodyClientHost`) |
 | [examples/group-chat](examples/group-chat) | HTTP + WebSocket | Rust Axum (`Endpoint`) + SQLite | React (WASM2), Kotlin, SwiftUI |
 | [examples/bookmarks](examples/bookmarks) | HTTP | Go `net/http` (`RouteOf(Endpoint*)`) + SQLite | React (WASM2 + TS destructuring + `#[uniffi::export] bookmark_domain`) |
 | [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`zero-WASM` OpenAPI consumer — static schema outlier) |

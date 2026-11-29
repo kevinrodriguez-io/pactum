@@ -116,6 +116,24 @@ export function decodeCreateTodoBodyHost(bytes: ArrayBuffer, format: HostFormat)
     }
     }
 
+export function decodeCreateUserBodyClientHost(bytes: ArrayBuffer, format: HostFormat): CreateUserBody /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_decode_create_user_body_client_host(
+        FfiConverterArrayBuffer.lower(bytes, nativeModule().rustbuffer_alloc),
+        FfiConverterTypeHostFormat.lower(format, nativeModule().rustbuffer_alloc),
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterTypeCreateUserBody.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
 export function decodeCreateUserBodyHost(bytes: ArrayBuffer, format: HostFormat): CreateUserBody /*throws*/ {
     const __rb: Uint8Array = uniffiCaller.rustCallWithError(
             /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
@@ -266,6 +284,24 @@ export function encodeCreateTodoBodyHost(value: CreateTodoBody, format: HostForm
             /*caller:*/ (callStatus) => {
                 return nativeModule().uniffi_todos_contract_fn_func_encode_create_todo_body_host(
         FfiConverterTypeCreateTodoBody.lower(value, nativeModule().rustbuffer_alloc),
+        FfiConverterTypeHostFormat.lower(format, nativeModule().rustbuffer_alloc),
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterArrayBuffer.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
+export function encodeCreateUserBodyClientHost(value: CreateUserBody, format: HostFormat): ArrayBuffer /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_encode_create_user_body_client_host(
+        FfiConverterTypeCreateUserBody.lower(value, nativeModule().rustbuffer_alloc),
         FfiConverterTypeHostFormat.lower(format, nativeModule().rustbuffer_alloc),
                 callStatus);
             },
@@ -493,6 +529,23 @@ export function routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRou
     }
     }
 
+export function validateCreateUserBodyClientHost(value: CreateUserBody): CreateUserBody /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_todos_contract_fn_func_validate_create_user_body_client_host(
+        FfiConverterTypeCreateUserBody.lower(value, nativeModule().rustbuffer_alloc),
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterTypeCreateUserBody.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
 export function validateTodoDraft(title: string, priority: string, dueDate: string | undefined, notes: string): CreateTodoBody /*throws*/ {
     const __rb: Uint8Array = uniffiCaller.rustCallWithError(
             /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
@@ -683,7 +736,8 @@ export type PactumInvariantSpec = {
     code: string,
     field?: string,
     kind: string,
-    detail: string
+    detail: string,
+    scope?: string
 }
 
 /**
@@ -710,7 +764,8 @@ const FfiConverterTypePactumInvariantSpec = (() => {
                 code: FfiConverterString.readFromCursor(c), 
                 field: FfiConverterOptionalString.readFromCursor(c), 
                 kind: FfiConverterString.readFromCursor(c), 
-                detail: FfiConverterString.readFromCursor(c)
+                detail: FfiConverterString.readFromCursor(c), 
+                scope: FfiConverterOptionalString.readFromCursor(c)
             };
         }
         writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -718,12 +773,14 @@ const FfiConverterTypePactumInvariantSpec = (() => {
             FfiConverterOptionalString.writeIntoCursor(value.field, c);
             FfiConverterString.writeIntoCursor(value.kind, c);
             FfiConverterString.writeIntoCursor(value.detail, c);
+            FfiConverterOptionalString.writeIntoCursor(value.scope, c);
         }
         allocationSize(value: TypeName): number {
             return FfiConverterString.allocationSize(value.code) +
              FfiConverterOptionalString.allocationSize(value.field) +
              FfiConverterString.allocationSize(value.kind) +
-             FfiConverterString.allocationSize(value.detail);
+             FfiConverterString.allocationSize(value.detail) +
+             FfiConverterOptionalString.allocationSize(value.scope);
             
         }
     };
@@ -1564,7 +1621,8 @@ const FfiConverterTypeHostFormat = (() => {
 export enum PactumBindError_Tags {
     FrameTooLarge = "FrameTooLarge",
     Codec = "Codec",
-    Invalid = "Invalid"
+    Invalid = "Invalid",
+    Host = "Host"
 }
 /**
  * Rich structured error exposed across UniFFI (preserves machine code and field issues).
@@ -1688,6 +1746,45 @@ Readonly<{code: string; reason: string; issues: Array<PactumIssue>}> {
 
     }
 
+    type Host__interface = {
+        tag: PactumBindError_Tags.Host;
+        inner: 
+Readonly<{code: string; reason: string}>
+    };
+    class Host_ extends UniffiError implements Host__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "PactumBindError";
+        readonly tag = PactumBindError_Tags.Host;
+        readonly inner: 
+Readonly<{code: string; reason: string}>;
+        constructor(
+inner: {code: string; reason: string }) {
+            super("PactumBindError", "Host");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {code: string; reason: string }): Host_ {
+            return new Host_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Host_ {
+            return obj.tag === PactumBindError_Tags.Host;
+        }
+        static hasInner(obj: any): obj is Host_ {
+            return Host_.instanceOf(obj);
+        }
+
+        static getInner(obj: Host_): 
+Readonly<{code: string; reason: string}> {
+            return obj.inner;
+        }
+
+    }
+
     function instanceOf(obj: any): obj is PactumBindError {
         return obj[uniffiTypeNameSymbol] === "PactumBindError";
     }
@@ -1696,7 +1793,8 @@ Readonly<{code: string; reason: string; issues: Array<PactumIssue>}> {
         instanceOf,
   FrameTooLarge: FrameTooLarge_, 
   Codec: Codec_, 
-  Invalid: Invalid_
+  Invalid: Invalid_, 
+  Host: Host_
     });
 
 })();
@@ -1704,7 +1802,7 @@ Readonly<{code: string; reason: string; issues: Array<PactumIssue>}> {
  * Rich structured error exposed across UniFFI (preserves machine code and field issues).
  */
 export type PactumBindError = InstanceType<
-    typeof PactumBindError['FrameTooLarge' | 'Codec' | 'Invalid']
+    typeof PactumBindError['FrameTooLarge' | 'Codec' | 'Invalid' | 'Host']
 >;
 
 // FfiConverter for enum PactumBindError
@@ -1716,6 +1814,7 @@ const FfiConverterTypePactumBindError = (() => {
                 case 1: return new PactumBindError.FrameTooLarge({reason: FfiConverterString.readFromCursor(c), maxFrameBytes: FfiConverterUInt64.readFromCursor(c), actualBytes: FfiConverterUInt64.readFromCursor(c) });
                 case 2: return new PactumBindError.Codec({reason: FfiConverterString.readFromCursor(c) });
                 case 3: return new PactumBindError.Invalid({code: FfiConverterString.readFromCursor(c), reason: FfiConverterString.readFromCursor(c), issues: FfiConverterSequenceTypePactumIssue.readFromCursor(c) });
+                case 4: return new PactumBindError.Host({code: FfiConverterString.readFromCursor(c), reason: FfiConverterString.readFromCursor(c) });
                 default: throw new UniffiInternalError.UnexpectedEnumCase();
             }
         }
@@ -1741,6 +1840,13 @@ const FfiConverterTypePactumBindError = (() => {
                     FfiConverterString.writeIntoCursor(inner.code, c);
                     FfiConverterString.writeIntoCursor(inner.reason, c);
                     FfiConverterSequenceTypePactumIssue.writeIntoCursor(inner.issues, c);
+                    return;
+                }
+                case PactumBindError_Tags.Host: {
+                    c.writeI32(4);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.code, c);
+                    FfiConverterString.writeIntoCursor(inner.reason, c);
                     return;
                 }
                 default:
@@ -1770,6 +1876,13 @@ const FfiConverterTypePactumBindError = (() => {
                     size += FfiConverterString.allocationSize(inner.code);
                     size += FfiConverterString.allocationSize(inner.reason);
                     size += FfiConverterSequenceTypePactumIssue.allocationSize(inner.issues);
+                    return size;
+                }
+                case PactumBindError_Tags.Host: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.code);
+                    size += FfiConverterString.allocationSize(inner.reason);
                     return size;
                 }
                 default: throw new UniffiInternalError.UnexpectedEnumCase();
@@ -1892,6 +2005,9 @@ function uniffiEnsureInitialized() {
     if (nativeModule().uniffi_todos_contract_checksum_func_decode_create_todo_body_host() !== 37682) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_decode_create_todo_body_host");
     }
+    if (nativeModule().uniffi_todos_contract_checksum_func_decode_create_user_body_client_host() !== 63600) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_decode_create_user_body_client_host");
+    }
     if (nativeModule().uniffi_todos_contract_checksum_func_decode_create_user_body_host() !== 32218) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_decode_create_user_body_host");
     }
@@ -1918,6 +2034,9 @@ function uniffiEnsureInitialized() {
     }
     if (nativeModule().uniffi_todos_contract_checksum_func_encode_create_todo_body_host() !== 24677) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_encode_create_todo_body_host");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_encode_create_user_body_client_host() !== 46845) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_encode_create_user_body_client_host");
     }
     if (nativeModule().uniffi_todos_contract_checksum_func_encode_create_user_body_host() !== 31838) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_encode_create_user_body_host");
@@ -1954,6 +2073,9 @@ function uniffiEnsureInitialized() {
     }
     if (nativeModule().uniffi_todos_contract_checksum_func_route_with() !== 9816) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_route_with");
+    }
+    if (nativeModule().uniffi_todos_contract_checksum_func_validate_create_user_body_client_host() !== 6452) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_validate_create_user_body_client_host");
     }
     if (nativeModule().uniffi_todos_contract_checksum_func_validate_todo_draft() !== 63738) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_todos_contract_checksum_func_validate_todo_draft");

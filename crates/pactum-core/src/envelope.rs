@@ -55,6 +55,7 @@ impl<C: DescribeModel> DescribeModel for ClientEnvelope<C> {
                         field: Some("id".to_string()),
                         kind: "string_min".to_string(),
                         detail: "min=1;unit=chars".to_string(),
+                        scope: None,
                     }],
                     items: None,
                     map_keys: None,

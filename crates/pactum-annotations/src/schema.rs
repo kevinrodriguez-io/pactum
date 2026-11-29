@@ -56,6 +56,8 @@ pub struct InvariantSpec {
     pub field: Option<String>,
     pub kind: String,
     pub detail: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub scope: Option<String>,
 }
 
 /// Discoverable command: name, reply type, fields, and invariants.

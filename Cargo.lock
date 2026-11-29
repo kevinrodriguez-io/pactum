@@ -143,6 +143,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-trait"
+version = "0.1.92"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -285,7 +296,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-pactum"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "heck 0.5.0",
  "pactum-annotations",
@@ -1195,8 +1206,9 @@ checksum = "e2355d85b9a3786f481747ced0e0ff2ba35213a1f9bd406ed906554d7af805a1"
 
 [[package]]
 name = "pactum"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "async-trait",
  "pactum-annotations",
  "pactum-core",
  "pactum-macros",
@@ -1207,8 +1219,9 @@ dependencies = [
 
 [[package]]
 name = "pactum-annotations"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "async-trait",
  "pactum-annotations-macros",
  "serde",
  "serde_json",
@@ -1217,7 +1230,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-annotations-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pactum-syntax",
  "proc-macro2",
@@ -1226,7 +1239,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pactum-annotations",
  "rmp-serde",
@@ -1237,7 +1250,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "heck 0.5.0",
  "pactum-syntax",
@@ -1248,7 +1261,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-syntax"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -1781,6 +1794,7 @@ dependencies = [
 name = "todos-contract"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "pactum",
  "serde",
  "serde_json",

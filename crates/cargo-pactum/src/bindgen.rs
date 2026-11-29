@@ -34,6 +34,7 @@ pub fn run_bindgen(args: &[String]) -> Result<i32, String> {
     let mut dir = PathBuf::from(".");
     let mut release = false;
     let mut copy_lib = true;
+    let mut extra_features: Vec<String> = Vec::new();
 
     let mut i = 0;
     while i < args.len() {
@@ -62,6 +63,17 @@ pub fn run_bindgen(args: &[String]) -> Result<i32, String> {
                 i += 1;
                 dir = PathBuf::from(args.get(i).ok_or("--dir requires a directory path")?);
             }
+            "--features" | "-F" => {
+                i += 1;
+                let val = args
+                    .get(i)
+                    .ok_or("--features requires a comma-separated list of Cargo features")?;
+                for feat in val.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    if !extra_features.iter().any(|f| f == feat) {
+                        extra_features.push(feat.to_string());
+                    }
+                }
+            }
             "--release" => release = true,
             "--no-copy-lib" => copy_lib = false,
             "-h" | "--help" => {
@@ -87,12 +99,28 @@ pub fn run_bindgen(args: &[String]) -> Result<i32, String> {
     let (target_dir, lib_name, pkg_dir) = query_package_info(&dir, &pkg)?;
 
     if lang == "node" || lang == "napi" {
-        return run_node_bindgen(&dir, &pkg, &lib_name, &target_dir, out_dir.as_deref().unwrap_or(&pkg_dir), release);
+        return run_node_bindgen(
+            &dir,
+            &pkg,
+            &lib_name,
+            &target_dir,
+            out_dir.as_deref().unwrap_or(&pkg_dir),
+            release,
+            &extra_features,
+        );
     }
+
+    let mut uniffi_features = vec!["uniffi".to_string()];
+    for f in &extra_features {
+        if f != "uniffi" {
+            uniffi_features.push(f.clone());
+        }
+    }
+    let features_arg = uniffi_features.join(",");
 
     let mut build_cmd = Command::new("cargo");
     build_cmd
-        .args(["build", "-p", &pkg, "--features", "uniffi"])
+        .args(["build", "-p", &pkg, "--features", &features_arg])
         .current_dir(&dir);
     if release {
         build_cmd.arg("--release");
@@ -101,7 +129,7 @@ pub fn run_bindgen(args: &[String]) -> Result<i32, String> {
         .status()
         .map_err(|e| format!("failed to run cargo build: {e}"))?;
     if !build_status.success() {
-        return Err(format!("cargo build -p {pkg} --features uniffi failed"));
+        return Err(format!("cargo build -p {pkg} --features {features_arg} failed"));
     }
 
     let profile_dir = target_dir.join(if release { "release" } else { "debug" });
@@ -212,6 +240,7 @@ fn print_bindgen_help() {
          Options:\n\
          \t--crate, -p <pkg>         Contract or NAPI crate name (auto-detected if unique)\n\
          \t--out <dir>               Output directory (default: generated/<lang>)\n\
+         \t--features, -F <csv>      Extra Cargo features (e.g. `server`, `client`)\n\
          \t--config <file>           `ubrn.config.yaml` path for `--lang wasm`\n\
          \t--release                 Build with release / wasm profile\n\
          \t--no-copy-lib             Skip copying `.dylib`/`.so` into Python/C# output dir"
@@ -351,9 +380,13 @@ fn run_node_bindgen(
     target_dir: &Path,
     out_dir: &Path,
     release: bool,
+    extra_features: &[String],
 ) -> Result<i32, String> {
     let mut cmd = Command::new("cargo");
     cmd.args(["build", "-p", pkg]).current_dir(dir);
+    if !extra_features.is_empty() {
+        cmd.args(["--features", &extra_features.join(",")]);
+    }
     if release {
         cmd.arg("--release");
     }

@@ -4,6 +4,9 @@ export function failureText(error: unknown): string {
   if (PactumBindError.Invalid.instanceOf(error)) {
     return `${error.inner.code}: ${error.inner.reason}`;
   }
+  if (PactumBindError.Host.instanceOf(error)) {
+    return `${error.inner.code}: ${error.inner.reason}`;
+  }
   if (PactumBindError.Codec.instanceOf(error)) {
     return `CODEC: ${error.inner.reason}`;
   }

@@ -416,13 +416,19 @@ fn fields_object_schema(
 
     let constraints: Vec<Value> = all_invariants
         .iter()
-        .filter(|i| i.kind == "constraint")
+        .filter(|i| i.kind == "constraint" || i.kind == "async_constraint")
         .map(|i| {
-            json!({
-                "code": i.code,
-                "field": i.field,
-                "expr": i.detail
-            })
+            let mut m = Map::new();
+            m.insert("code".to_string(), json!(i.code));
+            m.insert("field".to_string(), json!(i.field));
+            m.insert("expr".to_string(), json!(i.detail));
+            if i.kind == "async_constraint" {
+                m.insert("async".to_string(), json!(true));
+            }
+            if let Some(scope) = &i.scope {
+                m.insert("scope".to_string(), json!(scope));
+            }
+            Value::Object(m)
         })
         .collect();
     if !constraints.is_empty() {
@@ -503,6 +509,15 @@ fn apply_invariant(
     patterns: &mut Vec<String>,
     rules_meta: &mut Vec<Value>,
 ) {
+    if let Some(scope) = &inv.scope {
+        rules_meta.push(json!({
+            "code": inv.code,
+            "kind": inv.kind,
+            "detail": inv.detail,
+            "scope": scope
+        }));
+        return;
+    }
     match inv.kind.as_str() {
         "string_min" => {
             if let Some(n) = parse_kv_usize(&inv.detail, "min") {
@@ -613,6 +628,7 @@ fn apply_invariant(
                                 field: None,
                                 kind: mi.kind,
                                 detail: mi.detail,
+                                scope: None,
                             };
                             apply_invariant(&mut b_map, &spec, &mut b_patterns, &mut b_rules);
                         }
@@ -636,6 +652,7 @@ fn apply_invariant(
                         field: None,
                         kind: mi.kind,
                         detail: mi.detail,
+                        scope: None,
                     };
                     apply_invariant(&mut n_map, &spec, &mut n_patterns, &mut n_rules);
                 }
@@ -645,12 +662,30 @@ fn apply_invariant(
                 map.insert("not".to_string(), Value::Object(n_map));
             }
         }
-        "rule" | "with" | "timestamp_after_now" | "timestamp_before_now" => {
-            rules_meta.push(json!({
-                "code": inv.code,
-                "kind": inv.kind,
-                "detail": inv.detail
-            }));
+        "rule"
+        | "with"
+        | "timestamp_after_now"
+        | "timestamp_before_now"
+        | "async_check"
+        | "async_rule" => {
+            let mut m = Map::new();
+            m.insert("code".to_string(), json!(inv.code));
+            m.insert("kind".to_string(), json!(inv.kind));
+            m.insert("detail".to_string(), json!(inv.detail));
+            if let Some(scope) = &inv.scope {
+                m.insert("scope".to_string(), json!(scope));
+            }
+            rules_meta.push(Value::Object(m));
+        }
+        _ if inv.scope.is_some() => {
+            let mut m = Map::new();
+            m.insert("code".to_string(), json!(inv.code));
+            m.insert("kind".to_string(), json!(inv.kind));
+            m.insert("detail".to_string(), json!(inv.detail));
+            if let Some(scope) = &inv.scope {
+                m.insert("scope".to_string(), json!(scope));
+            }
+            rules_meta.push(Value::Object(m));
         }
         _ => {}
     }

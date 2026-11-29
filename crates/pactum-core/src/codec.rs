@@ -1,5 +1,7 @@
 use serde::{de::DeserializeOwned, Serialize};
-use pactum_annotations::{Normalize, Validate, ValidationContext};
+use pactum_annotations::{
+    AsyncValidate, Normalize, ScopedValidate, Validate, ValidationContext,
+};
 
 use crate::error::Error;
 
@@ -22,6 +24,81 @@ impl Format {
     }
 }
 
+fn serialize_framed<T: Serialize>(
+    value: &T,
+    format: Format,
+    max_frame_bytes: usize,
+) -> Result<Vec<u8>, Error> {
+    let bytes = match format {
+        #[cfg(feature = "msgpack")]
+        Format::Binary => rmp_serde::to_vec_named(value).map_err(|err| Error::Codec {
+            reason: err.to_string(),
+        })?,
+        #[cfg(not(feature = "msgpack"))]
+        Format::Binary => {
+            return Err(Error::Codec {
+                reason: "msgpack feature is disabled".into(),
+            })
+        }
+        #[cfg(feature = "json")]
+        Format::Json => serde_json::to_vec(value).map_err(|err| Error::Codec {
+            reason: err.to_string(),
+        })?,
+        #[cfg(not(feature = "json"))]
+        Format::Json => {
+            return Err(Error::Codec {
+                reason: "json feature is disabled".into(),
+            })
+        }
+    };
+    if bytes.len() > max_frame_bytes {
+        return Err(Error::FrameTooLarge {
+            reason: format!(
+                "encoded frame is {} bytes; limit is {max_frame_bytes}",
+                bytes.len()
+            ),
+            max_frame_bytes: max_frame_bytes as u64,
+            actual_bytes: bytes.len() as u64,
+        });
+    }
+    Ok(bytes)
+}
+
+fn deserialize_framed<T: DeserializeOwned>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+) -> Result<T, Error> {
+    if bytes.len() > max_frame_bytes {
+        return Err(Error::FrameTooLarge {
+            reason: format!(
+                "frame is {} bytes; limit is {max_frame_bytes}",
+                bytes.len()
+            ),
+            max_frame_bytes: max_frame_bytes as u64,
+            actual_bytes: bytes.len() as u64,
+        });
+    }
+    match format {
+        #[cfg(feature = "msgpack")]
+        Format::Binary => rmp_serde::from_slice(bytes).map_err(|err| Error::Codec {
+            reason: err.to_string(),
+        }),
+        #[cfg(not(feature = "msgpack"))]
+        Format::Binary => Err(Error::Codec {
+            reason: "msgpack feature is disabled".into(),
+        }),
+        #[cfg(feature = "json")]
+        Format::Json => serde_json::from_slice(bytes).map_err(|err| Error::Codec {
+            reason: err.to_string(),
+        }),
+        #[cfg(not(feature = "json"))]
+        Format::Json => Err(Error::Codec {
+            reason: "json feature is disabled".into(),
+        }),
+    }
+}
+
 /// Normalize and validate an in-memory value with the default context without encoding bytes.
 pub fn validate_model<T>(value: T) -> Result<T, Error>
 where
@@ -39,6 +116,80 @@ where
     value
         .validate_with(ctx)
         .map_err(Error::from_issues)?;
+    Ok(value)
+}
+
+/// Normalize and validate an in-memory value in `Scope` (`Server`, `Client`, etc.) with default context.
+pub fn validate_model_scoped<S, T>(value: T) -> Result<T, Error>
+where
+    T: Normalize + ScopedValidate<S>,
+{
+    validate_model_scoped_with::<S, T>(value, &ValidationContext::default())
+}
+
+/// Normalize and validate an in-memory value in `Scope` with `ctx` without encoding bytes.
+pub fn validate_model_scoped_with<S, T>(mut value: T, ctx: &ValidationContext) -> Result<T, Error>
+where
+    T: Normalize + ScopedValidate<S>,
+{
+    value.normalize();
+    value
+        .validate_scoped_with(ctx)
+        .map_err(Error::from_issues)?;
+    Ok(value)
+}
+
+/// Normalize, validate (sync + async) an in-memory value with default context and host `resolver`.
+pub async fn validate_model_async<T, R>(value: T, resolver: &R) -> Result<T, Error>
+where
+    T: Normalize + AsyncValidate<R, ()>,
+    R: ?Sized + Sync,
+{
+    validate_model_async_with(value, &ValidationContext::default(), resolver).await
+}
+
+/// Normalize, validate (sync + async) an in-memory value with `ctx` and host `resolver`.
+pub async fn validate_model_async_with<T, R>(
+    mut value: T,
+    ctx: &ValidationContext,
+    resolver: &R,
+) -> Result<T, Error>
+where
+    T: Normalize + AsyncValidate<R, ()>,
+    R: ?Sized + Sync,
+{
+    value.normalize();
+    value
+        .validate_async_with(ctx, resolver)
+        .await
+        .map_err(Error::from)?;
+    Ok(value)
+}
+
+/// Normalize, validate (sync + async) in `Scope` with default context and host `resolver`.
+pub async fn validate_model_async_in<S, T, R>(value: T, resolver: &R) -> Result<T, Error>
+where
+    T: Normalize + AsyncValidate<R, S>,
+    R: ?Sized + Sync,
+{
+    validate_model_async_in_with::<S, T, R>(value, &ValidationContext::default(), resolver).await
+}
+
+/// Normalize, validate (sync + async) in `Scope` with `ctx` and host `resolver`.
+pub async fn validate_model_async_in_with<S, T, R>(
+    mut value: T,
+    ctx: &ValidationContext,
+    resolver: &R,
+) -> Result<T, Error>
+where
+    T: Normalize + AsyncValidate<R, S>,
+    R: ?Sized + Sync,
+{
+    value.normalize();
+    value
+        .validate_async_with(ctx, resolver)
+        .await
+        .map_err(Error::from)?;
     Ok(value)
 }
 
@@ -68,39 +219,36 @@ where
     value
         .validate_with(ctx)
         .map_err(Error::from_issues)?;
-    let bytes = match format {
-        #[cfg(feature = "msgpack")]
-        Format::Binary => rmp_serde::to_vec_named(&value).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        })?,
-        #[cfg(not(feature = "msgpack"))]
-        Format::Binary => {
-            return Err(Error::Codec {
-                reason: "msgpack feature is disabled".into(),
-            })
-        }
-        #[cfg(feature = "json")]
-        Format::Json => serde_json::to_vec(&value).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        })?,
-        #[cfg(not(feature = "json"))]
-        Format::Json => {
-            return Err(Error::Codec {
-                reason: "json feature is disabled".into(),
-            })
-        }
-    };
-    if bytes.len() > max_frame_bytes {
-        return Err(Error::FrameTooLarge {
-            reason: format!(
-                "encoded frame is {} bytes; limit is {max_frame_bytes}",
-                bytes.len()
-            ),
-            max_frame_bytes: max_frame_bytes as u64,
-            actual_bytes: bytes.len() as u64,
-        });
-    }
-    Ok(bytes)
+    serialize_framed(&value, format, max_frame_bytes)
+}
+
+/// Normalize, validate in `Scope` with default context, then serialize. Enforces `max_frame_bytes`.
+pub fn encode_scoped<S, T>(
+    value: T,
+    format: Format,
+    max_frame_bytes: usize,
+) -> Result<Vec<u8>, Error>
+where
+    T: Serialize + Normalize + ScopedValidate<S>,
+{
+    encode_scoped_with::<S, T>(value, format, max_frame_bytes, &ValidationContext::default())
+}
+
+/// Normalize, validate in `Scope` with `ctx`, then serialize. Enforces `max_frame_bytes`.
+pub fn encode_scoped_with<S, T>(
+    mut value: T,
+    format: Format,
+    max_frame_bytes: usize,
+    ctx: &ValidationContext,
+) -> Result<Vec<u8>, Error>
+where
+    T: Serialize + Normalize + ScopedValidate<S>,
+{
+    value.normalize();
+    value
+        .validate_scoped_with(ctx)
+        .map_err(Error::from_issues)?;
+    serialize_framed(&value, format, max_frame_bytes)
 }
 
 /// Size-check, deserialize, normalize, validate with default context.
@@ -125,42 +273,125 @@ pub fn decode_with<T>(
 where
     T: DeserializeOwned + Normalize + Validate,
 {
-    if bytes.len() > max_frame_bytes {
-        return Err(Error::FrameTooLarge {
-            reason: format!(
-                "frame is {} bytes; limit is {max_frame_bytes}",
-                bytes.len()
-            ),
-            max_frame_bytes: max_frame_bytes as u64,
-            actual_bytes: bytes.len() as u64,
-        });
-    }
-    let mut value: T = match format {
-        #[cfg(feature = "msgpack")]
-        Format::Binary => rmp_serde::from_slice(bytes).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        })?,
-        #[cfg(not(feature = "msgpack"))]
-        Format::Binary => {
-            return Err(Error::Codec {
-                reason: "msgpack feature is disabled".into(),
-            })
-        }
-        #[cfg(feature = "json")]
-        Format::Json => serde_json::from_slice(bytes).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        })?,
-        #[cfg(not(feature = "json"))]
-        Format::Json => {
-            return Err(Error::Codec {
-                reason: "json feature is disabled".into(),
-            })
-        }
-    };
+    let mut value: T = deserialize_framed(bytes, format, max_frame_bytes)?;
     value.normalize();
     value
         .validate_with(ctx)
         .map_err(Error::from_issues)?;
+    Ok(value)
+}
+
+/// Size-check, deserialize, normalize, validate in `Scope` with default context.
+pub fn decode_scoped<S, T>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Normalize + ScopedValidate<S>,
+{
+    decode_scoped_with::<S, T>(bytes, format, max_frame_bytes, &ValidationContext::default())
+}
+
+/// Size-check, deserialize, normalize, validate in `Scope` with `ctx`.
+pub fn decode_scoped_with<S, T>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+    ctx: &ValidationContext,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Normalize + ScopedValidate<S>,
+{
+    let mut value: T = deserialize_framed(bytes, format, max_frame_bytes)?;
+    value.normalize();
+    value
+        .validate_scoped_with(ctx)
+        .map_err(Error::from_issues)?;
+    Ok(value)
+}
+
+/// Size-check, deserialize, normalize, and run sync + async validation with default context.
+pub async fn decode_async<T, R>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+    resolver: &R,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Normalize + AsyncValidate<R, ()>,
+    R: ?Sized + Sync,
+{
+    decode_async_with(
+        bytes,
+        format,
+        max_frame_bytes,
+        &ValidationContext::default(),
+        resolver,
+    )
+    .await
+}
+
+/// Size-check, deserialize, normalize, and run sync + async validation with `ctx`.
+pub async fn decode_async_with<T, R>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+    ctx: &ValidationContext,
+    resolver: &R,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Normalize + AsyncValidate<R, ()>,
+    R: ?Sized + Sync,
+{
+    let mut value: T = deserialize_framed(bytes, format, max_frame_bytes)?;
+    value.normalize();
+    value
+        .validate_async_with(ctx, resolver)
+        .await
+        .map_err(Error::from)?;
+    Ok(value)
+}
+
+/// Size-check, deserialize, normalize, and run sync + async validation in `Scope` with default context.
+pub async fn decode_async_in<S, T, R>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+    resolver: &R,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Normalize + AsyncValidate<R, S>,
+    R: ?Sized + Sync,
+{
+    decode_async_in_with::<S, T, R>(
+        bytes,
+        format,
+        max_frame_bytes,
+        &ValidationContext::default(),
+        resolver,
+    )
+    .await
+}
+
+/// Size-check, deserialize, normalize, and run sync + async validation in `Scope` with `ctx`.
+pub async fn decode_async_in_with<S, T, R>(
+    bytes: &[u8],
+    format: Format,
+    max_frame_bytes: usize,
+    ctx: &ValidationContext,
+    resolver: &R,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Normalize + AsyncValidate<R, S>,
+    R: ?Sized + Sync,
+{
+    let mut value: T = deserialize_framed(bytes, format, max_frame_bytes)?;
+    value.normalize();
+    value
+        .validate_async_with(ctx, resolver)
+        .await
+        .map_err(Error::from)?;
     Ok(value)
 }
 

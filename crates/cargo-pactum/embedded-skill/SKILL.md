@@ -2,7 +2,7 @@
 name: pactum
 description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
 license: Apache-2.0
-compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.1"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
+compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.2"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
 metadata:
   version: "0.4.1"
   verified-on: "2026-11-28"
@@ -14,13 +14,14 @@ Rust owns the values that cross the wire, the invariants on those values, and **
 
 ## Non-negotiable rules
 
-1. **Contract and logic crates stay free of IO.** No HTTP, WebSocket, database, or async-runtime crates in `*-contract` (`contract`) or `*-logic` (`logic`) crates. Lint with `cargo pactum check`.
-2. **Do not generate handlers.** Author types, `#[norm]` / `#[check]` / `#[constraint]`, `define_rule!`, `#[pactum_rule]`, `#[reply(Type)]`, `pactum::contract!`, and pure `#[pactum::export] pub fn` (or `#[uniffi::export]`) business logic (in `src/logic.rs` or a `*-logic` crate). Never add `Controller`, `dispatch`, routers, or `ws_channel`.
-3. **Share pure business logic in Rust instead of duplicating it.** Shared logic is **not just for validation** — put pricing/fee/quota calculations, state machines & allowed-action queries, permission/eligibility checks, derived view/UI state, text/URL parsers, and live draft validators (`pactum::validate_model`) outside `pactum::contract!` so every surface produces identical results. Prefer `#[pactum::export]` (handles UniFFI + NAPI + `pactum::Error` bridging); direct `#[uniffi::export]` also works alongside `pactum::setup_uniffi!()` for UniFFI-only stacks.
-4. **Pin FFI crates exactly** when bindings are in scope: `uniffi = "=0.31.2"`, matching `cargo pactum bindgen`. Pure-Rust deps use SemVer ranges locked by `Cargo.lock`. See [references/versions.md](references/versions.md).
-5. **One reply type per command.** `#[reply(EmojiAck)]` is verified at compile time. Use `#[export(reply_enum = PeerReply)]` for a generated reply union, or a single response enum.
-6. **Single `pactum` dependency in contracts & logic crates.** Re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `describe`, `contract`, `Error`, `Format`, and `validate_model`.
-7. **Export typed `Endpoint` metadata, never router glue.** Annotate HTTP operations in `pactum::contract!` with `@ METHOD "/path/{id}" = status` (trailing wildcards `{*rest}`; `:id` / `*rest` inputs also normalize). `contract!` emits `Endpoint`, `route_of`, `route_with`, traversal-safe `format_path`, and OpenAPI 3.1 (`{*rest}` -> `{rest}` with `"x-pactum-wildcard": true`).
+1. **Contract and logic crates stay free of IO.** No HTTP, WebSocket, database, or async-runtime crates in `*-contract` (`contract`) or `*-logic` (`logic`) crates. Lint with `cargo pactum check`. (Host-resolved async traits and `async fn` are allowed because the host runtime drives them.)
+2. **Do not generate handlers.** Author types, `#[norm]` / `#[check]` / `#[constraint]`, `define_rule!`, `#[pactum_rule]`, `#[reply(Type)]`, `pactum::contract!`, `#[pactum::export] pub trait`, and `#[pactum::export] pub [async] fn` (or `#[uniffi::export]`). Never add `Controller`, `dispatch`, routers, or `ws_channel`.
+3. **Share business logic in Rust instead of duplicating it.** Put pricing/fee/quota calculations, state machines & allowed-action queries, permission/eligibility checks, derived view/UI state, text/URL parsers, live draft validators (`pactum::validate_model`), and host-resolved async logic (`#[export] trait` + `#[export] async fn`) outside `pactum::contract!` so every surface produces identical results.
+4. **Scope server-only / client-only checks cleanly.** Use `#[check(server(...))]` / `#[check(client(...))]` and `#[export(scope(server, resolver = ServerDb, feature = "server"))]` so clients validate shared rules without stubbing server checks, and use `cargo pactum bindgen --features <csv>` for split isomorphic builds.
+5. **Pin FFI crates exactly** when bindings are in scope: `uniffi = "=0.31.2"`, matching `cargo pactum bindgen`. Pure-Rust deps use SemVer ranges locked by `Cargo.lock`. See [references/versions.md](references/versions.md).
+6. **One reply type per command.** `#[reply(EmojiAck)]` is verified at compile time. Use `#[export(reply_enum = PeerReply)]` for a generated reply union, or a single response enum.
+7. **Single `pactum` dependency in contracts & logic crates.** Re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `async_trait`, `describe`, `contract`, `Error`, `Format`, `validate_model`, `validate_model_scoped`, and `validate_model_async`.
+8. **Export typed `Endpoint` metadata, never router glue.** Annotate HTTP operations in `pactum::contract!` with `@ METHOD "/path/{id}" = status` (trailing wildcards `{*rest}`; `:id` / `*rest` inputs also normalize). `contract!` emits `Endpoint`, `route_of`, `route_with`, traversal-safe `format_path`, and OpenAPI 3.1 (`{*rest}` -> `{rest}` with `"x-pactum-wildcard": true`).
 
 ## Quick setup (new or existing projects)
 
@@ -109,16 +110,16 @@ contract! {
 
 > ✅ Supported · ⚠️ Partial / manual or server-side only · ❌ Not executable (static spec outlier)
 
-| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(recommended)* | Direct `#[uniffi::export] fn` |
+| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export]` *(sync + async)* | Direct `#[uniffi::export] fn` |
 |---|---|---|---|---|---|
 | **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native |
-| **Browser (`WASM2`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
-| **Swift (`iOS / macOS`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
-| **Kotlin (`Android / JVM`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
-| **Python** | ✅ Both | ✅ `route_of` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
-| **Go** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
-| **C# (`.NET`)** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ UniFFI | ✅ UniFFI |
-| **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ `*_napi` | ⚠️ Manual NAPI wrapper |
+| **Browser (`WASM2`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI (`Promise`) | ✅ UniFFI |
+| **Swift (`iOS / macOS`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI (`async throws`) | ✅ UniFFI |
+| **Kotlin (`Android / JVM`)** | ✅ Both | ✅ `routeOf` | ✅ Auto | ✅ UniFFI (`suspend fun`) | ✅ UniFFI |
+| **Python** | ✅ Both | ✅ `route_of` | ✅ Auto | ✅ UniFFI (`async def`) | ✅ UniFFI |
+| **Go** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ UniFFI (goroutines) | ✅ UniFFI |
+| **C# (`.NET`)** | ✅ Both | ✅ `RouteOf` | ✅ Auto | ✅ UniFFI (`Task<T>`) | ✅ UniFFI |
+| **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ `*_napi` (`Promise` + JS resolver) | ⚠️ Manual NAPI wrapper |
 | **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` | ⚠️ Server-side (`422`) | ❌ Not executable | ❌ Not executable |
 
 ## Reference map

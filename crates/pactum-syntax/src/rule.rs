@@ -34,9 +34,75 @@ pub fn expand_pactum_rule(
     let spec_name = format_ident!("{name}_rule_spec");
     let norm_fn = format_ident!("{name}_pactum_norm");
     let check_fn = format_ident!("{name}_pactum_check");
+    let async_check_fn = format_ident!("{name}_pactum_async_check");
     let inv_fn = format_ident!("{name}_pactum_invariants");
     let norms_fn = format_ident!("{name}_pactum_normalizers");
     let detail = format!("custom rule {name}");
+
+    if input.sig.asyncness.is_some() {
+        let (target_ty, is_mut_ref) = extract_param_type(&input)?;
+        if is_mut_ref {
+            return Err(syn::Error::new_spanned(
+                &input.sig,
+                "async #[pactum_rule] must take (&T, &R) rather than &mut T",
+            ));
+        }
+        let resolver_ty = extract_second_ref_type(&input)?;
+        let generics = &input.sig.generics;
+        let (_, _, where_clause) = generics.split_for_impl();
+        let impl_generics = if generics.params.is_empty() {
+            quote! {}
+        } else {
+            let params = &generics.params;
+            quote! { <#params> }
+        };
+
+        return Ok(quote! {
+            #input
+
+            #vis fn #spec_name() -> #krate::InvariantSpec {
+                #krate::InvariantSpec {
+                    code: #code.to_string(),
+                    field: ::core::option::Option::None,
+                    kind: "async_rule".to_string(),
+                    detail: #detail.to_string(),
+                    scope: ::core::option::Option::None,
+                }
+            }
+
+            #[allow(clippy::ptr_arg)]
+            #vis async fn #async_check_fn #impl_generics (
+                field: &str,
+                val: &#target_ty,
+                _ctx: &#krate::ValidationContext,
+                resolver: &#resolver_ty,
+            ) -> ::core::result::Result<(), #krate::AsyncValidationError> #where_clause {
+                let __res = #name(val, resolver).await;
+                match #krate::AsyncCheckOutcome::into_async_result(__res, field, #code, "rule failed") {
+                    #krate::AsyncCheckResult::Issues(__errs) => {
+                        if __errs.is_empty() {
+                            ::core::result::Result::Ok(())
+                        } else {
+                            ::core::result::Result::Err(#krate::AsyncValidationError::Issues(__errs))
+                        }
+                    }
+                    #krate::AsyncCheckResult::Host(__herr) => {
+                        ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr))
+                    }
+                }
+            }
+
+            #vis fn #inv_fn(field: &str) -> ::std::vec::Vec<#krate::InvariantSpec> {
+                vec![#krate::InvariantSpec {
+                    code: #code.to_string(),
+                    field: ::core::option::Option::Some(field.to_string()),
+                    kind: "async_rule".to_string(),
+                    detail: #detail.to_string(),
+                    scope: ::core::option::Option::None,
+                }]
+            }
+        });
+    }
 
     let (target_ty, is_mut_ref) = extract_param_type(&input)?;
     let norm_body = if is_mut_ref {
@@ -76,6 +142,7 @@ pub fn expand_pactum_rule(
                 field: ::core::option::Option::None,
                 kind: "rule".to_string(),
                 detail: #detail.to_string(),
+                scope: ::core::option::Option::None,
             }
         }
 
@@ -98,6 +165,7 @@ pub fn expand_pactum_rule(
                 field: ::core::option::Option::Some(field.to_string()),
                 kind: "rule".to_string(),
                 detail: #detail.to_string(),
+                scope: ::core::option::Option::None,
             }]
         }
 
@@ -105,6 +173,28 @@ pub fn expand_pactum_rule(
             ::std::vec::Vec::new()
         }
     })
+}
+
+fn extract_second_ref_type(input: &ItemFn) -> Result<Type> {
+    let Some(FnArg::Typed(pat_ty)) = input.sig.inputs.iter().nth(1) else {
+        return Err(syn::Error::new_spanned(
+            &input.sig,
+            "async #[pactum_rule] function must take (&T, &R)",
+        ));
+    };
+    if let Type::Reference(ref_ty) = &*pat_ty.ty {
+        if ref_ty.mutability.is_some() {
+            return Err(syn::Error::new_spanned(
+                ref_ty,
+                "async #[pactum_rule] resolver parameter must be a shared reference &R",
+            ));
+        }
+        return Ok((*ref_ty.elem).clone());
+    }
+    Err(syn::Error::new_spanned(
+        &pat_ty.ty,
+        "async #[pactum_rule] second parameter must be a reference &R",
+    ))
 }
 
 fn extract_param_type(input: &ItemFn) -> Result<(Type, bool)> {

@@ -83,6 +83,12 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db) =>
 });
 ```
 
+### Isomorphic languages (TS/JS, Swift, Kotlin, C#) & scoped validation
+
+- **Mode A (single shared binding package):** Omit `feature = "..."` on `scope(server, ...)` / `scope(client, ...)`. Client code calls `encode_*` / `validate_*_client[Async]` without implementing server traits; server code implements server resolver traits and calls `decode_*_server[Async]`.
+- **Mode B (stripped per-surface artifacts):** Add `feature = "server"` / `feature = "client"` to scopes and build with `cargo pactum bindgen --lang <target> --features server` (or `client`), or configure `wasm2.features` in `ubrn.config.yaml`.
+- **Error mapping:** Map `Error::Invalid` (`PactumBindError::Invalid`) to `422 Unprocessable Entity`, and `Error::Host` (`PactumBindError::Host`) to `502`/`503`.
+
 ### Zero-WASM OpenAPI clients
 
 Clients that do not want a `.wasm` bundle fetch `/openapi.json` (from `contract_openapi_json()` or `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` to normalize inputs and return `422` JSON `{ code, reason, issues }`.

@@ -13,7 +13,7 @@ cargo build -p cargo-pactum --bin cargo-pactum
 
 echo "== python: todos =="
 rm -f examples/todos/backend-python/generated/*.dylib examples/todos/backend-python/generated/*.so
-./target/debug/cargo-pactum pactum bindgen --lang python --crate todos-contract --out examples/todos/backend-python/generated
+./target/debug/cargo-pactum pactum bindgen --lang python --crate todos-contract --features server --out examples/todos/backend-python/generated
 
 echo "== go: bookmarks =="
 # Preserve library.go with custom #cgo LDFLAGS

@@ -365,7 +365,7 @@ fn write_logic_crate(dir: &Path, pkg_name: &str) -> Result<(), String> {
          rust-version = \"1.90\"\n\
          \n\
          [dependencies]\n\
-         pactum = \"0.1\"\n"
+         pactum = \"0.2\"\n"
     );
     fs::write(dir.join("Cargo.toml"), cargo_toml)
         .map_err(|e| format!("failed to write {pkg_name} Cargo.toml: {e}"))?;
@@ -426,7 +426,8 @@ fn write_contract_crate(
          \n\
          [dependencies]\n\
          {logic_dep_line}\
-         pactum = \"0.1\"\n\
+         async-trait = \"0.1\"\n\
+         pactum = \"0.2\"\n\
          serde = {{ version = \"1.0\", features = [\"derive\"] }}\n\
          thiserror = \"2.0\"\n\
          uniffi = {{ version = \"=0.31.2\", optional = true }}\n\
@@ -550,9 +551,9 @@ fn write_node_crate(
          \n\
          [dependencies]\n\
          {contract_pkg} = {{ path = \"{rel_contract}\" }}\n\
-         napi = {{ version = \"=3.16.3\", default-features = false, features = [\"napi6\"] }}\n\
+         napi = {{ version = \"=3.16.3\", default-features = false, features = [\"napi6\", \"async\"] }}\n\
          napi-derive = \"=3.7.2\"\n\
-         pactum = \"0.1\"\n\
+         pactum = \"0.2\"\n\
          serde_json = \"1.0\"\n\
          \n\
          [build-dependencies]\n\

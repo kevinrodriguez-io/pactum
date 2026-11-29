@@ -35,32 +35,141 @@ fn parse_lit_strs(
     syn::punctuated::Punctuated::<syn::LitStr, syn::Token![,]>::parse_terminated.parse2(tokens)
 }
 
-pub(crate) fn resolve_crate_path(attrs: &[Attribute], default_crate: &str) -> Result<Path> {
+#[derive(Clone)]
+struct ScopeConfig {
+    name: String,
+    resolver: Option<Vec<syn::TypeParamBound>>,
+    feature: Option<String>,
+    scope_type: Option<Path>,
+}
+
+struct PactumContainerOpts {
+    crate_path: Option<Path>,
+    unscoped_resolver: Option<Vec<syn::TypeParamBound>>,
+    scopes: Vec<ScopeConfig>,
+}
+
+#[derive(Clone)]
+struct ResolvedScope {
+    name: String,
+    ty: TokenStream,
+    resolver: Option<Vec<syn::TypeParamBound>>,
+    feature: Option<String>,
+    generated_zst: Option<Ident>,
+}
+
+fn parse_type_param_bounds(input: syn::parse::ParseStream<'_>) -> Result<Vec<syn::TypeParamBound>> {
+    let mut bounds = Vec::new();
+    loop {
+        bounds.push(input.parse::<syn::TypeParamBound>()?);
+        if input.peek(syn::Token![+]) {
+            let _ = input.parse::<syn::Token![+]>()?;
+        } else {
+            break;
+        }
+    }
+    Ok(bounds)
+}
+
+fn parse_scope_config(input: syn::parse::ParseStream<'_>) -> Result<ScopeConfig> {
+    let name_ident: Ident = input.parse()?;
+    let mut cfg = ScopeConfig {
+        name: name_ident.to_string(),
+        resolver: None,
+        feature: None,
+        scope_type: None,
+    };
+    while input.peek(syn::Token![,]) {
+        let _ = input.parse::<syn::Token![,]>()?;
+        if input.is_empty() {
+            break;
+        }
+        let key: Ident = input.parse()?;
+        input.parse::<syn::Token![=]>()?;
+        match key.to_string().as_str() {
+            "resolver" => {
+                cfg.resolver = Some(parse_type_param_bounds(input)?);
+            }
+            "feature" => {
+                let s: syn::LitStr = input.parse()?;
+                cfg.feature = Some(s.value());
+            }
+            "scope_type" | "type" => {
+                cfg.scope_type = Some(input.parse::<Path>()?);
+            }
+            other => {
+                return Err(Error::new(
+                    key.span(),
+                    format!("unknown scope(...) argument `{other}`"),
+                ));
+            }
+        }
+    }
+    Ok(cfg)
+}
+
+fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumContainerOpts> {
+    let mut out = PactumContainerOpts {
+        crate_path: None,
+        unscoped_resolver: None,
+        scopes: Vec::new(),
+    };
     for attr in attrs {
         if !attr_path_is(attr, "pactum") && !attr_path_is(attr, "wire") {
             continue;
         }
-        let metas = attr.parse_args_with(
-            syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
-        )?;
-        for meta in metas {
-            if let Meta::NameValue(nv) = meta {
-                if nv.path.is_ident("crate") {
-                    if let Some(s) = lit_str(&nv.value) {
-                        return syn::parse_str::<Path>(&s);
+        attr.parse_args_with(|input: syn::parse::ParseStream<'_>| {
+            while !input.is_empty() {
+                let key: Ident = input.parse()?;
+                if key == "scope" {
+                    let content;
+                    syn::parenthesized!(content in input);
+                    let sc = parse_scope_config(&content)?;
+                    if let Some(existing) = out.scopes.iter_mut().find(|s| s.name == sc.name) {
+                        if sc.resolver.is_some() {
+                            existing.resolver = sc.resolver;
+                        }
+                        if sc.feature.is_some() {
+                            existing.feature = sc.feature;
+                        }
+                        if sc.scope_type.is_some() {
+                            existing.scope_type = sc.scope_type;
+                        }
+                    } else {
+                        out.scopes.push(sc);
                     }
-                    if let Expr::Path(p) = nv.value {
-                        return Ok(p.path);
+                } else {
+                    input.parse::<syn::Token![=]>()?;
+                    match key.to_string().as_str() {
+                        "crate" => {
+                            if input.peek(syn::LitStr) {
+                                let s: syn::LitStr = input.parse()?;
+                                out.crate_path = Some(syn::parse_str::<Path>(&s.value())?);
+                            } else {
+                                out.crate_path = Some(input.parse::<Path>()?);
+                            }
+                        }
+                        "resolver" => {
+                            out.unscoped_resolver = Some(parse_type_param_bounds(input)?);
+                        }
+                        other => {
+                            return Err(Error::new(
+                                key.span(),
+                                format!("unknown #[pactum(...)] option `{other}`"),
+                            ));
+                        }
                     }
-                    return Err(Error::new_spanned(
-                        nv.value,
-                        "expected crate path string or path",
-                    ));
+                }
+                if input.peek(syn::Token![,]) {
+                    let _ = input.parse::<syn::Token![,]>()?;
+                } else {
+                    break;
                 }
             }
-        }
+            Ok(())
+        })?;
     }
-    syn::parse_str::<Path>(default_crate)
+    Ok(out)
 }
 
 fn lit_str(expr: &Expr) -> Option<String> {
@@ -209,20 +318,199 @@ fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
     out
 }
 
+fn resolve_scopes(
+    model_name: &Ident,
+    opts: &PactumContainerOpts,
+    referenced_scopes: &[String],
+    krate: &Path,
+) -> Vec<ResolvedScope> {
+    let mut ordered_names = vec!["server".to_string(), "client".to_string()];
+    for s in &opts.scopes {
+        if !ordered_names.contains(&s.name) {
+            ordered_names.push(s.name.clone());
+        }
+    }
+    for s in referenced_scopes {
+        if !ordered_names.contains(s) {
+            ordered_names.push(s.clone());
+        }
+    }
+
+    ordered_names
+        .into_iter()
+        .map(|name| {
+            let cfg = opts.scopes.iter().find(|s| s.name == name);
+            let resolver = cfg.and_then(|c| c.resolver.clone());
+            let feature = cfg.and_then(|c| c.feature.clone());
+            let scope_type = cfg.and_then(|c| c.scope_type.clone());
+            let (ty, generated_zst) = match name.as_str() {
+                "server" => (quote! { #krate::Server }, None),
+                "client" => (quote! { #krate::Client }, None),
+                _ => {
+                    if let Some(p) = scope_type {
+                        (quote! { #p }, None)
+                    } else {
+                        let zst = format_ident!("{model_name}{}Scope", name.to_upper_camel_case());
+                        (quote! { #zst }, Some(zst))
+                    }
+                }
+            };
+            ResolvedScope {
+                name,
+                ty,
+                resolver,
+                feature,
+                generated_zst,
+            }
+        })
+        .collect()
+}
+
+fn scope_feature_map(scopes: &[ResolvedScope]) -> Vec<(String, Option<String>)> {
+    scopes
+        .iter()
+        .map(|s| (s.name.clone(), s.feature.clone()))
+        .collect()
+}
+
+fn cfg_attr_for_feature(feature: Option<&str>) -> TokenStream {
+    match feature {
+        Some(f) => quote! { #[cfg(feature = #f)] },
+        None => TokenStream::new(),
+    }
+}
+
+fn collect_referenced_scopes(
+    fields_groups: &[&[FieldInfo]],
+    constraints_groups: &[&[Constraint]],
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push_scope = |s: &str| {
+        if !out.iter().any(|x| x == s) {
+            out.push(s.to_string());
+        }
+    };
+    for fields in fields_groups {
+        for f in *fields {
+            for c in &f.checks {
+                if let Check::Scoped { scope, .. } = c {
+                    push_scope(scope);
+                }
+            }
+        }
+    }
+    for constraints in constraints_groups {
+        for c in *constraints {
+            if let Some(s) = &c.scope {
+                push_scope(s);
+            }
+        }
+    }
+    out
+}
+
 pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
-    let krate = resolve_crate_path(&input.attrs, default_crate)?;
+    let opts = parse_pactum_container_opts(&input.attrs)?;
+    let krate = match &opts.crate_path {
+        Some(p) => p.clone(),
+        None => syn::parse_str::<Path>(default_crate)?,
+    };
     let name = &input.ident;
-    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let generics = &input.generics;
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let constraints = parse_constraints(&input.attrs)?;
     let container_serde = parse_serde_attrs(&input.attrs);
 
     match &input.data {
         Data::Struct(data) => {
             let fields = collect_fields(&data.fields, container_serde.rename_all)?;
+            let referenced = collect_referenced_scopes(&[&fields], &[&constraints]);
+            let scopes = resolve_scopes(name, &opts, &referenced, &krate);
+            let scope_feats = scope_feature_map(&scopes);
+
+            validate_resolver_requirements(
+                name,
+                &opts,
+                &scopes,
+                &[&fields],
+                &[&constraints],
+            )?;
+
             let norm = normalize_fields(&fields, &krate);
-            let validate = validate_fields(&fields, &constraints, &krate)?;
-            let schema = struct_schema(name, &fields, &constraints, &krate)?;
+            let validate = validate_fields_for_scope(&fields, &constraints, None, &krate)?;
+            let schema = struct_schema(name, &fields, &constraints, &scope_feats, &krate)?;
+
+            let custom_zsts: Vec<_> = scopes
+                .iter()
+                .filter_map(|s| {
+                    let zst = s.generated_zst.as_ref()?;
+                    let cfg = cfg_attr_for_feature(s.feature.as_deref());
+                    Some(quote! {
+                        #cfg
+                        #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::marker::Copy, ::core::default::Default, ::core::cmp::PartialEq, ::core::cmp::Eq)]
+                        pub struct #zst;
+                    })
+                })
+                .collect();
+
+            let mut scoped_impls = Vec::new();
+            for sc in &scopes {
+                let scope_ty = &sc.ty;
+                let cfg = cfg_attr_for_feature(sc.feature.as_deref());
+                let body = validate_fields_for_scope(
+                    &fields,
+                    &constraints,
+                    Some((&sc.name, scope_ty)),
+                    &krate,
+                )?;
+                scoped_impls.push(quote! {
+                    #cfg
+                    impl #impl_generics #krate::ScopedValidate<#scope_ty> for #name #ty_generics #where_clause {
+                        fn validate_scoped_with(
+                            &self,
+                            ctx: &#krate::ValidationContext,
+                        ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
+                            let mut __issues = ::std::vec::Vec::new();
+                            #body
+                            if __issues.is_empty() {
+                                ::core::result::Result::Ok(())
+                            } else {
+                                ::core::result::Result::Err(__issues)
+                            }
+                        }
+                    }
+                });
+            }
+
+            let mut async_impls = Vec::new();
+            async_impls.push(struct_async_impl(
+                name,
+                generics,
+                &fields,
+                &constraints,
+                None,
+                quote! { () },
+                opts.unscoped_resolver.as_deref(),
+                None,
+                &krate,
+            )?);
+            for sc in &scopes {
+                async_impls.push(struct_async_impl(
+                    name,
+                    generics,
+                    &fields,
+                    &constraints,
+                    Some(&sc.name),
+                    sc.ty.clone(),
+                    sc.resolver.as_deref(),
+                    sc.feature.as_deref(),
+                    &krate,
+                )?);
+            }
+
             Ok(quote! {
+                #(#custom_zsts)*
+
                 impl #impl_generics #krate::Normalize for #name #ty_generics #where_clause {
                     fn normalize(&mut self) {
                         #norm
@@ -244,6 +532,9 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                     }
                 }
 
+                #(#scoped_impls)*
+                #(#async_impls)*
+
                 impl #impl_generics #krate::DescribeModel for #name #ty_generics #where_clause {
                     fn model_schema() -> #krate::ModelSchema {
                         #schema
@@ -252,15 +543,100 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
             })
         }
         Data::Enum(data) => {
+            struct VariantCompiled {
+                vname: Ident,
+                kind: VariantFieldsKind,
+                fields: Vec<FieldInfo>,
+                field_idents: Vec<Ident>,
+                constraints: Vec<Constraint>,
+            }
+            enum VariantFieldsKind {
+                Unit,
+                Named,
+                Unnamed,
+            }
+
+            let mut compiled_variants = Vec::new();
             let mut norm_arms = Vec::new();
-            let mut validate_arms = Vec::new();
             let mut command_specs = Vec::new();
             let mut variant_schemas = Vec::new();
             let mut reply_assertions = Vec::new();
             let mut is_command_enum = false;
 
+            let mut all_fields_vecs: Vec<Vec<FieldInfo>> = Vec::new();
+            let mut all_constraints_vecs: Vec<Vec<Constraint>> = Vec::new();
+
             for variant in &data.variants {
                 let vname = &variant.ident;
+                let variant_constraints = parse_constraints(&variant.attrs)?;
+                all_constraints_vecs.push(variant_constraints.clone());
+
+                match &variant.fields {
+                    Fields::Unit => {
+                        all_fields_vecs.push(Vec::new());
+                        compiled_variants.push(VariantCompiled {
+                            vname: vname.clone(),
+                            kind: VariantFieldsKind::Unit,
+                            fields: Vec::new(),
+                            field_idents: Vec::new(),
+                            constraints: variant_constraints,
+                        });
+                    }
+                    Fields::Named(_) => {
+                        let variant_serde = parse_serde_attrs(&variant.attrs);
+                        let fields = collect_fields(&variant.fields, variant_serde.rename_all)?;
+                        let field_idents: Vec<_> = fields
+                            .iter()
+                            .enumerate()
+                            .map(|(i, f)| field_ident(i, f.ident.as_ref()))
+                            .collect();
+                        all_fields_vecs.push(fields.clone());
+                        compiled_variants.push(VariantCompiled {
+                            vname: vname.clone(),
+                            kind: VariantFieldsKind::Named,
+                            fields,
+                            field_idents,
+                            constraints: variant_constraints,
+                        });
+                    }
+                    Fields::Unnamed(unnamed) => {
+                        let fields = collect_unnamed_fields(unnamed)?;
+                        let field_idents: Vec<_> = (0..fields.len())
+                            .map(|i| format_ident!("__f{i}"))
+                            .collect();
+                        all_fields_vecs.push(fields.clone());
+                        compiled_variants.push(VariantCompiled {
+                            vname: vname.clone(),
+                            kind: VariantFieldsKind::Unnamed,
+                            fields,
+                            field_idents,
+                            constraints: variant_constraints,
+                        });
+                    }
+                }
+            }
+
+            let field_slices: Vec<&[FieldInfo]> =
+                all_fields_vecs.iter().map(|v| v.as_slice()).collect();
+            let mut constraint_slices: Vec<&[Constraint]> = vec![constraints.as_slice()];
+            for vc in &all_constraints_vecs {
+                constraint_slices.push(vc.as_slice());
+            }
+
+            let referenced = collect_referenced_scopes(&field_slices, &constraint_slices);
+            let scopes = resolve_scopes(name, &opts, &referenced, &krate);
+            let scope_feats = scope_feature_map(&scopes);
+
+            validate_resolver_requirements(
+                name,
+                &opts,
+                &scopes,
+                &field_slices,
+                &constraint_slices,
+            )?;
+
+            for (variant, cv) in data.variants.iter().zip(compiled_variants.iter()) {
+                let vname = &cv.vname;
                 let variant_serde = parse_serde_attrs(&variant.attrs);
                 let wire_vname = variant_serde
                     .rename
@@ -269,14 +645,11 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                 if reply.is_some() {
                     is_command_enum = true;
                 }
-                let variant_constraints = parse_constraints(&variant.attrs)?;
 
-                match &variant.fields {
-                    Fields::Unit => {
+                match cv.kind {
+                    VariantFieldsKind::Unit => {
                         norm_arms.push(quote! { Self::#vname => {} });
-                        let vconstraint_checks =
-                            variant_constraint_tokens(&variant_constraints, &krate)?;
-                        validate_arms.push(quote! { Self::#vname => { #vconstraint_checks } });
+                        let v_inv_specs = constraint_spec_tokens(&cv.constraints, &scope_feats, &krate);
                         if let Some(reply_path) = reply {
                             let reply_name = reply_short_name(&reply_path);
                             reply_assertions.push(reply_assert_tokens(&reply_path, &krate));
@@ -285,7 +658,11 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                                     name: #wire_vname.to_string(),
                                     reply: #reply_name.to_string(),
                                     fields: ::std::vec::Vec::new(),
-                                    invariants: ::std::vec::Vec::new(),
+                                    invariants: {
+                                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                                        #(#v_inv_specs)*
+                                        __inv
+                                    },
                                 }
                             });
                         } else {
@@ -293,39 +670,27 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
                                     fields: ::std::vec::Vec::new(),
-                                    invariants: ::std::vec::Vec::new(),
+                                    invariants: {
+                                        let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
+                                        #(#v_inv_specs)*
+                                        __inv
+                                    },
                                 }
                             });
                         }
                     }
-                    Fields::Named(_) => {
-                        let fields = collect_fields(&variant.fields, variant_serde.rename_all)?;
-                        let field_idents: Vec<_> = fields
-                            .iter()
-                            .enumerate()
-                            .map(|(i, f)| field_ident(i, f.ident.as_ref()))
-                            .collect();
-
-                        let norm_body = normalize_binding_fields(&fields, &field_idents, &krate);
-                        let validate_body = validate_binding_fields(&fields, &field_idents, &krate)?;
-                        let vconstraint_checks =
-                            variant_constraint_tokens(&variant_constraints, &krate)?;
-
+                    VariantFieldsKind::Named => {
+                        let field_idents = &cv.field_idents;
+                        let norm_body = normalize_binding_fields(&cv.fields, field_idents, &krate);
                         norm_arms.push(quote! {
                             Self::#vname { #(ref mut #field_idents),* } => {
                                 #norm_body
                             }
                         });
-                        validate_arms.push(quote! {
-                            Self::#vname { #(ref #field_idents),* } => {
-                                #validate_body
-                                #vconstraint_checks
-                            }
-                        });
 
-                        let field_schemas = field_schema_tokens(&fields, &krate)?;
-                        let mut invariants = field_invariant_tokens(&fields, &krate)?;
-                        invariants.extend(constraint_spec_tokens(&variant_constraints, &krate));
+                        let field_schemas = field_schema_tokens(&cv.fields, &scope_feats, &krate)?;
+                        let mut invariants = field_invariant_tokens(&cv.fields, &scope_feats, &krate)?;
+                        invariants.extend(constraint_spec_tokens(&cv.constraints, &scope_feats, &krate));
 
                         if let Some(reply_path) = reply {
                             let reply_name = reply_short_name(&reply_path);
@@ -356,26 +721,18 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             });
                         }
                     }
-                    Fields::Unnamed(unnamed) => {
-                        let fields = collect_unnamed_fields(unnamed)?;
-                        let field_idents: Vec<_> = (0..fields.len())
-                            .map(|i| format_ident!("__f{i}"))
-                            .collect();
-                        let norm_body = normalize_binding_fields(&fields, &field_idents, &krate);
-                        let validate_body =
-                            validate_binding_fields(&fields, &field_idents, &krate)?;
+                    VariantFieldsKind::Unnamed => {
+                        let field_idents = &cv.field_idents;
+                        let norm_body = normalize_binding_fields(&cv.fields, field_idents, &krate);
                         norm_arms.push(quote! {
                             Self::#vname(#(ref mut #field_idents),*) => {
                                 #norm_body
                             }
                         });
-                        validate_arms.push(quote! {
-                            Self::#vname(#(ref #field_idents),*) => {
-                                #validate_body
-                            }
-                        });
-                        let field_schemas = field_schema_tokens(&fields, &krate)?;
-                        let invariants = field_invariant_tokens(&fields, &krate)?;
+
+                        let field_schemas = field_schema_tokens(&cv.fields, &scope_feats, &krate)?;
+                        let mut invariants = field_invariant_tokens(&cv.fields, &scope_feats, &krate)?;
+                        invariants.extend(constraint_spec_tokens(&cv.constraints, &scope_feats, &krate));
                         if let Some(reply_path) = reply {
                             let reply_name = reply_short_name(&reply_path);
                             reply_assertions.push(reply_assert_tokens(&reply_path, &krate));
@@ -408,8 +765,124 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                 }
             }
 
-            let constraint_checks = constraint_tokens(&constraints, &krate)?;
-            let enum_constraint_specs = constraint_spec_tokens(&constraints, &krate);
+            let build_validate_arms = |scope: Option<(&str, &TokenStream)>| -> Result<Vec<TokenStream>> {
+                let mut arms = Vec::new();
+                for cv in &compiled_variants {
+                    let vname = &cv.vname;
+                    let field_idents = &cv.field_idents;
+                    match cv.kind {
+                        VariantFieldsKind::Unit => {
+                            let vc = variant_constraint_tokens(&cv.constraints, scope.map(|(s, _)| s), &krate)?;
+                            arms.push(quote! { Self::#vname => { #vc } });
+                        }
+                        VariantFieldsKind::Named => {
+                            let vb = validate_binding_fields_for_scope(&cv.fields, field_idents, scope, &krate)?;
+                            let vc = variant_constraint_tokens(&cv.constraints, scope.map(|(s, _)| s), &krate)?;
+                            arms.push(quote! {
+                                Self::#vname { #(ref #field_idents),* } => {
+                                    #vb
+                                    #vc
+                                }
+                            });
+                        }
+                        VariantFieldsKind::Unnamed => {
+                            let vb = validate_binding_fields_for_scope(&cv.fields, field_idents, scope, &krate)?;
+                            let vc = variant_constraint_tokens(&cv.constraints, scope.map(|(s, _)| s), &krate)?;
+                            arms.push(quote! {
+                                Self::#vname(#(ref #field_idents),*) => {
+                                    #vb
+                                    #vc
+                                }
+                            });
+                        }
+                    }
+                }
+                Ok(arms)
+            };
+
+            let validate_arms = build_validate_arms(None)?;
+            let constraint_checks = constraint_tokens(&constraints, None, &krate)?;
+
+            let custom_zsts: Vec<_> = scopes
+                .iter()
+                .filter_map(|s| {
+                    let zst = s.generated_zst.as_ref()?;
+                    let cfg = cfg_attr_for_feature(s.feature.as_deref());
+                    Some(quote! {
+                        #cfg
+                        #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::marker::Copy, ::core::default::Default, ::core::cmp::PartialEq, ::core::cmp::Eq)]
+                        pub struct #zst;
+                    })
+                })
+                .collect();
+
+            let mut scoped_impls = Vec::new();
+            for sc in &scopes {
+                let scope_ty = &sc.ty;
+                let cfg = cfg_attr_for_feature(sc.feature.as_deref());
+                let arms = build_validate_arms(Some((&sc.name, scope_ty)))?;
+                let cc = constraint_tokens(&constraints, Some(&sc.name), &krate)?;
+                scoped_impls.push(quote! {
+                    #cfg
+                    impl #impl_generics #krate::ScopedValidate<#scope_ty> for #name #ty_generics #where_clause {
+                        fn validate_scoped_with(
+                            &self,
+                            ctx: &#krate::ValidationContext,
+                        ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
+                            let mut __issues = ::std::vec::Vec::new();
+                            match self {
+                                #(#arms),*
+                            }
+                            #cc
+                            if __issues.is_empty() {
+                                ::core::result::Result::Ok(())
+                            } else {
+                                ::core::result::Result::Err(__issues)
+                            }
+                        }
+                    }
+                });
+            }
+
+            let enum_variant_inputs: Vec<EnumVariantAsyncInput<'_>> = compiled_variants
+                .iter()
+                .map(|cv| EnumVariantAsyncInput {
+                    vname: &cv.vname,
+                    is_unit: matches!(cv.kind, VariantFieldsKind::Unit),
+                    is_named: matches!(cv.kind, VariantFieldsKind::Named),
+                    fields: &cv.fields,
+                    field_idents: &cv.field_idents,
+                    constraints: &cv.constraints,
+                })
+                .collect();
+
+            let mut async_impls = Vec::new();
+            async_impls.push(enum_async_impl(
+                name,
+                generics,
+                &enum_variant_inputs,
+                &constraints,
+                None,
+                quote! { () },
+                opts.unscoped_resolver.as_deref(),
+                None,
+                &krate,
+            )?);
+            for sc in &scopes {
+                async_impls.push(enum_async_impl(
+                    name,
+                    generics,
+                    &enum_variant_inputs,
+                    &constraints,
+                    Some(&sc.name),
+                    sc.ty.clone(),
+                    sc.resolver.as_deref(),
+                    sc.feature.as_deref(),
+                    &krate,
+                )?);
+            }
+
+            let enum_constraint_specs = constraint_spec_tokens(&constraints, &scope_feats, &krate);
             let tag_expr = match &container_serde.tag {
                 Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
                 None => quote! { ::core::option::Option::None },
@@ -452,6 +925,7 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
 
             Ok(quote! {
                 #(#reply_assertions)*
+                #(#custom_zsts)*
 
                 impl #impl_generics #krate::Normalize for #name #ty_generics #where_clause {
                     fn normalize(&mut self) {
@@ -479,6 +953,9 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                     }
                 }
 
+                #(#scoped_impls)*
+                #(#async_impls)*
+
                 impl #impl_generics #krate::DescribeModel for #name #ty_generics #where_clause {
                     fn model_schema() -> #krate::ModelSchema {
                         #schema
@@ -490,6 +967,7 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct FieldInfo {
     pub ident: Option<Ident>,
     pub wire_name: String,
@@ -573,6 +1051,27 @@ pub(crate) enum Check {
         code: String,
         reason: String,
     },
+    Scoped {
+        scope: String,
+        checks: Vec<Check>,
+    },
+    Resolve {
+        method: Ident,
+        code: String,
+        reason: String,
+        always: bool,
+    },
+    AsyncWith {
+        func: Box<Expr>,
+        code: String,
+        reason: String,
+        always: bool,
+    },
+    AsyncRule {
+        path: Path,
+        always: bool,
+    },
+    AsyncNested,
 }
 
 #[derive(Clone)]
@@ -581,11 +1080,21 @@ pub(crate) enum PhoneLocale {
     Field(Ident),
 }
 
+#[derive(Clone)]
+enum AsyncConstraintKind {
+    With(Expr),
+    Resolve(Ident),
+}
+
+#[derive(Clone)]
 struct Constraint {
     expr: Expr,
     code: String,
     field: String,
     reason: String,
+    scope: Option<String>,
+    async_kind: Option<AsyncConstraintKind>,
+    always: bool,
 }
 
 fn collect_fields(fields: &Fields, container_rename: RenameRule) -> Result<Vec<FieldInfo>> {
@@ -785,6 +1294,7 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
         }
         Meta::List(list) if list.path.is_ident("each") => {
             let (norms, checks) = parse_pipeline_items(&list.tokens)?;
+            reject_async_or_scoped(&checks, list.span(), "each(...)")?;
             Ok(Check::Each { norms, checks })
         }
         Meta::List(list) if list.path.is_ident("keys") => {
@@ -792,10 +1302,12 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
             if !norms.is_empty() {
                 return Err(Error::new(list.span(), "keys(...) cannot contain norm(...)"));
             }
+            reject_async_or_scoped(&checks, list.span(), "keys(...)")?;
             Ok(Check::Keys { checks })
         }
         Meta::List(list) if list.path.is_ident("values") => {
             let (norms, checks) = parse_pipeline_items(&list.tokens)?;
+            reject_async_or_scoped(&checks, list.span(), "values(...)")?;
             Ok(Check::Values { norms, checks })
         }
         Meta::List(list) if list.path.is_ident("any") => {
@@ -807,11 +1319,14 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
             if branches.is_empty() {
                 return Err(Error::new(list.span(), "any(...) needs at least one check"));
             }
+            reject_async_or_scoped(&branches, list.span(), "any(...)")?;
             Ok(Check::Any(branches))
         }
         Meta::List(list) if list.path.is_ident("not") => {
             let inner: Meta = parse2(list.tokens.clone())?;
-            Ok(Check::Not(Box::new(parse_one_check(inner)?)))
+            let parsed = parse_one_check(inner)?;
+            reject_async_or_scoped(std::slice::from_ref(&parsed), list.span(), "not(...)")?;
+            Ok(Check::Not(Box::new(parsed)))
         }
         Meta::List(list) if list.path.is_ident("bool") => {
             let inner = list.tokens.to_string();
@@ -850,8 +1365,262 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
         }),
         Meta::List(list) if list.path.is_ident("with") => parse_with_check(&list, &list.tokens),
         Meta::List(list) if list.path.is_ident("refine") => parse_with_check(&list, &list.tokens),
+        Meta::Path(path) if path.is_ident("async_nested") => Ok(Check::AsyncNested),
+        Meta::NameValue(nv) if nv.path.is_ident("async_rule") => {
+            let Expr::Path(path) = &nv.value else {
+                return Err(Error::new_spanned(&nv.value, "async_rule expects a path"));
+            };
+            Ok(Check::AsyncRule {
+                path: path.path.clone(),
+                always: false,
+            })
+        }
+        Meta::List(list) if list.path.is_ident("async_rule") => {
+            parse_async_rule_check(&list, &list.tokens)
+        }
+        Meta::List(list) if list.path.is_ident("resolve") => {
+            parse_resolve_check(&list, &list.tokens)
+        }
+        Meta::List(list) if list.path.is_ident("async_with") => {
+            parse_async_with_check(&list, &list.tokens)
+        }
+        Meta::List(list) if list.path.is_ident("server") || list.path.is_ident("client") => {
+            let scope = list.path.get_ident().unwrap().to_string();
+            let metas = parse_metas(list.tokens.clone())?;
+            let mut checks = Vec::new();
+            for m in metas {
+                let c = parse_one_check(m)?;
+                if matches!(c, Check::Scoped { .. } | Check::AsyncNested) {
+                    return Err(Error::new_spanned(
+                        list,
+                        "cannot nest scope(...) or async_nested inside a scoped check",
+                    ));
+                }
+                checks.push(c);
+            }
+            Ok(Check::Scoped { scope, checks })
+        }
+        Meta::List(list) if list.path.is_ident("scope") => parse_scoped_check(&list),
         other => Err(Error::new_spanned(other, "unknown check")),
     }
+}
+
+fn is_async_check(c: &Check) -> bool {
+    match c {
+        Check::Resolve { .. }
+        | Check::AsyncWith { .. }
+        | Check::AsyncRule { .. }
+        | Check::AsyncNested => true,
+        Check::Scoped { checks, .. } => checks.iter().any(is_async_check),
+        _ => false,
+    }
+}
+
+fn reject_async_or_scoped(checks: &[Check], span: proc_macro2::Span, ctx_name: &str) -> Result<()> {
+    for c in checks {
+        if is_async_check(c) || matches!(c, Check::Scoped { .. }) {
+            return Err(Error::new(
+                span,
+                format!("async or scoped checks are not supported inside {ctx_name}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn parse_scoped_check(list: &syn::MetaList) -> Result<Check> {
+    list.parse_args_with(|input: syn::parse::ParseStream<'_>| {
+        let scope_ident: Ident = input.parse()?;
+        input.parse::<syn::Token![,]>()?;
+        let metas = syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated(input)?;
+        let mut checks = Vec::new();
+        for m in metas {
+            let c = parse_one_check(m)?;
+            if matches!(c, Check::Scoped { .. } | Check::AsyncNested) {
+                return Err(Error::new_spanned(
+                    list,
+                    "cannot nest scope(...) or async_nested inside scope(...)",
+                ));
+            }
+            checks.push(c);
+        }
+        Ok(Check::Scoped {
+            scope: scope_ident.to_string(),
+            checks,
+        })
+    })
+}
+
+fn parse_bool_lit(expr: &Expr) -> Result<bool> {
+    match expr {
+        Expr::Lit(syn::ExprLit {
+            lit: Lit::Bool(b), ..
+        }) => Ok(b.value()),
+        _ => Err(Error::new_spanned(expr, "expected boolean literal")),
+    }
+}
+
+fn parse_resolve_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check> {
+    let exprs = parse_exprs(tokens.clone())?;
+    let mut target: Option<Path> = None;
+    let mut code = "ASYNC_CHECK_FAILED".to_string();
+    let mut reason = "async check failed".to_string();
+    let mut always = false;
+    for (idx, item) in exprs.into_iter().enumerate() {
+        if idx == 0 {
+            let Expr::Path(p) = item else {
+                return Err(Error::new_spanned(
+                    item,
+                    "resolve(...) expects a method identifier or scope::method",
+                ));
+            };
+            target = Some(p.path);
+            continue;
+        }
+        if let Expr::Assign(assign) = item {
+            let key = match &*assign.left {
+                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                _ => None,
+            };
+            match key.as_deref() {
+                Some("code") => {
+                    code = lit_str(&assign.right).ok_or_else(|| {
+                        Error::new_spanned(&assign.right, "expected string literal")
+                    })?;
+                }
+                Some("reason") => {
+                    reason = lit_str(&assign.right).ok_or_else(|| {
+                        Error::new_spanned(&assign.right, "expected string literal")
+                    })?;
+                }
+                Some("always") => {
+                    always = parse_bool_lit(&assign.right)?;
+                }
+                Some(other) => {
+                    return Err(Error::new_spanned(
+                        assign,
+                        format!("unknown resolve key {other}"),
+                    ))
+                }
+                None => return Err(Error::new_spanned(assign.left, "expected code/reason/always")),
+            }
+        } else {
+            return Err(Error::new_spanned(
+                item,
+                "expected code = ..., reason = ..., or always = ...",
+            ));
+        }
+    }
+    let path = target.ok_or_else(|| Error::new_spanned(list, "resolve(...) needs a method"))?;
+    match path.segments.len() {
+        1 => Ok(Check::Resolve {
+            method: path.segments[0].ident.clone(),
+            code,
+            reason,
+            always,
+        }),
+        2 => {
+            let scope = path.segments[0].ident.to_string();
+            let method = path.segments[1].ident.clone();
+            Ok(Check::Scoped {
+                scope,
+                checks: vec![Check::Resolve {
+                    method,
+                    code,
+                    reason,
+                    always,
+                }],
+            })
+        }
+        _ => Err(Error::new_spanned(
+            path,
+            "resolve(...) expects `method` or `scope::method`",
+        )),
+    }
+}
+
+fn parse_async_with_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check> {
+    let exprs = parse_exprs(tokens.clone())?;
+    let mut func: Option<Expr> = None;
+    let mut code = "ASYNC_CHECK_FAILED".to_string();
+    let mut reason = "async check failed".to_string();
+    let mut always = false;
+    for (idx, item) in exprs.into_iter().enumerate() {
+        if idx == 0 {
+            func = Some(item);
+            continue;
+        }
+        if let Expr::Assign(assign) = item {
+            let key = match &*assign.left {
+                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                _ => None,
+            };
+            match key.as_deref() {
+                Some("code") => {
+                    code = lit_str(&assign.right).ok_or_else(|| {
+                        Error::new_spanned(&assign.right, "expected string literal")
+                    })?;
+                }
+                Some("reason") => {
+                    reason = lit_str(&assign.right).ok_or_else(|| {
+                        Error::new_spanned(&assign.right, "expected string literal")
+                    })?;
+                }
+                Some("always") => {
+                    always = parse_bool_lit(&assign.right)?;
+                }
+                Some(other) => {
+                    return Err(Error::new_spanned(
+                        assign,
+                        format!("unknown async_with key {other}"),
+                    ))
+                }
+                None => return Err(Error::new_spanned(assign.left, "expected code/reason/always")),
+            }
+        } else {
+            return Err(Error::new_spanned(
+                item,
+                "expected code = ..., reason = ..., or always = ...",
+            ));
+        }
+    }
+    let func = func.ok_or_else(|| Error::new_spanned(list, "async_with(...) needs a function"))?;
+    Ok(Check::AsyncWith {
+        func: Box::new(func),
+        code,
+        reason,
+        always,
+    })
+}
+
+fn parse_async_rule_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check> {
+    let exprs = parse_exprs(tokens.clone())?;
+    let mut rule_path: Option<Path> = None;
+    let mut always = false;
+    for (idx, item) in exprs.into_iter().enumerate() {
+        if idx == 0 {
+            let Expr::Path(p) = item else {
+                return Err(Error::new_spanned(item, "async_rule(...) expects a path"));
+            };
+            rule_path = Some(p.path);
+            continue;
+        }
+        if let Expr::Assign(assign) = item {
+            let key = match &*assign.left {
+                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                _ => None,
+            };
+            if key.as_deref() == Some("always") {
+                always = parse_bool_lit(&assign.right)?;
+            } else {
+                return Err(Error::new_spanned(assign, "async_rule(...) only accepts always = true|false"));
+            }
+        } else {
+            return Err(Error::new_spanned(item, "expected always = true|false"));
+        }
+    }
+    let path = rule_path.ok_or_else(|| Error::new_spanned(list, "async_rule(...) needs a path"))?;
+    Ok(Check::AsyncRule { path, always })
 }
 
 pub(crate) fn parse_pipeline_items(tokens: &TokenStream) -> Result<(Vec<Norm>, Vec<Check>)> {
@@ -1009,9 +1778,12 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
         }
         let tokens = attr.meta.require_list()?.tokens.clone();
         let mut expr: Option<Expr> = None;
+        let mut async_kind: Option<AsyncConstraintKind> = None;
         let mut code = "CONSTRAINT".to_string();
         let mut field = "body".to_string();
         let mut reason = "constraint failed".to_string();
+        let mut scope: Option<String> = None;
+        let mut always = false;
 
         let punct = parse_exprs(tokens)?;
         for (index, item) in punct.into_iter().enumerate() {
@@ -1026,6 +1798,46 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
                         }
                     }
                 }
+                if let Expr::Call(call) = &item {
+                    if let Expr::Path(func_path) = &*call.func {
+                        if func_path.path.is_ident("async_with") && call.args.len() == 1 {
+                            let fn_expr = call.args.first().unwrap().clone();
+                            expr = Some(fn_expr.clone());
+                            async_kind = Some(AsyncConstraintKind::With(fn_expr));
+                            continue;
+                        }
+                        if func_path.path.is_ident("resolve") && call.args.len() == 1 {
+                            let arg = call.args.first().unwrap();
+                            let Expr::Path(m_path) = arg else {
+                                return Err(Error::new_spanned(
+                                    arg,
+                                    "resolve(...) expects method or scope::method",
+                                ));
+                            };
+                            match m_path.path.segments.len() {
+                                1 => {
+                                    let method = m_path.path.segments[0].ident.clone();
+                                    expr = Some(arg.clone());
+                                    async_kind = Some(AsyncConstraintKind::Resolve(method));
+                                    continue;
+                                }
+                                2 => {
+                                    scope = Some(m_path.path.segments[0].ident.to_string());
+                                    let method = m_path.path.segments[1].ident.clone();
+                                    expr = Some(arg.clone());
+                                    async_kind = Some(AsyncConstraintKind::Resolve(method));
+                                    continue;
+                                }
+                                _ => {
+                                    return Err(Error::new_spanned(
+                                        arg,
+                                        "resolve(...) expects method or scope::method",
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
                 expr = Some(item);
                 continue;
             }
@@ -1036,14 +1848,30 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
                         _ => None,
                     };
                     let Some(key) = key else {
-                        return Err(Error::new_spanned(assign.left, "expected code/field/reason"));
+                        return Err(Error::new_spanned(assign.left, "expected code/field/reason/scope/always"));
                     };
-                    let value = lit_str(&assign.right)
-                        .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?;
                     match key.as_str() {
-                        "code" => code = value,
-                        "field" => field = value,
-                        "reason" => reason = value,
+                        "code" => {
+                            code = lit_str(&assign.right)
+                                .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?;
+                        }
+                        "field" => {
+                            field = lit_str(&assign.right)
+                                .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?;
+                        }
+                        "reason" => {
+                            reason = lit_str(&assign.right)
+                                .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?;
+                        }
+                        "scope" => {
+                            scope = Some(
+                                lit_str(&assign.right)
+                                    .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?,
+                            );
+                        }
+                        "always" => {
+                            always = parse_bool_lit(&assign.right)?;
+                        }
                         other => {
                             return Err(Error::new_spanned(
                                 assign,
@@ -1053,7 +1881,7 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
                     }
                 }
                 other => {
-                    return Err(Error::new_spanned(other, "expected code/field/reason assign"));
+                    return Err(Error::new_spanned(other, "expected code/field/reason/scope/always assign"));
                 }
             }
         }
@@ -1063,6 +1891,9 @@ fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
             code,
             field,
             reason,
+            scope,
+            async_kind,
+            always,
         });
     }
     Ok(out)
@@ -1321,54 +2152,156 @@ fn norm_one_stmt(
     }
 }
 
-fn validate_fields(fields: &[FieldInfo], constraints: &[Constraint], krate: &Path) -> Result<TokenStream> {
+fn validate_fields_for_scope(
+    fields: &[FieldInfo],
+    constraints: &[Constraint],
+    scope: Option<(&str, &TokenStream)>,
+    krate: &Path,
+) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for field in fields {
         let Some(ident) = &field.ident else { continue };
-        stmts.push(validate_value(
+        stmts.push(validate_value_for_scope(
             quote! { self.#ident },
             &field.wire_name,
             is_option(&field.ty),
             &field.checks,
             Some(quote! { self }),
             false,
+            scope,
             krate,
         )?);
     }
-    let constraint_checks = constraint_tokens(constraints, krate)?;
+    let constraint_checks = constraint_tokens(constraints, scope.map(|(s, _)| s), krate)?;
     Ok(quote! {
         #(#stmts)*
         #constraint_checks
     })
 }
 
-fn validate_binding_fields(
+fn validate_binding_fields_for_scope(
     fields: &[FieldInfo],
     idents: &[Ident],
+    scope: Option<(&str, &TokenStream)>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for (field, ident) in fields.iter().zip(idents) {
-        stmts.push(validate_value(
+        stmts.push(validate_value_for_scope(
             quote! { #ident },
             &field.wire_name,
             is_option(&field.ty),
             &field.checks,
             None,
             true,
+            scope,
             krate,
         )?);
     }
     Ok(quote! { #(#stmts)* })
 }
 
-pub(crate) fn validate_value(
+fn sync_checks_for_scope<'a>(checks: &'a [Check], scope_name: Option<&str>) -> Vec<&'a Check> {
+    let mut out = Vec::new();
+    for c in checks {
+        match c {
+            Check::Scoped { scope, checks: inner } => {
+                if scope_name == Some(scope.as_str()) {
+                    for ic in inner {
+                        if !is_async_check(ic) {
+                            out.push(ic);
+                        }
+                    }
+                }
+            }
+            other if !is_async_check(other) => out.push(other),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn async_checks_for_scope<'a>(checks: &'a [Check], scope_name: Option<&str>) -> Vec<&'a Check> {
+    let mut out = Vec::new();
+    for c in checks {
+        match c {
+            Check::Scoped { scope, checks: inner } => {
+                if scope_name == Some(scope.as_str()) {
+                    for ic in inner {
+                        if matches!(
+                            ic,
+                            Check::Resolve { .. } | Check::AsyncWith { .. } | Check::AsyncRule { .. }
+                        ) {
+                            out.push(ic);
+                        }
+                    }
+                }
+            }
+            Check::Resolve { .. } | Check::AsyncWith { .. } | Check::AsyncRule { .. }
+                if scope_name.is_none() =>
+            {
+                out.push(c);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn has_async_nested_check(checks: &[Check]) -> bool {
+    checks.iter().any(|c| matches!(c, Check::AsyncNested))
+}
+
+fn validate_resolver_requirements(
+    model_name: &Ident,
+    opts: &PactumContainerOpts,
+    scopes: &[ResolvedScope],
+    fields_groups: &[&[FieldInfo]],
+    constraints_groups: &[&[Constraint]],
+) -> Result<()> {
+    let has_direct_for = |target: Option<&str>| -> bool {
+        let field_hit = fields_groups.iter().any(|fields| {
+            fields
+                .iter()
+                .any(|f| !async_checks_for_scope(&f.checks, target).is_empty())
+        });
+        let constraint_hit = constraints_groups.iter().any(|cs| {
+            cs.iter()
+                .any(|c| c.async_kind.is_some() && c.scope.as_deref() == target)
+        });
+        field_hit || constraint_hit
+    };
+
+    if has_direct_for(None) && opts.unscoped_resolver.is_none() {
+        return Err(Error::new(
+            model_name.span(),
+            "async checks require #[pactum(resolver = MyResolver)] on the struct or enum",
+        ));
+    }
+
+    for sc in scopes {
+        if has_direct_for(Some(&sc.name)) && sc.resolver.is_none() {
+            return Err(Error::new(
+                model_name.span(),
+                format!(
+                    "async checks in scope `{}` require #[pactum(scope({}, resolver = MyResolver))] on the struct or enum",
+                    sc.name, sc.name
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_value_for_scope(
     owned_access: TokenStream,
     field_name: &str,
     is_opt: bool,
     checks: &[Check],
     self_access: Option<TokenStream>,
     already_ref: bool,
+    scope: Option<(&str, &TokenStream)>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
@@ -1377,15 +2310,18 @@ pub(crate) fn validate_value(
     } else {
         quote! { &(#owned_access) }
     };
-    for check in checks {
+    let filtered = sync_checks_for_scope(checks, scope.map(|(s, _)| s));
+    let scope_ty = scope.map(|(_, ty)| ty);
+    for check in filtered {
         if is_opt && !matches!(check, Check::Nested) {
             let inner = quote! { __v };
-            let check_stmt = check_tokens(
+            let check_stmt = check_tokens_with_scope(
                 check,
                 quote! { #field_name },
                 &inner,
                 self_access.as_ref(),
                 quote! { __issues },
+                scope_ty,
                 krate,
             )?;
             if already_ref {
@@ -1402,22 +2338,24 @@ pub(crate) fn validate_value(
                 });
             }
         } else if is_opt && matches!(check, Check::Nested) {
-            let check_stmt = check_tokens(
+            let check_stmt = check_tokens_with_scope(
                 check,
                 quote! { #field_name },
                 &quote! { #owned_access },
                 self_access.as_ref(),
                 quote! { __issues },
+                scope_ty,
                 krate,
             )?;
             stmts.push(check_stmt);
         } else {
-            let check_stmt = check_tokens(
+            let check_stmt = check_tokens_with_scope(
                 check,
                 quote! { #field_name },
                 &place,
                 self_access.as_ref(),
                 quote! { __issues },
+                scope_ty,
                 krate,
             )?;
             stmts.push(check_stmt);
@@ -1432,6 +2370,18 @@ pub(crate) fn check_tokens(
     access: &TokenStream,
     self_access: Option<&TokenStream>,
     sink: TokenStream,
+    krate: &Path,
+) -> Result<TokenStream> {
+    check_tokens_with_scope(check, field_expr, access, self_access, sink, None, krate)
+}
+
+fn check_tokens_with_scope(
+    check: &Check,
+    field_expr: TokenStream,
+    access: &TokenStream,
+    self_access: Option<&TokenStream>,
+    sink: TokenStream,
+    scope_ty: Option<&TokenStream>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let push = quote! {
@@ -1714,14 +2664,25 @@ pub(crate) fn check_tokens(
                 }
             }
         }
-        Check::Nested => quote! {
-            {
-                #[allow(unused_imports)]
-                use #krate::Validate as _;
-                if let ::core::result::Result::Err(__inner) = (#access).validate_with(ctx) {
-                    #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+        Check::Nested => match scope_ty {
+            Some(st) => quote! {
+                {
+                    if let ::core::result::Result::Err(__inner) =
+                        <_ as #krate::ScopedValidate<#st>>::validate_scoped_with(#access, ctx)
+                    {
+                        #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+                    }
                 }
-            }
+            },
+            None => quote! {
+                {
+                    #[allow(unused_imports)]
+                    use #krate::Validate as _;
+                    if let ::core::result::Result::Err(__inner) = (#access).validate_with(ctx) {
+                        #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+                    }
+                }
+            },
         },
         Check::BoolIsTrue => quote! {
             let __r = #krate::bool_is_true(#field_expr, *#access);
@@ -1741,12 +2702,36 @@ pub(crate) fn check_tokens(
                 #sink.extend(#krate::CheckOutcome::into_issues(__out, #field_expr, #code, #reason));
             }
         },
+        Check::Scoped { .. }
+        | Check::Resolve { .. }
+        | Check::AsyncWith { .. }
+        | Check::AsyncRule { .. }
+        | Check::AsyncNested => {
+            return Err(Error::new(
+                proc_macro2::Span::call_site(),
+                "async or scoped checks are not supported in define_rule!",
+            ));
+        }
     })
 }
 
-fn constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result<TokenStream> {
+fn constraint_matches_scope(c: &Constraint, scope_name: Option<&str>) -> bool {
+    match &c.scope {
+        None => true,
+        Some(s) => scope_name == Some(s.as_str()),
+    }
+}
+
+fn constraint_tokens(
+    constraints: &[Constraint],
+    scope_name: Option<&str>,
+    krate: &Path,
+) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for c in constraints {
+        if c.async_kind.is_some() || !constraint_matches_scope(c, scope_name) {
+            continue;
+        }
         let expr = &c.expr;
         let code = &c.code;
         let field = &c.field;
@@ -1760,9 +2745,16 @@ fn constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result<TokenSt
     Ok(quote! { #(#stmts)* })
 }
 
-fn variant_constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result<TokenStream> {
+fn variant_constraint_tokens(
+    constraints: &[Constraint],
+    scope_name: Option<&str>,
+    krate: &Path,
+) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for c in constraints {
+        if c.async_kind.is_some() || !constraint_matches_scope(c, scope_name) {
+            continue;
+        }
         let mut expr = c.expr.clone();
         replace_self_fields(&mut expr);
         let code = &c.code;
@@ -1775,6 +2767,496 @@ fn variant_constraint_tokens(constraints: &[Constraint], krate: &Path) -> Result
         });
     }
     Ok(quote! { #(#stmts)* })
+}
+
+struct EnumVariantAsyncInput<'a> {
+    vname: &'a Ident,
+    is_unit: bool,
+    is_named: bool,
+    fields: &'a [FieldInfo],
+    field_idents: &'a [Ident],
+    constraints: &'a [Constraint],
+}
+
+fn is_copy_scalar(ty: &Type) -> bool {
+    let inner = unwrap_option_type(ty);
+    matches!(
+        inner,
+        Type::Path(p) if p.path.segments.last().is_some_and(|s| matches!(
+            s.ident.to_string().as_str(),
+            "bool" | "char" | "i8" | "i16" | "i32" | "i64" | "i128" | "isize"
+                | "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "f32" | "f64"
+        ))
+    )
+}
+
+fn unwrap_option_type(ty: &Type) -> &Type {
+    if let Type::Path(p) = ty {
+        if let Some(last) = p.path.segments.last() {
+            if last.ident == "Option" {
+                if let syn::PathArguments::AngleBracketed(args) = &last.arguments {
+                    if let Some(syn::GenericArgument::Type(inner)) = args.args.first() {
+                        return inner;
+                    }
+                }
+            }
+        }
+    }
+    ty
+}
+
+fn build_async_generics(
+    generics: &syn::Generics,
+    resolver_bounds: Option<&[syn::TypeParamBound]>,
+    nested_field_types: &[Type],
+    scope_ty: &TokenStream,
+    krate: &Path,
+) -> syn::Generics {
+    let mut async_generics = generics.clone();
+    let r_param: syn::GenericParam = if let Some(bounds) = resolver_bounds {
+        syn::parse_quote!(__PactumR: #(#bounds)+* + ?::core::marker::Sized + ::core::marker::Sync)
+    } else {
+        syn::parse_quote!(__PactumR: ?::core::marker::Sized + ::core::marker::Sync)
+    };
+    async_generics.params.push(r_param);
+    if !generics.params.is_empty() || !nested_field_types.is_empty() {
+        let wc = async_generics.make_where_clause();
+        if !generics.params.is_empty() {
+            wc.predicates
+                .push(syn::parse_quote!(Self: ::core::marker::Sync));
+        }
+        for ty in nested_field_types {
+            wc.predicates.push(syn::parse_quote!(
+                #ty: #krate::AsyncValidate<__PactumR, #scope_ty> + ::core::marker::Sync
+            ));
+        }
+    }
+    async_generics
+}
+
+fn field_async_stmts(
+    field: &FieldInfo,
+    access: TokenStream,
+    already_ref: bool,
+    scope_name: Option<&str>,
+    scope_ty: &TokenStream,
+    krate: &Path,
+) -> TokenStream {
+    let wire_name = &field.wire_name;
+    let is_opt = is_option(&field.ty);
+    let scalar = is_copy_scalar(&field.ty);
+    let mut stmts = Vec::new();
+
+    for check in async_checks_for_scope(&field.checks, scope_name) {
+        let (always, call_fn_body) = match check {
+            Check::Resolve {
+                method,
+                code,
+                reason,
+                always,
+            } => {
+                let arg_expr = if is_opt {
+                    if scalar { quote! { *__v } } else { quote! { __v } }
+                } else if already_ref {
+                    if scalar { quote! { *#access } } else { quote! { #access } }
+                } else if scalar {
+                    quote! { #access }
+                } else {
+                    quote! { &#access }
+                };
+                (
+                    *always,
+                    quote! {
+                        let __out = resolver.#method(#arg_expr).await;
+                        match #krate::AsyncCheckOutcome::into_async_result(__out, #wire_name, #code, #reason) {
+                            #krate::AsyncCheckResult::Issues(__errs) => __issues.extend(__errs),
+                            #krate::AsyncCheckResult::Host(__herr) => {
+                                return ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr));
+                            }
+                        }
+                    },
+                )
+            }
+            Check::AsyncWith {
+                func,
+                code,
+                reason,
+                always,
+            } => {
+                let arg_expr = if is_opt {
+                    quote! { __v }
+                } else if already_ref {
+                    quote! { #access }
+                } else {
+                    quote! { &#access }
+                };
+                (
+                    *always,
+                    quote! {
+                        let __out = (#func)(#arg_expr, resolver).await;
+                        match #krate::AsyncCheckOutcome::into_async_result(__out, #wire_name, #code, #reason) {
+                            #krate::AsyncCheckResult::Issues(__errs) => __issues.extend(__errs),
+                            #krate::AsyncCheckResult::Host(__herr) => {
+                                return ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr));
+                            }
+                        }
+                    },
+                )
+            }
+            Check::AsyncRule { path, always } => {
+                let async_fn = companion_path(path, "pactum_async_check");
+                let arg_expr = if is_opt {
+                    quote! { __v }
+                } else if already_ref {
+                    quote! { #access }
+                } else {
+                    quote! { &#access }
+                };
+                (
+                    *always,
+                    quote! {
+                        match #async_fn(#wire_name, #arg_expr, ctx, resolver).await {
+                            ::core::result::Result::Ok(()) => {}
+                            ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr)) => {
+                                return ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr));
+                            }
+                            ::core::result::Result::Err(#krate::AsyncValidationError::Issues(__errs)) => {
+                                __issues.extend(__errs);
+                            }
+                        }
+                    },
+                )
+            }
+            _ => continue,
+        };
+
+        let guarded = if always {
+            call_fn_body
+        } else {
+            quote! {
+                if !__issues.iter().any(|__i| __i.field == #wire_name) {
+                    #call_fn_body
+                }
+            }
+        };
+
+        if is_opt {
+            let opt_src = if already_ref {
+                quote! { *#access }
+            } else {
+                quote! { #access }
+            };
+            stmts.push(quote! {
+                if let ::core::option::Option::Some(ref __v) = #opt_src {
+                    #guarded
+                }
+            });
+        } else {
+            stmts.push(guarded);
+        }
+    }
+
+    if has_async_nested_check(&field.checks) {
+        let nested_ref = if already_ref {
+            quote! { #access }
+        } else {
+            quote! { &#access }
+        };
+        stmts.push(quote! {
+            match #krate::AsyncValidate::<__PactumR, #scope_ty>::validate_async_with(#nested_ref, ctx, resolver).await {
+                ::core::result::Result::Ok(()) => {}
+                ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr)) => {
+                    return ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr));
+                }
+                ::core::result::Result::Err(#krate::AsyncValidationError::Issues(__inner)) => {
+                    for __pi in #krate::prefix_nested(#wire_name, __inner) {
+                        if !__issues.contains(&__pi) {
+                            __issues.push(__pi);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    quote! { #(#stmts)* }
+}
+
+fn async_constraint_stmts(
+    constraints: &[Constraint],
+    scope_name: Option<&str>,
+    krate: &Path,
+) -> TokenStream {
+    let mut stmts = Vec::new();
+    for c in constraints {
+        let Some(kind) = &c.async_kind else { continue };
+        if c.scope.as_deref() != scope_name {
+            continue;
+        }
+        let code = &c.code;
+        let field = &c.field;
+        let reason = &c.reason;
+        let call = match kind {
+            AsyncConstraintKind::With(fn_expr) => quote! { (#fn_expr)(self, resolver).await },
+            AsyncConstraintKind::Resolve(method) => quote! { resolver.#method(self).await },
+        };
+        let body = quote! {
+            let __out = #call;
+            match #krate::AsyncCheckOutcome::into_async_result(__out, #field, #code, #reason) {
+                #krate::AsyncCheckResult::Issues(__errs) => __issues.extend(__errs),
+                #krate::AsyncCheckResult::Host(__herr) => {
+                    return ::core::result::Result::Err(#krate::AsyncValidationError::Host(__herr));
+                }
+            }
+        };
+        if c.always {
+            stmts.push(body);
+        } else {
+            stmts.push(quote! {
+                if !__issues.iter().any(|__i| __i.field == #field) {
+                    #body
+                }
+            });
+        }
+    }
+    quote! { #(#stmts)* }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn struct_async_impl(
+    name: &Ident,
+    generics: &syn::Generics,
+    fields: &[FieldInfo],
+    constraints: &[Constraint],
+    scope_name: Option<&str>,
+    scope_ty: TokenStream,
+    resolver_bounds: Option<&[syn::TypeParamBound]>,
+    feature: Option<&str>,
+    krate: &Path,
+) -> Result<TokenStream> {
+    let cfg = cfg_attr_for_feature(feature);
+    let (_, ty_generics, _) = generics.split_for_impl();
+    let sync_call = match scope_name {
+        Some(_) => quote! { <Self as #krate::ScopedValidate<#scope_ty>>::validate_scoped_with(self, ctx) },
+        None => quote! { <Self as #krate::Validate>::validate_with(self, ctx) },
+    };
+
+    let has_direct_async = fields
+        .iter()
+        .any(|f| !async_checks_for_scope(&f.checks, scope_name).is_empty())
+        || constraints
+            .iter()
+            .any(|c| c.async_kind.is_some() && c.scope.as_deref() == scope_name);
+    let nested_field_types: Vec<Type> = fields
+        .iter()
+        .filter(|f| has_async_nested_check(&f.checks))
+        .map(|f| f.ty.clone())
+        .collect();
+
+    if !has_direct_async && nested_field_types.is_empty() {
+        let async_generics = build_async_generics(generics, None, &[], &scope_ty, krate);
+        let (async_impl_generics, _, async_where) = async_generics.split_for_impl();
+        return Ok(quote! {
+            #cfg
+            #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
+            #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+            impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
+                async fn validate_async_with(
+                    &self,
+                    ctx: &#krate::ValidationContext,
+                    _resolver: &__PactumR,
+                ) -> ::core::result::Result<(), #krate::AsyncValidationError> {
+                    #sync_call.map_err(#krate::AsyncValidationError::Issues)
+                }
+            }
+        });
+    }
+
+    let async_generics = build_async_generics(
+        generics,
+        resolver_bounds,
+        &nested_field_types,
+        &scope_ty,
+        krate,
+    );
+    let (async_impl_generics, _, async_where) = async_generics.split_for_impl();
+    let field_stmts: Vec<_> = fields
+        .iter()
+        .filter_map(|f| {
+            let ident = f.ident.as_ref()?;
+            Some(field_async_stmts(
+                f,
+                quote! { self.#ident },
+                false,
+                scope_name,
+                &scope_ty,
+                krate,
+            ))
+        })
+        .collect();
+    let c_stmts = async_constraint_stmts(constraints, scope_name, krate);
+
+    Ok(quote! {
+        #cfg
+        #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
+        #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+        impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
+            async fn validate_async_with(
+                &self,
+                ctx: &#krate::ValidationContext,
+                resolver: &__PactumR,
+            ) -> ::core::result::Result<(), #krate::AsyncValidationError> {
+                let mut __issues: ::std::vec::Vec<#krate::FieldIssue> = match #sync_call {
+                    ::core::result::Result::Ok(()) => ::std::vec::Vec::new(),
+                    ::core::result::Result::Err(__es) => __es,
+                };
+                #(#field_stmts)*
+                #c_stmts
+                if __issues.is_empty() {
+                    ::core::result::Result::Ok(())
+                } else {
+                    ::core::result::Result::Err(#krate::AsyncValidationError::Issues(__issues))
+                }
+            }
+        }
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn enum_async_impl(
+    name: &Ident,
+    generics: &syn::Generics,
+    variants: &[EnumVariantAsyncInput<'_>],
+    constraints: &[Constraint],
+    scope_name: Option<&str>,
+    scope_ty: TokenStream,
+    resolver_bounds: Option<&[syn::TypeParamBound]>,
+    feature: Option<&str>,
+    krate: &Path,
+) -> Result<TokenStream> {
+    let cfg = cfg_attr_for_feature(feature);
+    let (_, ty_generics, _) = generics.split_for_impl();
+    let sync_call = match scope_name {
+        Some(_) => quote! { <Self as #krate::ScopedValidate<#scope_ty>>::validate_scoped_with(self, ctx) },
+        None => quote! { <Self as #krate::Validate>::validate_with(self, ctx) },
+    };
+
+    let has_direct_async = variants.iter().any(|v| {
+        v.fields
+            .iter()
+            .any(|f| !async_checks_for_scope(&f.checks, scope_name).is_empty())
+            || v.constraints
+                .iter()
+                .any(|c| c.async_kind.is_some() && c.scope.as_deref() == scope_name)
+    }) || constraints
+        .iter()
+        .any(|c| c.async_kind.is_some() && c.scope.as_deref() == scope_name);
+
+    let mut nested_field_types: Vec<Type> = Vec::new();
+    for v in variants {
+        for f in v.fields {
+            if has_async_nested_check(&f.checks) {
+                nested_field_types.push(f.ty.clone());
+            }
+        }
+    }
+
+    if !has_direct_async && nested_field_types.is_empty() {
+        let async_generics = build_async_generics(generics, None, &[], &scope_ty, krate);
+        let (async_impl_generics, _, async_where) = async_generics.split_for_impl();
+        return Ok(quote! {
+            #cfg
+            #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
+            #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+            impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
+                async fn validate_async_with(
+                    &self,
+                    ctx: &#krate::ValidationContext,
+                    _resolver: &__PactumR,
+                ) -> ::core::result::Result<(), #krate::AsyncValidationError> {
+                    #sync_call.map_err(#krate::AsyncValidationError::Issues)
+                }
+            }
+        });
+    }
+
+    let async_generics = build_async_generics(
+        generics,
+        resolver_bounds,
+        &nested_field_types,
+        &scope_ty,
+        krate,
+    );
+    let (async_impl_generics, _, async_where) = async_generics.split_for_impl();
+
+    let mut arms = Vec::new();
+    for v in variants {
+        let vname = v.vname;
+        let idents = v.field_idents;
+        let f_stmts: Vec<_> = v
+            .fields
+            .iter()
+            .zip(idents.iter())
+            .map(|(f, ident)| {
+                field_async_stmts(
+                    f,
+                    quote! { #ident },
+                    true,
+                    scope_name,
+                    &scope_ty,
+                    krate,
+                )
+            })
+            .collect();
+        let vc_stmts = async_constraint_stmts(v.constraints, scope_name, krate);
+        if v.is_unit {
+            arms.push(quote! {
+                Self::#vname => { #vc_stmts }
+            });
+        } else if v.is_named {
+            arms.push(quote! {
+                Self::#vname { #(ref #idents),* } => {
+                    #(#f_stmts)*
+                    #vc_stmts
+                }
+            });
+        } else {
+            arms.push(quote! {
+                Self::#vname(#(ref #idents),*) => {
+                    #(#f_stmts)*
+                    #vc_stmts
+                }
+            });
+        }
+    }
+
+    let c_stmts = async_constraint_stmts(constraints, scope_name, krate);
+    Ok(quote! {
+        #cfg
+        #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
+        #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+        impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
+            async fn validate_async_with(
+                &self,
+                ctx: &#krate::ValidationContext,
+                resolver: &__PactumR,
+            ) -> ::core::result::Result<(), #krate::AsyncValidationError> {
+                let mut __issues: ::std::vec::Vec<#krate::FieldIssue> = match #sync_call {
+                    ::core::result::Result::Ok(()) => ::std::vec::Vec::new(),
+                    ::core::result::Result::Err(__es) => __es,
+                };
+                match self {
+                    #(#arms),*
+                }
+                #c_stmts
+                if __issues.is_empty() {
+                    ::core::result::Result::Ok(())
+                } else {
+                    ::core::result::Result::Err(#krate::AsyncValidationError::Issues(__issues))
+                }
+            }
+        }
+    })
 }
 
 fn replace_self_fields(expr: &mut Expr) {
@@ -1821,7 +3303,19 @@ fn replace_self_fields(expr: &mut Expr) {
     }
 }
 
-fn constraint_spec_tokens(constraints: &[Constraint], krate: &Path) -> Vec<TokenStream> {
+fn feature_for_scope<'a>(scope: Option<&str>, scope_feats: &'a [(String, Option<String>)]) -> Option<&'a str> {
+    let s = scope?;
+    scope_feats
+        .iter()
+        .find(|(name, _)| name == s)
+        .and_then(|(_, f)| f.as_deref())
+}
+
+fn constraint_spec_tokens(
+    constraints: &[Constraint],
+    scope_feats: &[(String, Option<String>)],
+    krate: &Path,
+) -> Vec<TokenStream> {
     constraints
         .iter()
         .map(|c| {
@@ -1829,13 +3323,27 @@ fn constraint_spec_tokens(constraints: &[Constraint], krate: &Path) -> Vec<Token
             let field = &c.field;
             let expr = &c.expr;
             let detail = quote!(#expr).to_string();
+            let kind = if c.async_kind.is_some() {
+                "async_constraint"
+            } else {
+                "constraint"
+            };
+            let scope_expr = match &c.scope {
+                Some(s) => quote! { ::core::option::Option::Some(#s.to_string()) },
+                None => quote! { ::core::option::Option::None },
+            };
+            let cfg = cfg_attr_for_feature(feature_for_scope(c.scope.as_deref(), scope_feats));
             quote! {
-                __inv.push(#krate::InvariantSpec {
-                    code: #code.to_string(),
-                    field: ::core::option::Option::Some(#field.to_string()),
-                    kind: "constraint".to_string(),
-                    detail: #detail.to_string(),
-                });
+                #cfg
+                {
+                    __inv.push(#krate::InvariantSpec {
+                        code: #code.to_string(),
+                        field: ::core::option::Option::Some(#field.to_string()),
+                        kind: #kind.to_string(),
+                        detail: #detail.to_string(),
+                        scope: #scope_expr,
+                    });
+                }
             }
         })
         .collect()
@@ -1845,11 +3353,12 @@ fn struct_schema(
     name: &Ident,
     fields: &[FieldInfo],
     constraints: &[Constraint],
+    scope_feats: &[(String, Option<String>)],
     krate: &Path,
 ) -> Result<TokenStream> {
-    let field_schemas = field_schema_tokens(fields, krate)?;
-    let field_invariants = field_invariant_tokens(fields, krate)?;
-    let constraint_specs = constraint_spec_tokens(constraints, krate);
+    let field_schemas = field_schema_tokens(fields, scope_feats, krate)?;
+    let field_invariants = field_invariant_tokens(fields, scope_feats, krate)?;
+    let constraint_specs = constraint_spec_tokens(constraints, scope_feats, krate);
     Ok(quote! {
         {
             let __fields = vec![#(#field_schemas),*];
@@ -1881,14 +3390,18 @@ pub(crate) fn norm_name(n: &Norm) -> &'static str {
     }
 }
 
-fn field_schema_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenStream>> {
+fn field_schema_tokens(
+    fields: &[FieldInfo],
+    scope_feats: &[(String, Option<String>)],
+    krate: &Path,
+) -> Result<Vec<TokenStream>> {
     let mut out = Vec::new();
     for field in fields {
         let name = &field.wire_name;
         let type_name = type_name_string(&field.ty);
         let optional = is_option(&field.ty);
         let norms_expr = normalizer_vec_expr(&field.norms, &field.checks, krate);
-        let inv_expr = invariant_vec_expr(quote! { #name }, &field.checks, krate);
+        let inv_expr = invariant_vec_expr_with_scopes(quote! { #name }, &field.checks, scope_feats, krate);
         let items_expr = sub_schema_expr(
             field.checks.iter().find_map(|c| match c {
                 Check::Each { norms, checks } => Some((norms.as_slice(), checks.as_slice())),
@@ -1896,6 +3409,7 @@ fn field_schema_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenSt
             }),
             &format!("{name}[]"),
             "item",
+            scope_feats,
             krate,
         );
         let keys_expr = sub_schema_expr(
@@ -1905,6 +3419,7 @@ fn field_schema_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenSt
             }),
             &format!("{name}.key"),
             "String",
+            scope_feats,
             krate,
         );
         let values_expr = sub_schema_expr(
@@ -1914,6 +3429,7 @@ fn field_schema_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenSt
             }),
             &format!("{name}.value"),
             "value",
+            scope_feats,
             krate,
         );
         out.push(quote! {
@@ -1936,13 +3452,14 @@ fn sub_schema_expr(
     sub: Option<(&[Norm], &[Check])>,
     name: &str,
     type_name: &str,
+    scope_feats: &[(String, Option<String>)],
     krate: &Path,
 ) -> TokenStream {
     let Some((norms, checks)) = sub else {
         return quote! { ::core::option::Option::None };
     };
     let norms_expr = normalizer_vec_expr(norms, checks, krate);
-    let inv_expr = invariant_vec_expr(quote! { #name }, checks, krate);
+    let inv_expr = invariant_vec_expr_with_scopes(quote! { #name }, checks, scope_feats, krate);
     quote! {
         ::core::option::Option::Some(::std::boxed::Box::new(#krate::FieldSchema {
             name: #name.to_string(),
@@ -1988,11 +3505,15 @@ pub(crate) fn normalizer_vec_expr(
     }}
 }
 
-fn field_invariant_tokens(fields: &[FieldInfo], krate: &Path) -> Result<Vec<TokenStream>> {
+fn field_invariant_tokens(
+    fields: &[FieldInfo],
+    scope_feats: &[(String, Option<String>)],
+    krate: &Path,
+) -> Result<Vec<TokenStream>> {
     let mut out = Vec::new();
     for field in fields {
         let name = &field.wire_name;
-        let inv_expr = invariant_vec_expr(quote! { #name }, &field.checks, krate);
+        let inv_expr = invariant_vec_expr_with_scopes(quote! { #name }, &field.checks, scope_feats, krate);
         out.push(quote! { __inv.extend(#inv_expr); });
     }
     Ok(out)
@@ -2003,9 +3524,24 @@ pub(crate) fn invariant_vec_expr(
     checks: &[Check],
     krate: &Path,
 ) -> TokenStream {
+    invariant_vec_expr_with_scopes(field_expr, checks, &[], krate)
+}
+
+fn invariant_vec_expr_with_scopes(
+    field_expr: TokenStream,
+    checks: &[Check],
+    scope_feats: &[(String, Option<String>)],
+    krate: &Path,
+) -> TokenStream {
     let mut stmts = Vec::new();
     for check in checks {
-        stmts.push(one_check_spec_stmt(field_expr.clone(), check, krate));
+        stmts.push(one_check_spec_stmt(
+            field_expr.clone(),
+            check,
+            None,
+            scope_feats,
+            krate,
+        ));
     }
     quote! {{
         let mut __specs: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
@@ -2014,15 +3550,30 @@ pub(crate) fn invariant_vec_expr(
     }}
 }
 
-fn one_check_spec_stmt(field_expr: TokenStream, check: &Check, krate: &Path) -> TokenStream {
+fn one_check_spec_stmt(
+    field_expr: TokenStream,
+    check: &Check,
+    scope: Option<&str>,
+    scope_feats: &[(String, Option<String>)],
+    krate: &Path,
+) -> TokenStream {
+    let scope_expr = match scope {
+        Some(s) => quote! { ::core::option::Option::Some(#s.to_string()) },
+        None => quote! { ::core::option::Option::None },
+    };
+    let cfg = cfg_attr_for_feature(feature_for_scope(scope, scope_feats));
     let push_one = |code: &str, kind: &str, detail: String| {
         quote! {
-            __specs.push(#krate::InvariantSpec {
-                code: #code.to_string(),
-                field: ::core::option::Option::Some(#field_expr.to_string()),
-                kind: #kind.to_string(),
-                detail: #detail.to_string(),
-            });
+            #cfg
+            {
+                __specs.push(#krate::InvariantSpec {
+                    code: #code.to_string(),
+                    field: ::core::option::Option::Some(#field_expr.to_string()),
+                    kind: #kind.to_string(),
+                    detail: #detail.to_string(),
+                    scope: #scope_expr,
+                });
+            }
         }
     };
     match check {
@@ -2178,6 +3729,7 @@ fn one_check_spec_stmt(field_expr: TokenStream, check: &Check, krate: &Path) -> 
                 });
             }
             quote! {
+                #cfg
                 {
                     let __f = #field_expr;
                     let __branches = vec![#(#branch_exprs),*];
@@ -2187,6 +3739,7 @@ fn one_check_spec_stmt(field_expr: TokenStream, check: &Check, krate: &Path) -> 
                         field: ::core::option::Option::Some(__f.to_string()),
                         kind: "any".to_string(),
                         detail: __detail,
+                        scope: #scope_expr,
                     });
                 }
             }
@@ -2194,6 +3747,7 @@ fn one_check_spec_stmt(field_expr: TokenStream, check: &Check, krate: &Path) -> 
         Check::Not(inner) => {
             let inner_vec = invariant_vec_expr(quote! { __f }, std::slice::from_ref(inner), krate);
             quote! {
+                #cfg
                 {
                     let __f = #field_expr;
                     let __items = #inner_vec;
@@ -2213,17 +3767,64 @@ fn one_check_spec_stmt(field_expr: TokenStream, check: &Check, krate: &Path) -> 
                         field: ::core::option::Option::Some(__f.to_string()),
                         kind: "not".to_string(),
                         detail: ::std::format!("[{}]", __parts.join(",")),
+                        scope: #scope_expr,
                     });
                 }
             }
         }
         Check::Nested => push_one("NESTED", "nested", "nested".into()),
+        Check::AsyncNested => push_one("ASYNC_NESTED", "async_nested", "async_nested".into()),
         Check::BoolIsTrue => push_one("BOOL_NOT_TRUE", "bool", "is_true".into()),
         Check::Rule(path) => {
             let inv_fn = companion_path(path, "pactum_invariants");
-            quote! { __specs.extend(#inv_fn(&#field_expr)); }
+            quote! {
+                #cfg
+                {
+                    for mut __spec in #inv_fn(&#field_expr) {
+                        __spec.scope = #scope_expr;
+                        __specs.push(__spec);
+                    }
+                }
+            }
+        }
+        Check::AsyncRule { path, .. } => {
+            let inv_fn = companion_path(path, "pactum_invariants");
+            quote! {
+                #cfg
+                {
+                    for mut __spec in #inv_fn(&#field_expr) {
+                        __spec.scope = #scope_expr;
+                        __specs.push(__spec);
+                    }
+                }
+            }
         }
         Check::With { code, reason, .. } => push_one(code, "with", reason.clone()),
+        Check::Resolve {
+            method,
+            code,
+            reason,
+            ..
+        } => push_one(code, "async_check", format!("resolve:{method} ({reason})")),
+        Check::AsyncWith {
+            code, reason, ..
+        } => push_one(code, "async_check", reason.clone()),
+        Check::Scoped {
+            scope: inner_scope,
+            checks: inner_checks,
+        } => {
+            let mut s = TokenStream::new();
+            for ic in inner_checks {
+                s.extend(one_check_spec_stmt(
+                    field_expr.clone(),
+                    ic,
+                    Some(inner_scope.as_str()),
+                    scope_feats,
+                    krate,
+                ));
+            }
+            s
+        }
     }
 }
 

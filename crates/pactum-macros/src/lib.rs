@@ -50,7 +50,28 @@ pub fn define_rule(input: TokenStream) -> TokenStream {
     }
 }
 
-/// Export encode/decode helpers (structs/enums), command catalogs, or pure business-logic functions (`pub fn`).
+/// Mark an async trait or `impl` block with dual-target `async_trait` (`Send` on native, `?Send` on `wasm32`).
+#[proc_macro_attribute]
+pub fn async_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let attr2: proc_macro2::TokenStream = attr.into();
+    let item2: proc_macro2::TokenStream = item.into();
+    if attr2.is_empty() {
+        quote! {
+            #[cfg_attr(not(target_arch = "wasm32"), ::pactum::__async_trait::async_trait)]
+            #[cfg_attr(target_arch = "wasm32", ::pactum::__async_trait::async_trait(?Send))]
+            #item2
+        }
+        .into()
+    } else {
+        quote! {
+            #[::pactum::__async_trait::async_trait(#attr2)]
+            #item2
+        }
+        .into()
+    }
+}
+
+/// Export encode/decode helpers (structs/enums), command catalogs, traits, or business-logic functions (`pub fn` / `pub async fn`).
 #[proc_macro_attribute]
 pub fn export(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr2: proc_macro2::TokenStream = attr.into();
