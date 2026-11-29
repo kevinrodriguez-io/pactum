@@ -8,7 +8,7 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 - `Validate` / `validate_with(&ValidationContext)` — accumulate shared `FieldIssue`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
 - `ScopedValidate<Scope>` (`Server`, `Client`, or custom ZST) — runs shared + scope-specific synchronous checks and propagates through `#[check(nested)]`.
 - `AsyncValidate<R, Scope = ()>` — runs sync validation first, then awaits scope-matching async checks via resolver `&R`, returning `AsyncValidationError::Issues` or `Host(HostError)`.
-- `DescribeModel` — static `ModelSchema` for catalogs, IDL, JSON Schema, and OpenAPI 3.1.
+- `DescribeModel` — static `ModelSchema` for catalogs, IDL, JSON Schema, OpenAPI 3.1, and TypeScript declaration codegen (reads `#[serde(tag, content, untagged, skip_serializing_if)]`, tuple variants, and `#[pactum(ts_type = "...")]` for custom `Serialize` models).
 
 ## `#[norm(...)]`
 

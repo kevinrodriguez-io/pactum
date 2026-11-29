@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// Static description of a model for the contract catalog and IDL.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelSchema {
@@ -7,6 +11,12 @@ pub struct ModelSchema {
     pub kind: ModelKind,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub tag: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub content: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub untagged: bool,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ts_type: Option<String>,
     pub fields: Vec<FieldSchema>,
     pub invariants: Vec<InvariantSpec>,
     /// For non-command enums: variant names and fields.
@@ -45,6 +55,8 @@ pub struct FieldSchema {
 pub struct VariantSchema {
     pub name: String,
     pub fields: Vec<FieldSchema>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tuple: bool,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub invariants: Vec<InvariantSpec>,
 }
@@ -81,6 +93,9 @@ impl ModelSchema {
             name: name.into(),
             kind: ModelKind::Struct,
             tag: None,
+            content: None,
+            untagged: false,
+            ts_type: None,
             fields,
             invariants,
             variants: Vec::new(),
@@ -97,6 +112,9 @@ impl ModelSchema {
             name: name.into(),
             kind: ModelKind::CommandEnum,
             tag: None,
+            content: None,
+            untagged: false,
+            ts_type: None,
             fields: Vec::new(),
             invariants,
             variants: Vec::new(),

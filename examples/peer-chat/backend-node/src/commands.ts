@@ -1,9 +1,14 @@
-export type PeerCommand =
-  | { command: "identify"; handle: string }
-  | { command: "sendMessage"; toPeer: string; body: string; clientId: string }
-  | { command: "reactMessage"; messageId: number; emoji: string }
-  | { command: "setTyping"; toPeer: string; typing: boolean }
-  | { command: "loadHistory"; withPeer: string; limit: number };
+import type { PeerCommand } from "./contract.generated.js";
+
+export type {
+  ChatMessage,
+  PeerCommand,
+  PeerCommandName,
+  PeerCommandReplyMap,
+  PeerEvent,
+  PeerEventType,
+  PeerServerFrame,
+} from "./contract.generated.js";
 
 export function parseCommand(value: unknown): PeerCommand {
   if (!value || typeof value !== "object" || !("command" in value)) {
