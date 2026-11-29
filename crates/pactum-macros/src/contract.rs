@@ -663,6 +663,10 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             ::pactum::render_agent_tools_json(&contract_catalog())
         }
 
+        pub fn contract_typescript() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+            ::pactum::render_typescript(&contract_catalog())
+        }
+
         #[allow(unexpected_cfgs)]
         mod __pactum_contract_exports {
             use super::*;
@@ -699,6 +703,12 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 Ok(contract_agent_tools_json()?)
             }
 
+            #[cfg(feature = "uniffi")]
+            #[::uniffi::export]
+            pub fn contract_typescript_host() -> ::core::result::Result<::std::string::String, PactumBindError> {
+                Ok(contract_typescript()?)
+            }
+
             #[cfg(feature = "napi")]
             #[::napi_derive::napi]
             pub fn contract_operations_napi(
@@ -725,6 +735,12 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             #[::napi_derive::napi]
             pub fn contract_openapi_json_napi() -> ::napi::Result<::std::string::String> {
                 contract_openapi_json().map_err(pactum_err_to_napi)
+            }
+
+            #[cfg(feature = "napi")]
+            #[::napi_derive::napi]
+            pub fn contract_typescript_napi() -> ::napi::Result<::std::string::String> {
+                contract_typescript().map_err(pactum_err_to_napi)
             }
 
             #endpoint_napi_tokens

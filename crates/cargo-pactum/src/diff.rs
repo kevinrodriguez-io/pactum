@@ -1,15 +1,40 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::path::Path;
 
 use pactum_annotations::{FieldSchema, InvariantSpec, ModelKind, ModelSchema};
 use pactum_core::{
-    render_agent_tools_json, render_json_schema, render_openapi_json, ContractCatalog,
-    RouteBinding,
+    render_agent_tools_json, render_json_schema, render_openapi_json, render_typescript,
+    ContractCatalog, RouteBinding,
 };
+
+fn write_or_print(output: &str, out_path: Option<&str>) -> Result<(), String> {
+    if let Some(dest) = out_path {
+        let p = Path::new(dest);
+        if let Some(parent) = p.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
+        }
+        let content = if output.ends_with('\n') {
+            output.to_string()
+        } else {
+            format!("{output}\n")
+        };
+        fs::write(p, content).map_err(|e| format!("failed to write {dest}: {e}"))?;
+        println!("wrote {dest}");
+    } else {
+        print!("{output}");
+        if !output.ends_with('\n') {
+            println!();
+        }
+    }
+    Ok(())
+}
 
 pub fn run_schema(args: &[String]) -> Result<i32, String> {
     let mut idl_path: Option<String> = None;
     let mut format = "json-schema".to_string();
+    let mut out_path: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -17,8 +42,22 @@ pub fn run_schema(args: &[String]) -> Result<i32, String> {
                 i += 1;
                 format = args
                     .get(i)
-                    .ok_or("--format requires json-schema or agent-tools")?
+                    .ok_or("--format requires json-schema, agent-tools, or typescript")?
                     .clone();
+            }
+            "--out" | "-o" => {
+                i += 1;
+                out_path = Some(
+                    args.get(i)
+                        .ok_or("--out requires a file path")?
+                        .clone(),
+                );
+            }
+            "-h" | "--help" => {
+                println!(
+                    "Usage: cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]"
+                );
+                return Ok(0);
             }
             arg if !arg.starts_with('-') && idl_path.is_none() => {
                 idl_path = Some(arg.to_string());
@@ -27,23 +66,60 @@ pub fn run_schema(args: &[String]) -> Result<i32, String> {
         }
         i += 1;
     }
-    let path = idl_path
-        .ok_or("usage: cargo pactum schema <idl.json> [--format json-schema|agent-tools]")?;
+    let path = idl_path.ok_or(
+        "usage: cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]",
+    )?;
     let raw = fs::read_to_string(&path).map_err(|e| format!("failed to read {path}: {e}"))?;
     let catalog: ContractCatalog =
         serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
     let output = match format.as_str() {
         "json-schema" => render_json_schema(&catalog).map_err(|e| e.to_string())?,
         "agent-tools" => render_agent_tools_json(&catalog).map_err(|e| e.to_string())?,
+        "typescript" | "ts" => render_typescript(&catalog).map_err(|e| e.to_string())?,
         other => return Err(format!("unknown format `{other}`")),
     };
-    println!("{output}");
+    write_or_print(&output, out_path.as_deref())?;
+    Ok(0)
+}
+
+pub fn run_typescript(args: &[String]) -> Result<i32, String> {
+    let mut idl_path: Option<String> = None;
+    let mut out_path: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--out" | "-o" => {
+                i += 1;
+                out_path = Some(
+                    args.get(i)
+                        .ok_or("--out requires a file path")?
+                        .clone(),
+                );
+            }
+            "-h" | "--help" => {
+                println!("Usage: cargo pactum typescript <idl.json> [--out <file>]");
+                return Ok(0);
+            }
+            arg if !arg.starts_with('-') && idl_path.is_none() => {
+                idl_path = Some(arg.to_string());
+            }
+            other => return Err(format!("unexpected argument `{other}`")),
+        }
+        i += 1;
+    }
+    let path = idl_path.ok_or("usage: cargo pactum typescript <idl.json> [--out <file>]")?;
+    let raw = fs::read_to_string(&path).map_err(|e| format!("failed to read {path}: {e}"))?;
+    let catalog: ContractCatalog =
+        serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
+    let output = render_typescript(&catalog).map_err(|e| e.to_string())?;
+    write_or_print(&output, out_path.as_deref())?;
     Ok(0)
 }
 
 pub fn run_openapi(args: &[String]) -> Result<i32, String> {
     let mut idl_path: Option<String> = None;
     let mut routes_path: Option<String> = None;
+    let mut out_path: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -55,6 +131,18 @@ pub fn run_openapi(args: &[String]) -> Result<i32, String> {
                         .clone(),
                 );
             }
+            "--out" | "-o" => {
+                i += 1;
+                out_path = Some(
+                    args.get(i)
+                        .ok_or("--out requires a file path")?
+                        .clone(),
+                );
+            }
+            "-h" | "--help" => {
+                println!("Usage: cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]");
+                return Ok(0);
+            }
             arg if !arg.starts_with('-') && idl_path.is_none() => {
                 idl_path = Some(arg.to_string());
             }
@@ -62,7 +150,8 @@ pub fn run_openapi(args: &[String]) -> Result<i32, String> {
         }
         i += 1;
     }
-    let path = idl_path.ok_or("usage: cargo pactum openapi <idl.json> [--routes routes.json]")?;
+    let path = idl_path
+        .ok_or("usage: cargo pactum openapi <idl.json> [--routes routes.json] [--out <file>]")?;
     let raw = fs::read_to_string(&path).map_err(|e| format!("failed to read {path}: {e}"))?;
     let catalog: ContractCatalog =
         serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
@@ -74,7 +163,7 @@ pub fn run_openapi(args: &[String]) -> Result<i32, String> {
         None => None,
     };
     let out = render_openapi_json(&catalog, overrides.as_ref()).map_err(|e| e.to_string())?;
-    println!("{out}");
+    write_or_print(&out, out_path.as_deref())?;
     Ok(0)
 }
 
@@ -202,8 +291,28 @@ pub(crate) fn diff_catalogs(old: &ContractCatalog, new: &ContractCatalog) -> Dif
                         &mut breaking,
                         &mut non_breaking,
                     );
-                } else if old_m.kind == ModelKind::Enum {
-                    diff_enum_variants(name, old_m, new_m, &mut breaking, &mut non_breaking);
+                } else {
+                    if old_m.untagged != new_m.untagged {
+                        breaking.push(format!(
+                            "model `{name}` untagged representation changed `{}` -> `{}`",
+                            old_m.untagged, new_m.untagged
+                        ));
+                    }
+                    if old_m.tag != new_m.tag {
+                        breaking.push(format!(
+                            "model `{name}` tag changed `{:?}` -> `{:?}`",
+                            old_m.tag, new_m.tag
+                        ));
+                    }
+                    if old_m.content != new_m.content {
+                        breaking.push(format!(
+                            "model `{name}` content changed `{:?}` -> `{:?}`",
+                            old_m.content, new_m.content
+                        ));
+                    }
+                    if old_m.kind == ModelKind::Enum {
+                        diff_enum_variants(name, old_m, new_m, &mut breaking, &mut non_breaking);
+                    }
                 }
             }
         }
@@ -232,13 +341,21 @@ fn diff_enum_variants(
     for (vname, ov) in &old_v {
         match new_v.get(vname) {
             None => breaking.push(format!("model `{model_name}` variant `{vname}` removed")),
-            Some(nv) => diff_fields(
-                &format!("model `{model_name}.{vname}`"),
-                &ov.fields,
-                &nv.fields,
-                breaking,
-                non_breaking,
-            ),
+            Some(nv) => {
+                if ov.tuple != nv.tuple {
+                    breaking.push(format!(
+                        "model `{model_name}.{vname}` representation changed (tuple `{}` -> `{}`)",
+                        ov.tuple, nv.tuple
+                    ));
+                }
+                diff_fields(
+                    &format!("model `{model_name}.{vname}`"),
+                    &ov.fields,
+                    &nv.fields,
+                    breaking,
+                    non_breaking,
+                );
+            }
         }
     }
     for vname in new_v.keys() {
@@ -445,5 +562,114 @@ mod tests {
         assert_eq!(report.breaking.len(), 2);
         assert!(report.non_breaking.iter().any(|m| m.contains("get_item")));
         assert!(report.non_breaking.iter().any(|m| m.contains("itemCreated")));
+    }
+
+    #[test]
+    fn cli_renders_typescript_and_writes_out_file() {
+        let dir = std::env::temp_dir().join(format!("pactum-cli-ts-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let idl_path = dir.join("app.idl.json");
+        let ts_out_1 = dir.join("nested/contract-1.d.ts");
+        let ts_out_2 = dir.join("nested/contract-2.d.ts");
+
+        let catalog = ContractCatalog::new("cli-ts", "0.2.0")
+            .with_operations(vec![
+                OperationSpec::new("health", None, "OkView").with_route("GET", "/health", Some(200)),
+            ])
+            .with_models(vec![ModelSchema::struct_model(
+                "OkView",
+                vec![FieldSchema {
+                    name: "ok".into(),
+                    type_name: "bool".into(),
+                    optional: false,
+                    normalizers: vec![],
+                    invariants: vec![],
+                    items: None,
+                    map_keys: None,
+                    map_values: None,
+                }],
+            )]);
+        fs::write(&idl_path, serde_json::to_string_pretty(&catalog).unwrap()).unwrap();
+
+        let rc1 = run_typescript(&[
+            idl_path.to_str().unwrap().to_string(),
+            "--out".to_string(),
+            ts_out_1.to_str().unwrap().to_string(),
+        ])
+        .unwrap();
+        assert_eq!(rc1, 0);
+
+        let rc2 = run_schema(&[
+            idl_path.to_str().unwrap().to_string(),
+            "--format".to_string(),
+            "typescript".to_string(),
+            "--out".to_string(),
+            ts_out_2.to_str().unwrap().to_string(),
+        ])
+        .unwrap();
+        assert_eq!(rc2, 0);
+
+        let body_1 = fs::read_to_string(&ts_out_1).unwrap();
+        let body_2 = fs::read_to_string(&ts_out_2).unwrap();
+        assert_eq!(body_1, body_2);
+        assert!(body_1.contains("export type OkView = {\n  ok: boolean;\n};"));
+        assert!(body_1.contains("export type ContractOperations = {"));
+        assert!(body_1.contains("export type ContractEndpointName = \"health\";"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_detects_enum_tagging_and_tuple_changes_as_breaking() {
+        use pactum_annotations::VariantSchema;
+
+        let make_enum = |tag: Option<&str>, content: Option<&str>, untagged: bool, tuple: bool| {
+            ModelSchema {
+                name: "Event".into(),
+                kind: ModelKind::Enum,
+                tag: tag.map(str::to_string),
+                content: content.map(str::to_string),
+                untagged,
+                ts_type: None,
+                fields: vec![],
+                invariants: vec![],
+                variants: vec![VariantSchema {
+                    name: "Ping".into(),
+                    fields: vec![FieldSchema {
+                        name: "value".into(),
+                        type_name: "String".into(),
+                        optional: false,
+                        normalizers: vec![],
+                        invariants: vec![],
+                        items: None,
+                        map_keys: None,
+                        map_values: None,
+                    }],
+                    tuple,
+                    invariants: vec![],
+                }],
+                commands: vec![],
+            }
+        };
+
+        let old = ContractCatalog::new("app", "0.1.0")
+            .with_models(vec![make_enum(Some("type"), None, false, false)]);
+        let new = ContractCatalog::new("app", "0.2.0").with_models(vec![make_enum(
+            Some("kind"),
+            Some("data"),
+            true,
+            true,
+        )]);
+
+        let report = diff_catalogs(&old, &new);
+        assert!(report
+            .breaking
+            .iter()
+            .any(|m| m.contains("untagged representation changed")));
+        assert!(report.breaking.iter().any(|m| m.contains("tag changed")));
+        assert!(report.breaking.iter().any(|m| m.contains("content changed")));
+        assert!(report.breaking.iter().any(|m| m.contains("tuple")));
     }
 }

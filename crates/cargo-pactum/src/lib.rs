@@ -53,6 +53,7 @@ pub fn cli_main() -> ExitCode {
         "check" => check::run_check(&args[1..]),
         "diff" => diff::run_diff(&args[1..]),
         "schema" => diff::run_schema(&args[1..]),
+        "typescript" | "ts" => diff::run_typescript(&args[1..]),
         "openapi" => diff::run_openapi(&args[1..]),
         "-V" | "--version" | "version" => {
             println!("cargo-pactum {}", env!("CARGO_PKG_VERSION"));
@@ -86,8 +87,9 @@ fn print_usage() {
          \tskill [--dir <path>] [--global] [--claude]\n\
          \tcheck [--dir <path>] [--skill <dir>] [-p <crate>]\n\
          \tdiff <old.idl.json> <new.idl.json>\n\
-         \tschema <idl.json> [--format json-schema|agent-tools]\n\
-         \topenapi <idl.json> [--routes <routes.json>]",
+         \tschema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]\n\
+         \ttypescript <idl.json> [--out <file>]\n\
+         \topenapi <idl.json> [--routes <routes.json>] [--out <file>]",
         env!("CARGO_PKG_VERSION")
     );
 }

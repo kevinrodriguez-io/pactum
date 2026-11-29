@@ -110,9 +110,11 @@ match command {
 ```
 
 ```ts
-// Node via pactum::setup_napi!(): direct JS objects without JSON.parse
+// Node via pactum::setup_napi!(): direct JS objects without JSON.parse,
+// paired with generated TypeScript declarations from `contract_typescript()` / `cargo pactum typescript`.
+import type { PeerCommand, PeerEvent, PeerServerFrame } from "./contract.generated.js";
 const catalog = contract.peerCommandCatalog();
-const command = contract.decodePeerCommand(payload, "json");
+const command: PeerCommand = contract.decodePeerCommand(payload, "json");
 const outBytes = contract.encodePeerServerFrame(frame, "json");
 ```
 

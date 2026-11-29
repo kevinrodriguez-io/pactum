@@ -333,8 +333,38 @@ fn model_to_schema(model: &ModelSchema, ref_prefix: &str) -> Value {
                 .commands
                 .iter()
                 .map(|c| {
-                    let mut obj = fields_object_schema(&c.fields, &c.invariants, ref_prefix);
-                    inject_tag(&mut obj, tag, &c.name);
+                    let mut obj = if model.untagged {
+                        if c.fields.is_empty() {
+                            json!({ "type": "null" })
+                        } else {
+                            fields_object_schema(&c.fields, &c.invariants, ref_prefix)
+                        }
+                    } else if let Some(content_key) = model.content.as_deref() {
+                        if c.fields.is_empty() {
+                            json!({
+                                "type": "object",
+                                "required": [tag],
+                                "properties": {
+                                    tag: { "const": c.name }
+                                }
+                            })
+                        } else {
+                            let payload =
+                                fields_object_schema(&c.fields, &c.invariants, ref_prefix);
+                            json!({
+                                "type": "object",
+                                "required": [tag, content_key],
+                                "properties": {
+                                    tag: { "const": c.name },
+                                    content_key: payload,
+                                }
+                            })
+                        }
+                    } else {
+                        let mut o = fields_object_schema(&c.fields, &c.invariants, ref_prefix);
+                        inject_tag(&mut o, tag, &c.name);
+                        o
+                    };
                     if let Value::Object(ref mut map) = obj {
                         map.insert("x-pactum-reply".to_string(), json!(c.reply));
                     }
@@ -350,22 +380,98 @@ fn model_to_schema(model: &ModelSchema, ref_prefix: &str) -> Value {
             let variants: Vec<Value> = model
                 .variants
                 .iter()
-                .map(|v| variant_to_schema(v, model.tag.as_deref(), ref_prefix))
+                .map(|v| {
+                    variant_to_schema(
+                        v,
+                        model.tag.as_deref(),
+                        model.content.as_deref(),
+                        model.untagged,
+                        ref_prefix,
+                    )
+                })
                 .collect();
             json!({ "oneOf": variants })
         }
     }
 }
 
-fn variant_to_schema(v: &VariantSchema, tag: Option<&str>, ref_prefix: &str) -> Value {
+fn variant_payload_schema(v: &VariantSchema, ref_prefix: &str) -> Value {
+    if v.fields.is_empty() {
+        json!({ "type": "null" })
+    } else if v.tuple {
+        if v.fields.len() == 1 {
+            field_to_schema(&v.fields[0], ref_prefix)
+        } else {
+            let prefix_items: Vec<Value> = v
+                .fields
+                .iter()
+                .map(|f| field_to_schema(f, ref_prefix))
+                .collect();
+            let count = prefix_items.len();
+            json!({
+                "type": "array",
+                "prefixItems": prefix_items,
+                "minItems": count,
+                "maxItems": count,
+            })
+        }
+    } else {
+        fields_object_schema(&v.fields, &v.invariants, ref_prefix)
+    }
+}
+
+fn variant_to_schema(
+    v: &VariantSchema,
+    tag: Option<&str>,
+    content: Option<&str>,
+    untagged: bool,
+    ref_prefix: &str,
+) -> Value {
+    if untagged {
+        return variant_payload_schema(v, ref_prefix);
+    }
+    if let (Some(tag_key), Some(content_key)) = (tag, content) {
+        if v.fields.is_empty() {
+            return json!({
+                "type": "object",
+                "required": [tag_key],
+                "properties": {
+                    tag_key: { "const": v.name }
+                }
+            });
+        }
+        let payload = variant_payload_schema(v, ref_prefix);
+        return json!({
+            "type": "object",
+            "required": [tag_key, content_key],
+            "properties": {
+                tag_key: { "const": v.name },
+                content_key: payload,
+            }
+        });
+    }
     if let Some(tag_key) = tag {
+        if v.tuple && !v.fields.is_empty() {
+            return json!({
+                "allOf": [
+                    {
+                        "type": "object",
+                        "required": [tag_key],
+                        "properties": {
+                            tag_key: { "const": v.name }
+                        }
+                    },
+                    variant_payload_schema(v, ref_prefix)
+                ]
+            });
+        }
         let mut obj = fields_object_schema(&v.fields, &v.invariants, ref_prefix);
         inject_tag(&mut obj, tag_key, &v.name);
         obj
     } else if v.fields.is_empty() {
         json!({ "const": v.name })
     } else {
-        let inner = fields_object_schema(&v.fields, &v.invariants, ref_prefix);
+        let inner = variant_payload_schema(v, ref_prefix);
         json!({
             "type": "object",
             "required": [v.name],
@@ -831,5 +937,95 @@ mod tests {
             serde_json::from_str(&render_agent_tools_json(&catalog).unwrap()).unwrap();
         assert_eq!(tools[0]["name"], "create_item");
         assert!(tools[0]["input_schema"]["properties"]["org_id"].is_object());
+    }
+
+    #[test]
+    fn renders_untagged_adjacently_tagged_and_tuple_enums() {
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum Coord {
+            Plain(f64),
+            Sealed(String),
+        }
+
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[serde(tag = "kind", content = "data", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum Update {
+            Ping,
+            Pair(String, i64),
+        }
+
+        let catalog = ContractCatalog::new("enums", "0.1.0")
+            .with_models(vec![Coord::model_schema(), Update::model_schema()]);
+
+        let js: Value = serde_json::from_str(&render_json_schema(&catalog).unwrap()).unwrap();
+        assert_eq!(js["$defs"]["Coord"]["oneOf"][0]["type"], "number");
+        assert_eq!(js["$defs"]["Coord"]["oneOf"][1]["type"], "string");
+        assert_eq!(
+            js["$defs"]["Update"]["oneOf"][0]["properties"]["kind"]["const"],
+            "ping"
+        );
+        assert_eq!(
+            js["$defs"]["Update"]["oneOf"][1]["properties"]["data"]["type"],
+            "array"
+        );
+        assert_eq!(
+            js["$defs"]["Update"]["oneOf"][1]["properties"]["data"]["minItems"],
+            2
+        );
+    }
+
+    #[test]
+    fn renders_adjacently_tagged_and_untagged_command_enums() {
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[allow(dead_code)]
+        struct OkReply {
+            ok: bool,
+        }
+
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[serde(tag = "op", content = "args", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum AdjCmd {
+            #[reply(OkReply)]
+            Reset,
+            #[reply(OkReply)]
+            Rename { title: String },
+        }
+
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum UntaggedCmd {
+            #[reply(OkReply)]
+            Unit,
+            #[reply(OkReply)]
+            Echo { body: String },
+        }
+
+        let catalog = ContractCatalog::new("cmds", "0.1.0").with_models(vec![
+            OkReply::model_schema(),
+            AdjCmd::model_schema(),
+            UntaggedCmd::model_schema(),
+        ]);
+
+        let js: Value = serde_json::from_str(&render_json_schema(&catalog).unwrap()).unwrap();
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][0]["properties"]["op"]["const"], "reset");
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][0]["x-pactum-reply"], "OkReply");
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][1]["required"], json!(["op", "args"]));
+        assert_eq!(
+            js["$defs"]["AdjCmd"]["oneOf"][1]["properties"]["args"]["properties"]["title"]["type"],
+            "string"
+        );
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][1]["x-pactum-reply"], "OkReply");
+        assert_eq!(js["$defs"]["UntaggedCmd"]["oneOf"][0]["type"], "null");
+        assert_eq!(js["$defs"]["UntaggedCmd"]["oneOf"][0]["x-pactum-reply"], "OkReply");
+        assert_eq!(
+            js["$defs"]["UntaggedCmd"]["oneOf"][1]["properties"]["body"]["type"],
+            "string"
+        );
+        assert!(js["$defs"]["UntaggedCmd"]["oneOf"][1]["properties"].get("command").is_none());
     }
 }

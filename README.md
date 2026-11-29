@@ -308,7 +308,7 @@ contract! {
 - **Per `#[export]` pure/async function or resolver trait:**
   - `#[export] pub fn` keeps its idiomatic Rust signature (`&str`, `&[T]`, `&T`, `Result<T, Error>`) while exporting UniFFI/WASM2 and Node.js NAPI (`<fn>_napi`) bindings.
   - `#[export] pub trait` + `#[export] pub async fn(..., r: &dyn Resolver)` lets contract crates declare host-resolved async interfaces (DB uniqueness, permission/policy lookups) with zero IO or Tokio dependencies inside the contract crate, generating UniFFI `with_foreign` async callbacks and NAPI `ThreadsafeFunction` JS-object adapters.
-- **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, and `contract_agent_tools_json()` (plus `*_host` / `*_napi` wrappers).
+- **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, `contract_agent_tools_json()`, and `contract_typescript()` (plus `*_host` / `*_napi` wrappers).
 
 ---
 
@@ -490,6 +490,7 @@ pactum::decode_with::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes, &
   - `contract_json_schema()` — JSON Schema Draft 2020-12 (`$defs`, `pattern`, numeric/string/array bounds, and `x-pactum-*` metadata).
   - `contract_openapi_json()` — OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
   - `contract_agent_tools_json()` — Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
+  - `contract_typescript()` — Standalone TypeScript declarations (`.d.ts`) for models, discriminated command/event unions, reply maps, and `ContractOperations`.
 
 ---
 
@@ -604,11 +605,12 @@ cargo pactum check [-p <crate>]
 # Detect breaking vs non-breaking contract changes between two IDL snapshots (exits 1 on breaking)
 cargo pactum diff <old.idl.json> <new.idl.json>
 
-# Render JSON Schema (Draft 2020-12) or function-schema JSON from an IDL snapshot
-cargo pactum schema <idl.json> [--format json-schema|agent-tools]
+# Render JSON Schema (Draft 2020-12), function-schema JSON, or TypeScript declarations from an IDL snapshot
+cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]
+cargo pactum typescript <idl.json> [--out <file>]
 
 # Render OpenAPI 3.1.0 from an IDL snapshot (with optional route overrides JSON)
-cargo pactum openapi <idl.json> [--routes <routes.json>]
+cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]
 ```
 
 ---

@@ -143,4 +143,5 @@ contract! {
 - `cargo pactum check` verifies every contract & logic crate has zero IO/DB/runtime crates and zero `Controller`/`dispatch`/`ws_channel` hits.
 - Every `#[serde(rename_all = "camelCase")]` field reports wire keys (`clientId`) in `FieldIssue.field` and `FieldSchema.name`.
 - `cargo pactum diff old.idl.json new.idl.json` catches breaking contract changes in CI.
+- `cargo pactum typescript <idl.json> --out contract.generated.d.ts` (or `contract_typescript()`) emits standalone TypeScript discriminated unions and operation maps.
 - `cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs>` rebuilds target bindings cleanly.

@@ -10,6 +10,8 @@ pub mod idl;
 pub mod json_schema;
 pub mod path;
 pub mod peek;
+#[cfg(feature = "json")]
+pub mod typescript;
 
 pub use catalog::{ContractCatalog, OperationSpec, RouteMeta};
 pub use codec::{
@@ -27,6 +29,8 @@ pub use idl::render_idl_json;
 pub use json_schema::{
     render_agent_tools_json, render_json_schema, render_openapi_json, RouteBinding,
 };
+#[cfg(feature = "json")]
+pub use typescript::{render_typescript, render_typescript_with, TypeScriptOptions};
 pub use path::{
     format_segments, parse_path_template, render_owned_segments, render_segments, PathSegment,
     PathSegmentMeta, PathStyle,

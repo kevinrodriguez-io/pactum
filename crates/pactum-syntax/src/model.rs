@@ -47,6 +47,7 @@ struct PactumContainerOpts {
     crate_path: Option<Path>,
     unscoped_resolver: Option<Vec<syn::TypeParamBound>>,
     scopes: Vec<ScopeConfig>,
+    ts_type: Option<String>,
 }
 
 #[derive(Clone)]
@@ -113,6 +114,7 @@ fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumContainerOpt
         crate_path: None,
         unscoped_resolver: None,
         scopes: Vec::new(),
+        ts_type: None,
     };
     for attr in attrs {
         if !attr_path_is(attr, "pactum") && !attr_path_is(attr, "wire") {
@@ -151,6 +153,18 @@ fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumContainerOpt
                         }
                         "resolver" => {
                             out.unscoped_resolver = Some(parse_type_param_bounds(input)?);
+                        }
+                        "ts_type" => {
+                            let s: syn::LitStr = input.parse()?;
+                            let val = s.value();
+                            let trimmed = val.trim();
+                            if trimmed.is_empty() {
+                                return Err(Error::new(
+                                    s.span(),
+                                    "ts_type must be a non-empty TypeScript type expression",
+                                ));
+                            }
+                            out.ts_type = Some(trimmed.to_string());
                         }
                         other => {
                             return Err(Error::new(
@@ -282,6 +296,9 @@ struct SerdeAttrs {
     rename: Option<String>,
     rename_all: RenameRule,
     tag: Option<String>,
+    content: Option<String>,
+    untagged: bool,
+    skip_serializing_if: bool,
 }
 
 fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
@@ -296,22 +313,34 @@ fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
             continue;
         };
         for meta in metas {
-            if let Meta::NameValue(nv) = meta {
-                if nv.path.is_ident("rename") {
-                    if let Some(s) = lit_str(&nv.value) {
-                        out.rename = Some(s);
-                    }
-                } else if nv.path.is_ident("rename_all") {
-                    if let Some(s) = lit_str(&nv.value) {
-                        if let Some(rule) = RenameRule::from_str(&s) {
-                            out.rename_all = rule;
+            match meta {
+                Meta::NameValue(nv) => {
+                    if nv.path.is_ident("rename") {
+                        if let Some(s) = lit_str(&nv.value) {
+                            out.rename = Some(s);
                         }
-                    }
-                } else if nv.path.is_ident("tag") {
-                    if let Some(s) = lit_str(&nv.value) {
-                        out.tag = Some(s);
+                    } else if nv.path.is_ident("rename_all") {
+                        if let Some(s) = lit_str(&nv.value) {
+                            if let Some(rule) = RenameRule::from_str(&s) {
+                                out.rename_all = rule;
+                            }
+                        }
+                    } else if nv.path.is_ident("tag") {
+                        if let Some(s) = lit_str(&nv.value) {
+                            out.tag = Some(s);
+                        }
+                    } else if nv.path.is_ident("content") {
+                        if let Some(s) = lit_str(&nv.value) {
+                            out.content = Some(s);
+                        }
+                    } else if nv.path.is_ident("skip_serializing_if") {
+                        out.skip_serializing_if = true;
                     }
                 }
+                Meta::Path(path) if path.is_ident("untagged") => {
+                    out.untagged = true;
+                }
+                _ => {}
             }
         }
     }
@@ -438,7 +467,14 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
 
             let norm = normalize_fields(&fields, &krate);
             let validate = validate_fields_for_scope(&fields, &constraints, None, &krate)?;
-            let schema = struct_schema(name, &fields, &constraints, &scope_feats, &krate)?;
+            let schema = struct_schema(
+                name,
+                &fields,
+                &constraints,
+                &scope_feats,
+                opts.ts_type.as_deref(),
+                &krate,
+            )?;
 
             let custom_zsts: Vec<_> = scopes
                 .iter()
@@ -670,6 +706,7 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
                                     fields: ::std::vec::Vec::new(),
+                                    tuple: false,
                                     invariants: {
                                         let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
                                         #(#v_inv_specs)*
@@ -712,6 +749,7 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
                                     fields: vec![#(#field_schemas),*],
+                                    tuple: false,
                                     invariants: {
                                         let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
                                         #(#invariants)*
@@ -753,6 +791,7 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
                                     fields: vec![#(#field_schemas),*],
+                                    tuple: true,
                                     invariants: {
                                         let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
                                         #(#invariants)*
@@ -887,6 +926,15 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                 Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
                 None => quote! { ::core::option::Option::None },
             };
+            let content_expr = match &container_serde.content {
+                Some(c) => quote! { ::core::option::Option::Some(#c.to_string()) },
+                None => quote! { ::core::option::Option::None },
+            };
+            let untagged_lit = container_serde.untagged;
+            let ts_type_expr = match &opts.ts_type {
+                Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
+                None => quote! { ::core::option::Option::None },
+            };
             let schema = if is_command_enum {
                 quote! {
                     {
@@ -895,6 +943,9 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             vec![#(#command_specs),*],
                         );
                         __schema.tag = #tag_expr;
+                        __schema.content = #content_expr;
+                        __schema.untagged = #untagged_lit;
+                        __schema.ts_type = #ts_type_expr;
                         let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
                         #(#enum_constraint_specs)*
                         __schema.invariants.extend(__inv);
@@ -914,6 +965,9 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             name: stringify!(#name).to_string(),
                             kind: #krate::ModelKind::Enum,
                             tag: #tag_expr,
+                            content: #content_expr,
+                            untagged: #untagged_lit,
+                            ts_type: #ts_type_expr,
                             fields: ::std::vec::Vec::new(),
                             invariants: __inv,
                             variants: __variants,
@@ -972,6 +1026,7 @@ pub(crate) struct FieldInfo {
     pub ident: Option<Ident>,
     pub wire_name: String,
     pub ty: Type,
+    pub skip_serializing_if: bool,
     pub norms: Vec<Norm>,
     pub checks: Vec<Check>,
 }
@@ -1113,6 +1168,7 @@ fn collect_fields(fields: &Fields, container_rename: RenameRule) -> Result<Vec<F
                     ident,
                     wire_name,
                     ty: f.ty.clone(),
+                    skip_serializing_if: f_serde.skip_serializing_if,
                     norms: parse_norms(&f.attrs)?,
                     checks: parse_checks(&f.attrs)?,
                 })
@@ -1136,6 +1192,7 @@ fn collect_unnamed_fields(fields: &syn::FieldsUnnamed) -> Result<Vec<FieldInfo>>
                 ident: None,
                 wire_name: format!("field_{i}"),
                 ty: f.ty.clone(),
+                skip_serializing_if: false,
                 norms: parse_norms(&f.attrs)?,
                 checks: parse_checks(&f.attrs)?,
             })
@@ -3354,11 +3411,16 @@ fn struct_schema(
     fields: &[FieldInfo],
     constraints: &[Constraint],
     scope_feats: &[(String, Option<String>)],
+    ts_type: Option<&str>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let field_schemas = field_schema_tokens(fields, scope_feats, krate)?;
     let field_invariants = field_invariant_tokens(fields, scope_feats, krate)?;
     let constraint_specs = constraint_spec_tokens(constraints, scope_feats, krate);
+    let ts_type_expr = match ts_type {
+        Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
+        None => quote! { ::core::option::Option::None },
+    };
     Ok(quote! {
         {
             let __fields = vec![#(#field_schemas),*];
@@ -3369,6 +3431,9 @@ fn struct_schema(
                 name: stringify!(#name).to_string(),
                 kind: #krate::ModelKind::Struct,
                 tag: ::core::option::Option::None,
+                content: ::core::option::Option::None,
+                untagged: false,
+                ts_type: #ts_type_expr,
                 fields: __fields,
                 invariants: __inv,
                 variants: ::std::vec::Vec::new(),
@@ -3399,7 +3464,7 @@ fn field_schema_tokens(
     for field in fields {
         let name = &field.wire_name;
         let type_name = type_name_string(&field.ty);
-        let optional = is_option(&field.ty);
+        let optional = is_option(&field.ty) || field.skip_serializing_if;
         let norms_expr = normalizer_vec_expr(&field.norms, &field.checks, krate);
         let inv_expr = invariant_vec_expr_with_scopes(quote! { #name }, &field.checks, scope_feats, krate);
         let items_expr = sub_schema_expr(

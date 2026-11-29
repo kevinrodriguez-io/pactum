@@ -44,6 +44,9 @@ impl<C: DescribeModel> DescribeModel for ClientEnvelope<C> {
             name: format!("ClientEnvelope<{}>", cmd_schema.name),
             kind: ModelKind::Struct,
             tag: None,
+            content: None,
+            untagged: false,
+            ts_type: None,
             fields: vec![
                 FieldSchema {
                     name: "id".to_string(),

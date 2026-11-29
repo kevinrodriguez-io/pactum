@@ -210,6 +210,17 @@ fn single_crate_facade_and_contract_work_end_to_end() {
     let tools = contract_agent_tools_json().unwrap();
     assert!(tools.contains("create_item"));
 
+    let ts = contract_typescript().unwrap();
+    assert!(ts.contains("export type Cmd ="));
+    assert!(ts.contains("export type CmdName = Cmd[\"command\"];"));
+    assert!(ts.contains("export type CmdReplyMap ="));
+    assert!(ts.contains("export type Ev ="));
+    assert!(ts.contains("export type EvType = Ev[\"type\"];"));
+    assert!(ts.contains("export type CreateBody ="));
+    assert!(ts.contains("export type ContractOperations ="));
+    assert!(ts.contains("export type ContractOperationName = keyof ContractOperations;"));
+    assert!(ts.contains("export type ContractEndpointName = \"create_item\" | \"read_asset\";"));
+
     let req = ClientEnvelope {
         id: "c1".into(),
         command: decoded,

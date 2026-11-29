@@ -47,3 +47,19 @@ fn exported_peer_logic_extracts_mentions_and_rejects_self_dm() {
     let err = validate_direct_message("Ada", "ada", "hello").unwrap_err();
     assert_eq!(err.code(), "SELF_MESSAGE");
 }
+
+#[test]
+fn generated_typescript_contract_matches_snapshot() {
+    let actual = peer_chat_contract::contract_typescript().expect("typescript contract renders");
+    let ts_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../backend-node/src/contract.generated.d.ts");
+    if std::env::var("PACTUM_UPDATE_TS").as_deref() == Ok("1") {
+        std::fs::write(&ts_path, &actual).expect("write backend-node/src/contract.generated.d.ts");
+    }
+    let expected = std::fs::read_to_string(&ts_path)
+        .expect("backend-node/src/contract.generated.d.ts must exist (run PACTUM_UPDATE_TS=1)");
+    assert_eq!(
+        actual, expected,
+        "backend-node/src/contract.generated.d.ts is out of date; re-run with PACTUM_UPDATE_TS=1"
+    );
+}
