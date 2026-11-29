@@ -89,7 +89,7 @@ client = [] # Optional scope feature for client-only checks
 
 [dependencies]
 async-trait = "0.1"
-pactum = "0.2"
+pactum = "0.3"
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
