@@ -86,7 +86,7 @@ fn print_usage() {
          \tbindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--crate <pkg>] [--out <dir>] [--release]\n\
          \tskill [--dir <path>] [--global] [--claude]\n\
          \tcheck [--dir <path>] [--skill <dir>] [-p <crate>]\n\
-         \tdiff <old.idl.json> <new.idl.json>\n\
+         \tdiff [--refine <type>]... <old.idl.json> <new.idl.json>\n\
          \tschema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]\n\
          \ttypescript <idl.json> [--out <file>]\n\
          \topenapi <idl.json> [--routes <routes.json>] [--out <file>]",

@@ -155,16 +155,7 @@ fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumContainerOpt
                             out.unscoped_resolver = Some(parse_type_param_bounds(input)?);
                         }
                         "ts_type" => {
-                            let s: syn::LitStr = input.parse()?;
-                            let val = s.value();
-                            let trimmed = val.trim();
-                            if trimmed.is_empty() {
-                                return Err(Error::new(
-                                    s.span(),
-                                    "ts_type must be a non-empty TypeScript type expression",
-                                ));
-                            }
-                            out.ts_type = Some(trimmed.to_string());
+                            out.ts_type = Some(parse_ts_type_lit(input)?);
                         }
                         other => {
                             return Err(Error::new(
@@ -184,6 +175,52 @@ fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumContainerOpt
         })?;
     }
     Ok(out)
+}
+
+fn parse_ts_type_lit(input: syn::parse::ParseStream<'_>) -> Result<String> {
+    let s: syn::LitStr = input.parse()?;
+    let val = s.value();
+    let trimmed = val.trim();
+    if trimmed.is_empty() {
+        return Err(Error::new(
+            s.span(),
+            "ts_type must be a non-empty TypeScript type expression",
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn parse_pactum_field_opts(attrs: &[Attribute]) -> Result<Option<String>> {
+    let mut ts_type = None;
+    for attr in attrs {
+        if !attr_path_is(attr, "pactum") && !attr_path_is(attr, "wire") {
+            continue;
+        }
+        attr.parse_args_with(|input: syn::parse::ParseStream<'_>| {
+            while !input.is_empty() {
+                let key: Ident = input.parse()?;
+                input.parse::<syn::Token![=]>()?;
+                match key.to_string().as_str() {
+                    "ts_type" => {
+                        ts_type = Some(parse_ts_type_lit(input)?);
+                    }
+                    other => {
+                        return Err(Error::new(
+                            key.span(),
+                            format!("unknown field #[pactum(...)] option `{other}`"),
+                        ));
+                    }
+                }
+                if input.peek(syn::Token![,]) {
+                    let _ = input.parse::<syn::Token![,]>()?;
+                } else {
+                    break;
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(ts_type)
 }
 
 fn lit_str(expr: &Expr) -> Option<String> {
@@ -1027,6 +1064,7 @@ pub(crate) struct FieldInfo {
     pub wire_name: String,
     pub ty: Type,
     pub skip_serializing_if: bool,
+    pub ts_type: Option<String>,
     pub norms: Vec<Norm>,
     pub checks: Vec<Check>,
 }
@@ -1169,6 +1207,7 @@ fn collect_fields(fields: &Fields, container_rename: RenameRule) -> Result<Vec<F
                     wire_name,
                     ty: f.ty.clone(),
                     skip_serializing_if: f_serde.skip_serializing_if,
+                    ts_type: parse_pactum_field_opts(&f.attrs)?,
                     norms: parse_norms(&f.attrs)?,
                     checks: parse_checks(&f.attrs)?,
                 })
@@ -1193,6 +1232,7 @@ fn collect_unnamed_fields(fields: &syn::FieldsUnnamed) -> Result<Vec<FieldInfo>>
                 wire_name: format!("field_{i}"),
                 ty: f.ty.clone(),
                 skip_serializing_if: false,
+                ts_type: parse_pactum_field_opts(&f.attrs)?,
                 norms: parse_norms(&f.attrs)?,
                 checks: parse_checks(&f.attrs)?,
             })
@@ -3497,11 +3537,16 @@ fn field_schema_tokens(
             scope_feats,
             krate,
         );
+        let ts_type_expr = match field.ts_type.as_deref() {
+            Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
+            None => quote! { ::core::option::Option::None },
+        };
         out.push(quote! {
             #krate::FieldSchema {
                 name: #name.to_string(),
                 type_name: #type_name.to_string(),
                 optional: #optional,
+                ts_type: #ts_type_expr,
                 normalizers: #norms_expr,
                 invariants: #inv_expr,
                 items: #items_expr,
@@ -3530,6 +3575,7 @@ fn sub_schema_expr(
             name: #name.to_string(),
             type_name: #type_name.to_string(),
             optional: false,
+            ts_type: ::core::option::Option::None,
             normalizers: #norms_expr,
             invariants: #inv_expr,
             items: ::core::option::Option::None,

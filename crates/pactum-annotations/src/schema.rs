@@ -40,6 +40,8 @@ pub struct FieldSchema {
     pub name: String,
     pub type_name: String,
     pub optional: bool,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ts_type: Option<String>,
     pub normalizers: Vec<String>,
     pub invariants: Vec<InvariantSpec>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
