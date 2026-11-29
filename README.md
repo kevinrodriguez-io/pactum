@@ -169,7 +169,7 @@ edition = "2021"
 rust-version = "1.90"
 
 [dependencies]
-pactum = "0.3"
+pactum = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -193,7 +193,7 @@ client = [] # Optional compile-time scope gate (`--features client`)
 
 [dependencies]
 async-trait = "0.1"
-pactum = "0.3"
+pactum = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
