@@ -695,6 +695,7 @@ fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenStream> {
                             name: #fname.to_string(),
                             type_name: #ty.to_string(),
                             optional: false,
+                            ts_type: ::core::option::Option::None,
                             normalizers: ::std::vec::Vec::new(),
                             invariants: ::std::vec::Vec::new(),
                             items: ::core::option::Option::None,

@@ -333,11 +333,24 @@ fn variant_payload_inline(v: &VariantSchema) -> String {
     }
 }
 
+fn field_ts_type(field: &FieldSchema) -> String {
+    if let Some(custom) = field
+        .ts_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        custom.to_string()
+    } else {
+        rust_type_to_ts(&field.type_name)
+    }
+}
+
 fn tuple_payload_ts(fields: &[FieldSchema]) -> String {
     if fields.len() == 1 {
-        rust_type_to_ts(&fields[0].type_name)
+        field_ts_type(&fields[0])
     } else {
-        let parts: Vec<String> = fields.iter().map(|f| rust_type_to_ts(&f.type_name)).collect();
+        let parts: Vec<String> = fields.iter().map(field_ts_type).collect();
         format!("[{}]", parts.join(", "))
     }
 }
@@ -406,7 +419,7 @@ fn render_operations(
 fn render_fields(out: &mut String, fields: &[FieldSchema], indent: &str) {
     for field in fields {
         let key = format_ts_key(&field.name);
-        let ts_ty = rust_type_to_ts(&field.type_name);
+        let ts_ty = field_ts_type(field);
         let opt = if field.optional { "?" } else { "" };
         writeln!(out, "{indent}{key}{opt}: {ts_ty};").expect("write field");
     }
@@ -909,5 +922,94 @@ mod tests {
         assert_eq!(rust_type_to_ts("[f64;3]"), "[number, number, number]");
         assert_eq!(rust_type_to_ts("[u8; 32]"), "number[]");
         assert_eq!(rust_type_to_ts("&[u8]"), "number[]");
+    }
+
+    #[test]
+    fn renders_field_level_ts_type_overrides_on_structs_commands_and_enums() {
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(rename_all = "camelCase")]
+        #[allow(dead_code)]
+        struct FieldOverrideStruct {
+            #[pactum(ts_type = "Record<string, unknown>")]
+            response: String,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            #[pactum(ts_type = "Record<string, unknown> | null")]
+            extra: Option<String>,
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(tag = "command", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum FieldOverrideCmd {
+            #[reply(FieldOverrideStruct)]
+            Verify {
+                #[pactum(ts_type = "Record<string, unknown>")]
+                response: String,
+            },
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(tag = "type", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum FieldOverrideEvent {
+            AccountSignin {
+                #[pactum(ts_type = "Record<string, unknown>")]
+                sign_in: String,
+            },
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum FieldOverrideTuple {
+            Raw(#[pactum(ts_type = "Record<string, unknown>")] String),
+        }
+
+        let catalog = ContractCatalog::new("field-overrides", "0.1.0").with_models(vec![
+            FieldOverrideStruct::model_schema(),
+            FieldOverrideCmd::model_schema(),
+            FieldOverrideEvent::model_schema(),
+            FieldOverrideTuple::model_schema(),
+        ]);
+
+        let ts = render_typescript(&catalog).unwrap();
+        assert!(ts.contains(
+            "export type FieldOverrideStruct = {\n  response: Record<string, unknown>;\n  extra?: Record<string, unknown> | null;\n};"
+        ));
+        assert!(ts.contains(
+            "export type FieldOverrideCmd =\n  | {\n      command: \"verify\";\n      response: Record<string, unknown>;\n    }\n;"
+        ));
+        assert!(ts.contains(
+            "export type FieldOverrideEvent =\n  | {\n      type: \"accountSignin\";\n      sign_in: Record<string, unknown>;\n    }\n;"
+        ));
+        assert!(ts.contains("export type FieldOverrideTuple =\n  | Record<string, unknown>\n;"));
+    }
+
+    #[test]
+    fn field_schema_ts_type_skips_none_and_deserializes_legacy_idl() {
+        let plain = FieldSchema {
+            name: "id".to_string(),
+            type_name: "String".to_string(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+        let plain_json = serde_json::to_string(&plain).unwrap();
+        assert!(!plain_json.contains("ts_type"));
+
+        let custom = FieldSchema {
+            ts_type: Some("Record<string, unknown>".to_string()),
+            ..plain
+        };
+        let custom_json = serde_json::to_string(&custom).unwrap();
+        assert!(custom_json.contains("\"ts_type\":\"Record<string, unknown>\""));
+
+        let legacy_json = r#"{"name":"id","type_name":"String","optional":false,"normalizers":[],"invariants":[]}"#;
+        let decoded: FieldSchema = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(decoded.ts_type, None);
     }
 }

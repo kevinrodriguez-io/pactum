@@ -171,6 +171,8 @@ cargo test --workspace && cargo pactum check
 
 # 2. Check for accidental breaking changes against saved IDL
 cargo pactum diff contract.idl.json new.idl.json
+# Optional: when retiring/replacing temporary placeholder models (including inside Option/Vec/map wrappers) with new typed structs (rather than mutating a retained model in place):
+cargo pactum diff --refine LiveJsonReply contract.idl.json new.idl.json
 
 # 3. Regenerate target bindings
 cargo pactum bindgen --lang wasm --dir frontend --release
