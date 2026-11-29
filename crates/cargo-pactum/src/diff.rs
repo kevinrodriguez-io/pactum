@@ -183,7 +183,16 @@ pub(crate) struct DiffOptions {
 
 impl DiffOptions {
     fn is_refined(&self, ty: &str) -> bool {
-        self.refine_types.contains(ty.trim())
+        let trimmed = ty.trim();
+        if self.refine_types.contains(trimmed) {
+            return true;
+        }
+        if !trimmed.contains('<') {
+            if let Some(short) = trimmed.rsplit("::").next().map(str::trim) {
+                return self.refine_types.contains(short);
+            }
+        }
+        false
     }
 }
 
@@ -192,6 +201,9 @@ fn push_refine_types(opts: &mut DiffOptions, raw: &str, flag: &str) -> Result<()
     for part in raw.split(',') {
         let trimmed = part.trim();
         if !trimmed.is_empty() {
+            if trimmed.starts_with('-') {
+                return Err(format!("{flag} expects a type name, got flag `{trimmed}`"));
+            }
             opts.refine_types.insert(trimmed.to_string());
             added = true;
         }
@@ -208,7 +220,10 @@ pub fn run_diff(args: &[String]) -> Result<i32, String> {
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
-        if arg == "--refine" {
+        if arg == "-h" || arg == "--help" {
+            println!("Usage: cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>");
+            return Ok(0);
+        } else if arg == "--refine" {
             i += 1;
             let val = args.get(i).ok_or_else(|| DIFF_USAGE.to_string())?;
             push_refine_types(&mut opts, val, "--refine")?;
@@ -277,7 +292,7 @@ pub(crate) fn diff_catalogs_with(
             None => breaking.push(format!("command `{name}` removed")),
             Some(new_cmd) => {
                 if old_cmd.reply != new_cmd.reply {
-                    if opts.is_refined(&old_cmd.reply) {
+                    if is_refined_type(&old_cmd.reply, &new_cmd.reply, opts) {
                         non_breaking.push(format!(
                             "command `{name}` reply refined `{}` -> `{}`",
                             old_cmd.reply, new_cmd.reply
@@ -314,7 +329,7 @@ pub(crate) fn diff_catalogs_with(
             Some(new_op) => {
                 if old_op.body != new_op.body {
                     if let (Some(old_b), Some(new_b)) = (&old_op.body, &new_op.body) {
-                        if opts.is_refined(old_b) {
+                        if is_refined_type(old_b, new_b, opts) {
                             non_breaking.push(format!(
                                 "operation `{name}` body refined `{old_b}` -> `{new_b}`"
                             ));
@@ -332,7 +347,7 @@ pub(crate) fn diff_catalogs_with(
                     }
                 }
                 if old_op.response != new_op.response {
-                    if opts.is_refined(&old_op.response) {
+                    if is_refined_type(&old_op.response, &new_op.response, opts) {
                         non_breaking.push(format!(
                             "operation `{name}` response refined `{}` -> `{}`",
                             old_op.response, new_op.response
@@ -465,26 +480,134 @@ fn diff_enum_variants(
     }
 }
 
-fn strip_option(ty: &str) -> Option<&str> {
+const OPTION_WRAPPERS: &[&str] = &["Option", "core::option::Option", "std::option::Option"];
+const SEQ_WRAPPERS: &[&str] = &[
+    "Vec",
+    "std::vec::Vec",
+    "alloc::vec::Vec",
+    "VecDeque",
+    "std::collections::VecDeque",
+    "alloc::collections::VecDeque",
+    "HashSet",
+    "std::collections::HashSet",
+    "BTreeSet",
+    "std::collections::BTreeSet",
+    "alloc::collections::BTreeSet",
+    "IndexSet",
+    "indexmap::IndexSet",
+];
+const PTR_WRAPPERS: &[&str] = &[
+    "Box",
+    "std::boxed::Box",
+    "alloc::boxed::Box",
+    "Arc",
+    "std::sync::Arc",
+    "alloc::sync::Arc",
+    "Rc",
+    "std::rc::Rc",
+    "alloc::rc::Rc",
+];
+const MAP_WRAPPERS: &[&str] = &[
+    "BTreeMap",
+    "std::collections::BTreeMap",
+    "alloc::collections::BTreeMap",
+    "HashMap",
+    "std::collections::HashMap",
+    "IndexMap",
+    "indexmap::IndexMap",
+];
+
+fn strip_generic_wrapper<'a>(ty: &'a str, names: &[&str]) -> Option<&'a str> {
     let trimmed = ty.trim();
-    for prefix in ["Option<", "core::option::Option<", "std::option::Option<"] {
-        if let Some(rest) = trimmed.strip_prefix(prefix) {
-            if let Some(inner) = rest.strip_suffix('>') {
-                return Some(inner.trim());
+    let open = trimmed.find('<')?;
+    if !trimmed.ends_with('>') {
+        return None;
+    }
+    let head = trimmed[..open].trim().trim_start_matches("::");
+    if !names.contains(&head) {
+        return None;
+    }
+    let inner = &trimmed[open + 1..trimmed.len() - 1];
+    let mut depth = 1usize;
+    for ch in inner.chars() {
+        match ch {
+            '<' => depth += 1,
+            '>' => {
+                depth -= 1;
+                if depth == 0 {
+                    return None;
+                }
             }
+            _ => {}
         }
     }
-    None
+    if depth != 1 {
+        return None;
+    }
+    Some(inner.trim())
 }
 
-fn is_refined_field_type(old_ty: &str, new_ty: &str, opts: &DiffOptions) -> bool {
+fn split_top_level_comma(input: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth_angle = 0usize;
+    let mut depth_paren = 0usize;
+    let mut depth_bracket = 0usize;
+    let mut start = 0usize;
+    for (idx, ch) in input.char_indices() {
+        match ch {
+            '<' => depth_angle += 1,
+            '>' => depth_angle = depth_angle.saturating_sub(1),
+            '(' => depth_paren += 1,
+            ')' => depth_paren = depth_paren.saturating_sub(1),
+            '[' => depth_bracket += 1,
+            ']' => depth_bracket = depth_bracket.saturating_sub(1),
+            ',' if depth_angle == 0 && depth_paren == 0 && depth_bracket == 0 => {
+                parts.push(input[start..idx].trim());
+                start = idx + ch.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    parts.push(input[start..].trim());
+    parts
+}
+
+fn is_refined_type(old_ty: &str, new_ty: &str, opts: &DiffOptions) -> bool {
+    let old_ty = old_ty.trim();
+    let new_ty = new_ty.trim();
+    if new_ty.is_empty() {
+        return false;
+    }
     if opts.is_refined(old_ty) {
         return true;
     }
-    matches!(
-        (strip_option(old_ty), strip_option(new_ty)),
-        (Some(old_inner), Some(new_inner)) if opts.is_refined(old_inner) && !new_inner.is_empty()
-    )
+    for group in [OPTION_WRAPPERS, SEQ_WRAPPERS, PTR_WRAPPERS] {
+        if let (Some(o_inner), Some(n_inner)) = (
+            strip_generic_wrapper(old_ty, group),
+            strip_generic_wrapper(new_ty, group),
+        ) {
+            let o_elem = split_top_level_comma(o_inner)
+                .into_iter()
+                .find(|s| !s.is_empty());
+            let n_elem = split_top_level_comma(n_inner)
+                .into_iter()
+                .find(|s| !s.is_empty());
+            if let (Some(oe), Some(ne)) = (o_elem, n_elem) {
+                return is_refined_type(oe, ne, opts);
+            }
+        }
+    }
+    if let (Some(o_inner), Some(n_inner)) = (
+        strip_generic_wrapper(old_ty, MAP_WRAPPERS),
+        strip_generic_wrapper(new_ty, MAP_WRAPPERS),
+    ) {
+        let o_parts = split_top_level_comma(o_inner);
+        let n_parts = split_top_level_comma(n_inner);
+        if o_parts.len() >= 2 && n_parts.len() >= 2 && o_parts[0] == n_parts[0] {
+            return is_refined_type(o_parts[1], n_parts[1], opts);
+        }
+    }
+    false
 }
 
 fn diff_fields(
@@ -502,7 +625,7 @@ fn diff_fields(
             None => breaking.push(format!("{scope} field `{fname}` removed")),
             Some(nf) => {
                 if of.type_name != nf.type_name {
-                    if is_refined_field_type(&of.type_name, &nf.type_name, opts) {
+                    if is_refined_type(&of.type_name, &nf.type_name, opts) {
                         non_breaking.push(format!(
                             "{scope} field `{fname}` type refined `{}` -> `{}`",
                             of.type_name, nf.type_name
@@ -936,6 +1059,180 @@ mod tests {
             .breaking
             .iter()
             .any(|m| m.contains("model `Holder` field `tag` type changed")));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_refine_handles_nested_wrappers_and_rejects_shape_changes() {
+        let field = |name: &str, ty: &str| FieldSchema {
+            name: name.into(),
+            type_name: ty.into(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+
+        let old = ContractCatalog::new("app", "0.1.0").with_models(vec![ModelSchema::struct_model(
+            "Container",
+            vec![
+                field("items", "Vec<LiveJsonReply>"),
+                field("optItems", "Option<Vec<LiveJsonReply>>"),
+                field("mapItems", "BTreeMap<String, LiveJsonReply>"),
+                field("boxed", "Box<LiveJsonReply>"),
+                field("fqOpt", "::core::option::Option<LiveJsonReply>"),
+                field("qualified", "crate::LiveJsonReply"),
+            ],
+        )]);
+
+        let new_ok =
+            ContractCatalog::new("app", "0.2.0").with_models(vec![ModelSchema::struct_model(
+                "Container",
+                vec![
+                    field("items", "Vec<ItemView>"),
+                    field("optItems", "Option<Vec<ItemView>>"),
+                    field("mapItems", "BTreeMap<String, ItemView>"),
+                    field("boxed", "Box<TypedPayload>"),
+                    field("fqOpt", "Option<TypedPayload>"),
+                    field("qualified", "TypedPayload"),
+                ],
+            )]);
+
+        let mut opts = DiffOptions::default();
+        opts.refine_types.insert("LiveJsonReply".into());
+        let ok_report = diff_catalogs_with(&old, &new_ok, &opts);
+        assert!(
+            ok_report.breaking.is_empty(),
+            "unexpected breaking changes: {:?}",
+            ok_report.breaking
+        );
+        assert_eq!(ok_report.non_breaking.len(), 6);
+
+        let old_shape =
+            ContractCatalog::new("app", "0.1.0").with_models(vec![ModelSchema::struct_model(
+                "ShapeMismatch",
+                vec![
+                    field("optToScalar", "Option<LiveJsonReply>"),
+                    field("vecToScalar", "Vec<LiveJsonReply>"),
+                    field("mapKeyChange", "BTreeMap<String, LiveJsonReply>"),
+                ],
+            )]);
+        let new_shape =
+            ContractCatalog::new("app", "0.2.0").with_models(vec![ModelSchema::struct_model(
+                "ShapeMismatch",
+                vec![
+                    field("optToScalar", "TypedPayload"),
+                    field("vecToScalar", "TypedPayload"),
+                    field("mapKeyChange", "BTreeMap<i64, ItemView>"),
+                ],
+            )]);
+        let bad_report = diff_catalogs_with(&old_shape, &new_shape, &opts);
+        assert_eq!(bad_report.breaking.len(), 3);
+        assert!(bad_report
+            .breaking
+            .iter()
+            .any(|m| m.contains("optToScalar")));
+        assert!(bad_report
+            .breaking
+            .iter()
+            .any(|m| m.contains("vecToScalar")));
+        assert!(bad_report
+            .breaking
+            .iter()
+            .any(|m| m.contains("mapKeyChange")));
+    }
+
+    #[test]
+    fn run_diff_cli_flag_parsing_and_help() {
+        assert_eq!(run_diff(&["-h".to_string()]).unwrap(), 0);
+        assert_eq!(run_diff(&["--help".to_string()]).unwrap(), 0);
+
+        let err_empty = run_diff(&[
+            "--refine".to_string(),
+            "".to_string(),
+            "a.json".to_string(),
+            "b.json".to_string(),
+        ])
+        .unwrap_err();
+        assert!(err_empty.contains("non-empty"));
+
+        let err_comma = run_diff(&[
+            "--refine=,".to_string(),
+            "a.json".to_string(),
+            "b.json".to_string(),
+        ])
+        .unwrap_err();
+        assert!(err_comma.contains("non-empty"));
+
+        let err_flag_val = run_diff(&[
+            "--refine".to_string(),
+            "--bogus".to_string(),
+            "a.json".to_string(),
+            "b.json".to_string(),
+        ])
+        .unwrap_err();
+        assert!(err_flag_val.contains("got flag `--bogus`"));
+
+        let err_unknown = run_diff(&[
+            "--bogus".to_string(),
+            "a.json".to_string(),
+            "b.json".to_string(),
+        ])
+        .unwrap_err();
+        assert!(err_unknown.contains("unknown flag `--bogus`"));
+
+        let field = |name: &str, ty: &str| FieldSchema {
+            name: name.into(),
+            type_name: ty.into(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+        let old = ContractCatalog::new("app", "0.1.0")
+            .with_operations(vec![OperationSpec::new(
+                "op",
+                Some("LiveJsonBody".into()),
+                "LiveJsonReply",
+            )])
+            .with_models(vec![
+                ModelSchema::struct_model("LiveJsonBody", vec![field("raw", "String")]),
+                ModelSchema::struct_model("LiveJsonReply", vec![field("raw", "String")]),
+            ]);
+        let new = ContractCatalog::new("app", "0.2.0")
+            .with_operations(vec![OperationSpec::new(
+                "op",
+                Some("TypedBody".into()),
+                "TypedReply",
+            )])
+            .with_models(vec![
+                ModelSchema::struct_model("TypedBody", vec![field("id", "String")]),
+                ModelSchema::struct_model("TypedReply", vec![field("ok", "bool")]),
+            ]);
+
+        let dir = std::env::temp_dir().join(format!("pactum-cli-diff-csv-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let old_path = dir.join("old.idl.json");
+        let new_path = dir.join("new.idl.json");
+        fs::write(&old_path, serde_json::to_string_pretty(&old).unwrap()).unwrap();
+        fs::write(&new_path, serde_json::to_string_pretty(&new).unwrap()).unwrap();
+
+        let rc = run_diff(&[
+            "--refine".to_string(),
+            "LiveJsonReply,LiveJsonBody".to_string(),
+            old_path.to_str().unwrap().to_string(),
+            new_path.to_str().unwrap().to_string(),
+        ])
+        .unwrap();
+        assert_eq!(rc, 0);
 
         let _ = fs::remove_dir_all(&dir);
     }

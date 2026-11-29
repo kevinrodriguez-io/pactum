@@ -984,4 +984,32 @@ mod tests {
         ));
         assert!(ts.contains("export type FieldOverrideTuple =\n  | Record<string, unknown>\n;"));
     }
+
+    #[test]
+    fn field_schema_ts_type_skips_none_and_deserializes_legacy_idl() {
+        let plain = FieldSchema {
+            name: "id".to_string(),
+            type_name: "String".to_string(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+        let plain_json = serde_json::to_string(&plain).unwrap();
+        assert!(!plain_json.contains("ts_type"));
+
+        let custom = FieldSchema {
+            ts_type: Some("Record<string, unknown>".to_string()),
+            ..plain
+        };
+        let custom_json = serde_json::to_string(&custom).unwrap();
+        assert!(custom_json.contains("\"ts_type\":\"Record<string, unknown>\""));
+
+        let legacy_json = r#"{"name":"id","type_name":"String","optional":false,"normalizers":[],"invariants":[]}"#;
+        let decoded: FieldSchema = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(decoded.ts_type, None);
+    }
 }
