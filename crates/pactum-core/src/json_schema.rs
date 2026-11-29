@@ -333,8 +333,38 @@ fn model_to_schema(model: &ModelSchema, ref_prefix: &str) -> Value {
                 .commands
                 .iter()
                 .map(|c| {
-                    let mut obj = fields_object_schema(&c.fields, &c.invariants, ref_prefix);
-                    inject_tag(&mut obj, tag, &c.name);
+                    let mut obj = if model.untagged {
+                        if c.fields.is_empty() {
+                            json!({ "type": "null" })
+                        } else {
+                            fields_object_schema(&c.fields, &c.invariants, ref_prefix)
+                        }
+                    } else if let Some(content_key) = model.content.as_deref() {
+                        if c.fields.is_empty() {
+                            json!({
+                                "type": "object",
+                                "required": [tag],
+                                "properties": {
+                                    tag: { "const": c.name }
+                                }
+                            })
+                        } else {
+                            let payload =
+                                fields_object_schema(&c.fields, &c.invariants, ref_prefix);
+                            json!({
+                                "type": "object",
+                                "required": [tag, content_key],
+                                "properties": {
+                                    tag: { "const": c.name },
+                                    content_key: payload,
+                                }
+                            })
+                        }
+                    } else {
+                        let mut o = fields_object_schema(&c.fields, &c.invariants, ref_prefix);
+                        inject_tag(&mut o, tag, &c.name);
+                        o
+                    };
                     if let Value::Object(ref mut map) = obj {
                         map.insert("x-pactum-reply".to_string(), json!(c.reply));
                     }
@@ -421,7 +451,7 @@ fn variant_to_schema(
         });
     }
     if let Some(tag_key) = tag {
-        if v.tuple && v.fields.len() == 1 {
+        if v.tuple && !v.fields.is_empty() {
             return json!({
                 "allOf": [
                     {
@@ -431,7 +461,7 @@ fn variant_to_schema(
                             tag_key: { "const": v.name }
                         }
                     },
-                    field_to_schema(&v.fields[0], ref_prefix)
+                    variant_payload_schema(v, ref_prefix)
                 ]
             });
         }
@@ -945,5 +975,57 @@ mod tests {
             js["$defs"]["Update"]["oneOf"][1]["properties"]["data"]["minItems"],
             2
         );
+    }
+
+    #[test]
+    fn renders_adjacently_tagged_and_untagged_command_enums() {
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[allow(dead_code)]
+        struct OkReply {
+            ok: bool,
+        }
+
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[serde(tag = "op", content = "args", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum AdjCmd {
+            #[reply(OkReply)]
+            Reset,
+            #[reply(OkReply)]
+            Rename { title: String },
+        }
+
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum UntaggedCmd {
+            #[reply(OkReply)]
+            Unit,
+            #[reply(OkReply)]
+            Echo { body: String },
+        }
+
+        let catalog = ContractCatalog::new("cmds", "0.1.0").with_models(vec![
+            OkReply::model_schema(),
+            AdjCmd::model_schema(),
+            UntaggedCmd::model_schema(),
+        ]);
+
+        let js: Value = serde_json::from_str(&render_json_schema(&catalog).unwrap()).unwrap();
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][0]["properties"]["op"]["const"], "reset");
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][0]["x-pactum-reply"], "OkReply");
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][1]["required"], json!(["op", "args"]));
+        assert_eq!(
+            js["$defs"]["AdjCmd"]["oneOf"][1]["properties"]["args"]["properties"]["title"]["type"],
+            "string"
+        );
+        assert_eq!(js["$defs"]["AdjCmd"]["oneOf"][1]["x-pactum-reply"], "OkReply");
+        assert_eq!(js["$defs"]["UntaggedCmd"]["oneOf"][0]["type"], "null");
+        assert_eq!(js["$defs"]["UntaggedCmd"]["oneOf"][0]["x-pactum-reply"], "OkReply");
+        assert_eq!(
+            js["$defs"]["UntaggedCmd"]["oneOf"][1]["properties"]["body"]["type"],
+            "string"
+        );
+        assert!(js["$defs"]["UntaggedCmd"]["oneOf"][1]["properties"].get("command").is_none());
     }
 }

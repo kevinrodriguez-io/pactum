@@ -156,7 +156,15 @@ fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumContainerOpt
                         }
                         "ts_type" => {
                             let s: syn::LitStr = input.parse()?;
-                            out.ts_type = Some(s.value());
+                            let val = s.value();
+                            let trimmed = val.trim();
+                            if trimmed.is_empty() {
+                                return Err(Error::new(
+                                    s.span(),
+                                    "ts_type must be a non-empty TypeScript type expression",
+                                ));
+                            }
+                            out.ts_type = Some(trimmed.to_string());
                         }
                         other => {
                             return Err(Error::new(

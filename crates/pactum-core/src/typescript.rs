@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use pactum_annotations::{CommandSpec, FieldSchema, ModelKind, ModelSchema, VariantSchema};
+use pactum_annotations::{FieldSchema, ModelKind, ModelSchema, VariantSchema};
 
 use crate::catalog::{ContractCatalog, OperationSpec};
 use crate::error::Error;
@@ -51,14 +51,20 @@ pub fn render_typescript_with(
             .model_overrides
             .get(&model.name)
             .map(String::as_str)
-            .or(model.ts_type.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                model
+                    .ts_type
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+            })
         {
             writeln!(out, "export type {} = {override_ty};\n", model.name).expect("write override");
             if model.kind == ModelKind::CommandEnum {
                 has_command_enum = true;
-                emit_command_companions(&mut out, model, &existing_names);
-            } else if model.kind == ModelKind::Enum && !model.untagged {
-                emit_enum_tag_alias(&mut out, model, &existing_names);
+                emit_command_companions(&mut out, model, &existing_names, true);
             }
             continue;
         }
@@ -95,6 +101,10 @@ pub fn render_typescript_with(
         render_operations(&mut out, &catalog.operations, &existing_names);
     }
 
+    while out.ends_with("\n\n") {
+        out.pop();
+    }
+
     Ok(out)
 }
 
@@ -118,7 +128,29 @@ fn render_command_enum(out: &mut String, model: &ModelSchema, existing_names: &B
         writeln!(out, "export type {} =", model.name).expect("write command enum start");
         for cmd in &model.commands {
             let cmd_lit = json_literal(&cmd.name);
-            if cmd.fields.is_empty() {
+            if model.untagged {
+                if cmd.fields.is_empty() {
+                    writeln!(out, "  | null").expect("write untagged unit command");
+                } else {
+                    writeln!(out, "  | {{").expect("write untagged command header");
+                    render_fields(out, &cmd.fields, "      ");
+                    out.push_str("    }\n");
+                }
+            } else if let Some(content_key) = model.content.as_deref() {
+                let content_prop = format_ts_key(content_key);
+                if cmd.fields.is_empty() {
+                    writeln!(out, "  | {{ {tag_key}: {cmd_lit} }}")
+                        .expect("write adj unit command");
+                } else {
+                    writeln!(
+                        out,
+                        "  | {{\n      {tag_key}: {cmd_lit};\n      {content_prop}: {{"
+                    )
+                    .expect("write adj command header");
+                    render_fields(out, &cmd.fields, "        ");
+                    out.push_str("      };\n    }\n");
+                }
+            } else if cmd.fields.is_empty() {
                 writeln!(out, "  | {{ {tag_key}: {cmd_lit} }}").expect("write unit command");
             } else {
                 writeln!(out, "  | {{\n      {tag_key}: {cmd_lit};").expect("write command header");
@@ -129,20 +161,36 @@ fn render_command_enum(out: &mut String, model: &ModelSchema, existing_names: &B
         out.push_str(";\n\n");
     }
 
-    emit_command_companions(out, model, existing_names);
+    emit_command_companions(out, model, existing_names, model.untagged);
 }
 
 fn emit_command_companions(
     out: &mut String,
     model: &ModelSchema,
     existing_names: &BTreeSet<&str>,
+    use_literal_names: bool,
 ) {
     let tag = model.tag.as_deref().unwrap_or("command");
     let name_alias = format!("{}Name", model.name);
     if !existing_names.contains(name_alias.as_str()) {
-        let tag_lit = json_literal(tag);
-        writeln!(out, "export type {name_alias} = {}[{tag_lit}];\n", model.name)
-            .expect("write command name alias");
+        if use_literal_names {
+            if model.commands.is_empty() {
+                writeln!(out, "export type {name_alias} = never;\n")
+                    .expect("write empty command name alias");
+            } else {
+                let union: Vec<String> = model
+                    .commands
+                    .iter()
+                    .map(|cmd| json_literal(&cmd.name))
+                    .collect();
+                writeln!(out, "export type {name_alias} = {};\n", union.join(" | "))
+                    .expect("write literal command name alias");
+            }
+        } else {
+            let tag_lit = json_literal(tag);
+            writeln!(out, "export type {name_alias} = {}[{tag_lit}];\n", model.name)
+                .expect("write command name alias");
+        }
     }
 
     let reply_map_alias = format!("{}ReplyMap", model.name);
@@ -371,13 +419,43 @@ pub fn rust_type_to_ts(raw: &str) -> String {
         return "null".to_string();
     }
 
-    if let Some(inner) = strip_generic_wrapper(ty, &["Option", "core::option::Option", "std::option::Option"]) {
+    if let Some(inner) =
+        strip_generic_wrapper(ty, &["Option", "core::option::Option", "std::option::Option"])
+    {
         let inner_ts = rust_type_to_ts(inner);
-        return if inner_ts.ends_with(" | undefined") || inner_ts == "undefined" {
+        return if inner_ts.ends_with(" | null") || inner_ts == "null" {
             inner_ts
         } else {
-            format!("{inner_ts} | undefined")
+            format!("{inner_ts} | null")
         };
+    }
+
+    if let Some(inner) = strip_generic_wrapper(
+        ty,
+        &[
+            "Box",
+            "std::boxed::Box",
+            "alloc::boxed::Box",
+            "Arc",
+            "std::sync::Arc",
+            "alloc::sync::Arc",
+            "Rc",
+            "std::rc::Rc",
+            "alloc::rc::Rc",
+        ],
+    ) {
+        return rust_type_to_ts(inner);
+    }
+
+    if let Some(inner) =
+        strip_generic_wrapper(ty, &["Cow", "std::borrow::Cow", "alloc::borrow::Cow"])
+    {
+        if let Some(value_ty) = split_top_level_all(inner, ',')
+            .into_iter()
+            .rfind(|p| !p.is_empty() && !p.starts_with('\''))
+        {
+            return rust_type_to_ts(value_ty);
+        }
     }
 
     if let Some(inner) = strip_generic_wrapper(
@@ -386,14 +464,25 @@ pub fn rust_type_to_ts(raw: &str) -> String {
             "Vec",
             "std::vec::Vec",
             "alloc::vec::Vec",
+            "VecDeque",
+            "std::collections::VecDeque",
+            "alloc::collections::VecDeque",
             "HashSet",
             "std::collections::HashSet",
             "BTreeSet",
             "std::collections::BTreeSet",
+            "alloc::collections::BTreeSet",
+            "IndexSet",
+            "indexmap::IndexSet",
         ],
     ) {
-        let inner_ts = rust_type_to_ts(inner);
-        return format_ts_array(&inner_ts);
+        if let Some(elem_ty) = split_top_level_all(inner, ',')
+            .into_iter()
+            .find(|p| !p.is_empty())
+        {
+            let inner_ts = rust_type_to_ts(elem_ty);
+            return format_ts_array(&inner_ts);
+        }
     }
 
     if let Some(inner) = strip_generic_wrapper(
@@ -401,15 +490,37 @@ pub fn rust_type_to_ts(raw: &str) -> String {
         &[
             "BTreeMap",
             "std::collections::BTreeMap",
+            "alloc::collections::BTreeMap",
             "HashMap",
             "std::collections::HashMap",
+            "IndexMap",
+            "indexmap::IndexMap",
         ],
     ) {
-        if let Some((k, v)) = split_top_level_once(inner, ',') {
-            let k_ts = rust_type_to_ts(k);
-            let v_ts = rust_type_to_ts(v);
+        let parts = split_top_level_all(inner, ',');
+        if parts.len() >= 2 {
+            let k_ts = rust_type_to_ts(parts[0]);
+            let v_ts = rust_type_to_ts(parts[1]);
             return format!("Record<{k_ts}, {v_ts}>");
         }
+    }
+
+    if let Some(inner) = ty.strip_prefix("&[").and_then(|s| s.strip_suffix(']')) {
+        return format_ts_array(&rust_type_to_ts(inner));
+    }
+
+    if ty.starts_with('[') && ty.ends_with(']') {
+        let inner = ty[1..ty.len() - 1].trim();
+        if let Some((elem_raw, len_raw)) = split_top_level_once(inner, ';') {
+            let elem_ts = rust_type_to_ts(elem_raw);
+            if let Ok(len) = len_raw.trim().parse::<usize>() {
+                if len <= 16 {
+                    return format!("[{}]", vec![elem_ts; len].join(", "));
+                }
+            }
+            return format_ts_array(&elem_ts);
+        }
+        return format_ts_array(&rust_type_to_ts(inner));
     }
 
     if ty.starts_with('(') && ty.ends_with(')') {
@@ -434,7 +545,26 @@ pub fn rust_type_to_ts(raw: &str) -> String {
         "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64"
         | "u128" | "usize" | "f32" | "f64" => "number".to_string(),
         "Value" | "serde_json::Value" => "unknown".to_string(),
-        other => other.rsplit("::").next().unwrap_or(other).trim().to_string(),
+        other => {
+            if let Some(open) = other.find('<') {
+                if other.ends_with('>') {
+                    let head = other[..open].trim();
+                    let short_head = head.rsplit("::").next().unwrap_or(head).trim();
+                    let args_raw = other[open + 1..other.len() - 1].trim();
+                    let rendered: Vec<String> = split_top_level_all(args_raw, ',')
+                        .into_iter()
+                        .filter(|p| !p.is_empty() && !p.starts_with('\''))
+                        .map(rust_type_to_ts)
+                        .collect();
+                    return if rendered.is_empty() {
+                        short_head.to_string()
+                    } else {
+                        format!("{short_head}<{}>", rendered.join(", "))
+                    };
+                }
+            }
+            other.rsplit("::").next().unwrap_or(other).trim().to_string()
+        }
     }
 }
 
@@ -514,10 +644,6 @@ fn json_literal(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| format!("\"{}\"", s.replace('"', "\\\"")))
 }
 
-// Keep unused import clean when catalog commands list is empty on no-op builds.
-#[allow(dead_code)]
-fn _assert_command_spec(_: &CommandSpec) {}
-
 #[cfg(test)]
 mod tests {
     use pactum_annotations::DescribeModel;
@@ -563,14 +689,15 @@ mod tests {
         assert!(ts.contains("// Generated by pactum from \"test-app\" v1.2.3."));
         assert!(ts.contains("export type Coord = number | string;"));
         assert!(ts.contains("id: string;"));
-        assert!(ts.contains("count?: number | undefined;"));
+        assert!(ts.contains("count?: number | null;"));
         assert!(ts.contains("coords: Coord[];"));
         assert!(ts.contains("tags: string[];"));
         assert!(ts.contains("labels: Record<string, number[]>;"));
         assert_eq!(rust_type_to_ts("(String, bool)"), "[string, boolean]");
         assert_eq!(rust_type_to_ts("()"), "null");
         assert!(ts.contains("hasSticker?: boolean;"));
-        assert!(ts.contains("\"kebab-key\"?: string | undefined;"));
+        assert!(ts.contains("\"kebab-key\"?: string | null;"));
+        assert!(ts.ends_with('\n') && !ts.ends_with("\n\n"));
     }
 
     #[test]
@@ -681,7 +808,106 @@ mod tests {
         assert!(override_ts.contains("export type Boxed = { custom: true };"));
 
         let default_ts = render_typescript(&catalog).unwrap();
-        assert!(default_ts.contains("items: Array<string | undefined>;"));
-        assert!(default_ts.contains("raw?: string | undefined;"));
+        assert!(default_ts.contains("items: Array<string | null>;"));
+        assert!(default_ts.contains("raw?: string | null;"));
+    }
+
+    #[test]
+    fn renders_null_options_overrides_without_broken_tag_aliases_command_modes_and_generics() {
+        #[derive(Serialize, Deserialize, Model)]
+        #[pactum(ts_type = "string | number")]
+        #[serde(tag = "type", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum CustomEvent {
+            Started { id: String },
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[pactum(ts_type = "Record<string, unknown>")]
+        #[serde(tag = "command", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum CustomCmd {
+            #[reply(OkReply)]
+            Ping,
+            #[reply(OkReply)]
+            Save { id: String },
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[allow(dead_code)]
+        struct OkReply {
+            ok: bool,
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(tag = "op", content = "args", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum AdjCmd {
+            #[reply(OkReply)]
+            Reset,
+            #[reply(OkReply)]
+            Rename { title: String },
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum UntaggedCmd {
+            #[reply(OkReply)]
+            Unit,
+            #[reply(OkReply)]
+            Echo { body: String },
+        }
+
+        let catalog = ContractCatalog::new("edge", "0.1.0").with_models(vec![
+            OkReply::model_schema(),
+            CustomEvent::model_schema(),
+            CustomCmd::model_schema(),
+            AdjCmd::model_schema(),
+            UntaggedCmd::model_schema(),
+        ]);
+        let ts = render_typescript(&catalog).unwrap();
+        assert!(ts.contains("export type CustomEvent = string | number;"));
+        assert!(!ts.contains("CustomEventType"));
+        assert!(ts.contains("export type CustomCmd = Record<string, unknown>;"));
+        assert!(ts.contains("export type CustomCmdName = \"ping\" | \"save\";"));
+        assert!(!ts.contains("CustomCmd[\"command\"]"));
+        assert!(ts.contains(
+            "export type AdjCmd =\n  | { op: \"reset\" }\n  | {\n      op: \"rename\";\n      args: {\n        title: string;\n      };\n    }\n;"
+        ));
+        assert!(ts.contains("export type AdjCmdName = AdjCmd[\"op\"];"));
+        assert!(ts.contains(
+            "export type UntaggedCmd =\n  | null\n  | {\n      body: string;\n    }\n;"
+        ));
+        assert!(ts.contains("export type UntaggedCmdName = \"Unit\" | \"Echo\";"));
+        assert!(ts.ends_with('\n') && !ts.ends_with("\n\n"));
+
+        assert_eq!(rust_type_to_ts("Option<Option<String>>"), "string | null");
+        assert_eq!(
+            rust_type_to_ts("BTreeMap<String, Option<i32>>"),
+            "Record<string, number | null>"
+        );
+        assert_eq!(
+            rust_type_to_ts("(Option<String>, bool)"),
+            "[string | null, boolean]"
+        );
+        assert_eq!(rust_type_to_ts("Box<crate::Node>"), "Node");
+        assert_eq!(rust_type_to_ts("std::sync::Arc<String>"), "string");
+        assert_eq!(rust_type_to_ts("std::borrow::Cow<'_, str>"), "string");
+        assert_eq!(
+            rust_type_to_ts("ClientEnvelope<crate::PeerCommand>"),
+            "ClientEnvelope<PeerCommand>"
+        );
+        assert_eq!(
+            rust_type_to_ts("HashMap<String, i32, std::hash::RandomState>"),
+            "Record<string, number>"
+        );
+        assert_eq!(
+            rust_type_to_ts("alloc::collections::BTreeMap<String, i32>"),
+            "Record<string, number>"
+        );
+        assert_eq!(rust_type_to_ts("[f64;3]"), "[number, number, number]");
+        assert_eq!(rust_type_to_ts("[u8; 32]"), "number[]");
+        assert_eq!(rust_type_to_ts("&[u8]"), "number[]");
     }
 }

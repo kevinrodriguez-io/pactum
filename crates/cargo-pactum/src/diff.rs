@@ -291,8 +291,28 @@ pub(crate) fn diff_catalogs(old: &ContractCatalog, new: &ContractCatalog) -> Dif
                         &mut breaking,
                         &mut non_breaking,
                     );
-                } else if old_m.kind == ModelKind::Enum {
-                    diff_enum_variants(name, old_m, new_m, &mut breaking, &mut non_breaking);
+                } else {
+                    if old_m.untagged != new_m.untagged {
+                        breaking.push(format!(
+                            "model `{name}` untagged representation changed `{}` -> `{}`",
+                            old_m.untagged, new_m.untagged
+                        ));
+                    }
+                    if old_m.tag != new_m.tag {
+                        breaking.push(format!(
+                            "model `{name}` tag changed `{:?}` -> `{:?}`",
+                            old_m.tag, new_m.tag
+                        ));
+                    }
+                    if old_m.content != new_m.content {
+                        breaking.push(format!(
+                            "model `{name}` content changed `{:?}` -> `{:?}`",
+                            old_m.content, new_m.content
+                        ));
+                    }
+                    if old_m.kind == ModelKind::Enum {
+                        diff_enum_variants(name, old_m, new_m, &mut breaking, &mut non_breaking);
+                    }
                 }
             }
         }
@@ -321,13 +341,21 @@ fn diff_enum_variants(
     for (vname, ov) in &old_v {
         match new_v.get(vname) {
             None => breaking.push(format!("model `{model_name}` variant `{vname}` removed")),
-            Some(nv) => diff_fields(
-                &format!("model `{model_name}.{vname}`"),
-                &ov.fields,
-                &nv.fields,
-                breaking,
-                non_breaking,
-            ),
+            Some(nv) => {
+                if ov.tuple != nv.tuple {
+                    breaking.push(format!(
+                        "model `{model_name}.{vname}` representation changed (tuple `{}` -> `{}`)",
+                        ov.tuple, nv.tuple
+                    ));
+                }
+                diff_fields(
+                    &format!("model `{model_name}.{vname}`"),
+                    &ov.fields,
+                    &nv.fields,
+                    breaking,
+                    non_breaking,
+                );
+            }
         }
     }
     for vname in new_v.keys() {
@@ -591,5 +619,57 @@ mod tests {
         assert!(body_1.contains("export type ContractEndpointName = \"health\";"));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_detects_enum_tagging_and_tuple_changes_as_breaking() {
+        use pactum_annotations::VariantSchema;
+
+        let make_enum = |tag: Option<&str>, content: Option<&str>, untagged: bool, tuple: bool| {
+            ModelSchema {
+                name: "Event".into(),
+                kind: ModelKind::Enum,
+                tag: tag.map(str::to_string),
+                content: content.map(str::to_string),
+                untagged,
+                ts_type: None,
+                fields: vec![],
+                invariants: vec![],
+                variants: vec![VariantSchema {
+                    name: "Ping".into(),
+                    fields: vec![FieldSchema {
+                        name: "value".into(),
+                        type_name: "String".into(),
+                        optional: false,
+                        normalizers: vec![],
+                        invariants: vec![],
+                        items: None,
+                        map_keys: None,
+                        map_values: None,
+                    }],
+                    tuple,
+                    invariants: vec![],
+                }],
+                commands: vec![],
+            }
+        };
+
+        let old = ContractCatalog::new("app", "0.1.0")
+            .with_models(vec![make_enum(Some("type"), None, false, false)]);
+        let new = ContractCatalog::new("app", "0.2.0").with_models(vec![make_enum(
+            Some("kind"),
+            Some("data"),
+            true,
+            true,
+        )]);
+
+        let report = diff_catalogs(&old, &new);
+        assert!(report
+            .breaking
+            .iter()
+            .any(|m| m.contains("untagged representation changed")));
+        assert!(report.breaking.iter().any(|m| m.contains("tag changed")));
+        assert!(report.breaking.iter().any(|m| m.contains("content changed")));
+        assert!(report.breaking.iter().any(|m| m.contains("tuple")));
     }
 }
