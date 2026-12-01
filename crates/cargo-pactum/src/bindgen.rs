@@ -220,11 +220,13 @@ fn resolve_default_contract(dir: &Path, lang: &str) -> Result<String, String> {
     if lang == "node" || lang == "napi" {
         let manifest = fs::read_to_string(dir.join("Cargo.toml"))
             .map_err(|e| format!("failed to read Cargo.toml: {e}"))?;
-        for m in crate::check::extract_workspace_members(&manifest) {
-            if let Ok(c) = fs::read_to_string(dir.join(&m).join("Cargo.toml")) {
-                if let Some(name) = crate::check::extract_package_name(&c) {
-                    if name.ends_with("-node") {
-                        return Ok(name);
+        if let Ok(member_dirs) = crate::check::expand_workspace_member_dirs(dir, &manifest) {
+            for member_dir in member_dirs {
+                if let Ok(c) = fs::read_to_string(member_dir.join("Cargo.toml")) {
+                    if let Some(name) = crate::check::extract_package_name(&c) {
+                        if name.ends_with("-node") {
+                            return Ok(name);
+                        }
                     }
                 }
             }
@@ -412,12 +414,11 @@ fn run_external_bindgen(
     }
     let manifest = dir.join("uniffi-bindgen/Cargo.toml");
     if manifest.exists() {
-        let manifest_str = manifest.to_str().ok_or("non-UTF-8 uniffi-bindgen manifest path")?;
         let mut cmd = Command::new("cargo");
         cmd.args([
             "run",
             "--manifest-path",
-            manifest_str,
+            "uniffi-bindgen/Cargo.toml",
             "--bin",
             bin,
             "--",

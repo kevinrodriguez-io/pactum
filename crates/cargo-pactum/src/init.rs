@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use heck::{ToKebabCase, ToSnakeCase, ToUpperCamelCase};
+use heck::{ToKebabCase, ToSnakeCase};
 
 use crate::skill::install_skill;
 
@@ -104,7 +104,10 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
     } else {
         let content = fs::read_to_string(&root_cargo)
             .map_err(|e| format!("failed to read {}: {e}", root_cargo.display()))?;
-        if content.contains("[workspace]") {
+        let doc = content
+            .parse::<toml_edit::DocumentMut>()
+            .map_err(|e| format!("failed to parse {}: {e}", root_cargo.display()))?;
+        if doc.contains_key("workspace") {
             RepoLayout::Workspace
         } else {
             RepoLayout::SinglePackage
@@ -227,23 +230,10 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
             summary.push("updated root Cargo.toml workspace members".to_string());
         }
         RepoLayout::SinglePackage => {
-            let mut existing = fs::read_to_string(&root_cargo)
+            let existing = fs::read_to_string(&root_cargo)
                 .map_err(|e| format!("failed to read {}: {e}", root_cargo.display()))?;
-            if !existing.ends_with('\n') {
-                existing.push('\n');
-            }
-            let members_toml = new_members
-                .iter()
-                .map(|m| format!("    \"{m}\","))
-                .collect::<Vec<_>>()
-                .join("\n");
-            existing.push_str(&format!("\n[workspace]\nmembers = [\n{members_toml}\n]\n"));
-            if has_wasm && !existing.contains("[profile.wasm]") {
-                existing.push_str(
-                    "\n[profile.wasm]\ninherits = \"release\"\npanic = \"abort\"\nstrip = true\n",
-                );
-            }
-            fs::write(&root_cargo, existing)
+            let updated = insert_workspace_members(&existing, &new_members, has_wasm)?;
+            fs::write(&root_cargo, updated)
                 .map_err(|e| format!("failed to update {}: {e}", root_cargo.display()))?;
             summary.push("added [workspace] to existing Cargo.toml".to_string());
             summary.push(format!(
@@ -278,12 +268,27 @@ fn insert_workspace_members(
         .as_table_like_mut()
         .ok_or("Cargo.toml `[workspace]` is not a table")?;
 
-    let members_item = ws_table
-        .entry("members")
-        .or_insert_with(|| toml_edit::value(toml_edit::Array::new()));
+    let members_item = ws_table.entry("members").or_insert_with(|| {
+        let mut arr = toml_edit::Array::new();
+        arr.set_trailing("\n");
+        arr.set_trailing_comma(true);
+        toml_edit::value(arr)
+    });
     let members = members_item
         .as_array_mut()
         .ok_or("Cargo.toml `[workspace].members` is not an array")?;
+
+    let is_multiline = members.is_empty()
+        || members.iter().any(|v| {
+            v.decor()
+                .prefix()
+                .and_then(|p| p.as_str())
+                .is_some_and(|s| s.contains('\n'))
+        });
+    if is_multiline {
+        members.set_trailing_comma(true);
+        members.set_trailing("\n");
+    }
 
     let existing: Vec<String> = members
         .iter()
@@ -291,7 +296,13 @@ fn insert_workspace_members(
         .collect();
     for m in new_members {
         if !existing.iter().any(|c| c == m) {
-            members.push(m.as_str());
+            if is_multiline {
+                let mut val = toml_edit::Value::from(m.as_str());
+                val.decor_mut().set_prefix("\n    ");
+                members.push_formatted(val);
+            } else {
+                members.push(m.as_str());
+            }
         }
     }
 
@@ -548,8 +559,6 @@ fn write_node_crate(
     fs::write(dir.join("src/lib.rs"), lib_rs)
         .map_err(|e| format!("failed to write {node_pkg} src/lib.rs: {e}"))?;
 
-    let camel_pkg = node_pkg.to_upper_camel_case();
-    let _ = camel_pkg;
     Ok(())
 }
 

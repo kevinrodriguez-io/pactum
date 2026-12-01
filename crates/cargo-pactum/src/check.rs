@@ -31,7 +31,6 @@ const BANNED_IO_CRATES: &[&str] = &[
     "rocket",
     "salvo",
     "tower-http",
-    "futures-io",
 ];
 
 const BANNED_STD_MODULES: &[&str] = &["fs", "net", "process", "env"];
@@ -58,6 +57,50 @@ pub(crate) struct CheckArgs {
     pub packages: Vec<String>,
 }
 
+fn check_cargo_tree_args(root: &Path, pkg: &str, extra: &[&str]) -> Result<(), String> {
+    let mut cmd_args = vec!["tree", "-p", pkg, "-e", "normal"];
+    cmd_args.extend_from_slice(extra);
+    let out = Command::new("cargo")
+        .args(&cmd_args)
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("failed to run cargo tree for {pkg}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "cargo {} failed: {}",
+            cmd_args.join(" "),
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    let tree = String::from_utf8_lossy(&out.stdout);
+    for banned in BANNED_IO_CRATES {
+        if tree.lines().any(|line| {
+            line.contains(&format!(" {banned} v"))
+                || line.starts_with(&format!("{banned} v"))
+        }) {
+            return Err(format!("pactum crate `{pkg}` pulls banned IO crate `{banned}`"));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
+    let Ok(raw) = fs::read_to_string(crate_dir.join("Cargo.toml")) else {
+        return Vec::new();
+    };
+    let Ok(doc) = raw.parse::<toml_edit::DocumentMut>() else {
+        return Vec::new();
+    };
+    let Some(features) = doc.get("features").and_then(|f| f.as_table_like()) else {
+        return Vec::new();
+    };
+    features
+        .iter()
+        .map(|(k, _)| k.to_string())
+        .filter(|name| name != "default" && name != "napi")
+        .collect()
+}
+
 pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     let root = args.dir;
     let skill_dir = args
@@ -74,29 +117,17 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
 
     for pkg in &crates {
         let dir = find_crate_dir(&root, pkg);
-        for extra in [&[][..], &["--all-features"][..]] {
-            let mut cmd_args = vec!["tree", "-p", pkg.as_str(), "-e", "normal"];
-            cmd_args.extend_from_slice(extra);
-            let out = Command::new("cargo")
-                .args(&cmd_args)
-                .current_dir(&root)
-                .output()
-                .map_err(|e| format!("failed to run cargo tree for {pkg}: {e}"))?;
-            if !out.status.success() {
-                return Err(format!(
-                    "cargo {} failed: {}",
-                    cmd_args.join(" "),
-                    String::from_utf8_lossy(&out.stderr)
-                ));
-            }
-            let tree = String::from_utf8_lossy(&out.stdout);
-            for banned in BANNED_IO_CRATES {
-                if tree.lines().any(|line| {
-                    line.contains(&format!(" {banned} v"))
-                        || line.starts_with(&format!("{banned} v"))
-                }) {
-                    return Err(format!("pactum crate `{pkg}` pulls banned IO crate `{banned}`"));
+        check_cargo_tree_args(&root, pkg, &[])?;
+        match dir.as_deref() {
+            Some(crate_dir) => {
+                let feats = extract_non_napi_features(crate_dir);
+                if !feats.is_empty() {
+                    let joined = feats.join(",");
+                    check_cargo_tree_args(&root, pkg, &["--features", &joined])?;
                 }
+            }
+            None => {
+                check_cargo_tree_args(&root, pkg, &["--all-features"])?;
             }
         }
         if let Some(crate_dir) = dir {
@@ -196,37 +227,67 @@ pub(crate) fn extract_workspace_exclude(cargo_toml: &str) -> Vec<String> {
     read_toml_string_array(&doc, "workspace", "exclude")
 }
 
-fn expand_workspace_member_dirs(root: &Path, cargo_toml: &str) -> Result<Vec<PathBuf>, String> {
+fn normalize_rel_str(s: &str) -> String {
+    let mut replaced = s.replace('\\', "/");
+    while let Some(stripped) = replaced.strip_prefix("./") {
+        replaced = stripped.to_string();
+    }
+    replaced.trim_end_matches('/').to_string()
+}
+
+pub(crate) fn expand_workspace_member_dirs(
+    root: &Path,
+    cargo_toml: &str,
+) -> Result<Vec<PathBuf>, String> {
     let members = extract_workspace_members(cargo_toml);
     let excludes = extract_workspace_exclude(cargo_toml);
     let exclude_patterns: Vec<glob::Pattern> = excludes
         .iter()
         .map(|pat| {
-            glob::Pattern::new(pat.trim_end_matches('/'))
+            let norm = normalize_rel_str(pat);
+            glob::Pattern::new(&norm)
                 .map_err(|e| format!("invalid workspace exclude glob `{pat}`: {e}"))
         })
         .collect::<Result<_, _>>()?;
 
+    let canon_root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let mut dirs = Vec::new();
     let mut seen = BTreeSet::new();
     let is_excluded = |candidate: &Path| -> bool {
-        let rel = candidate.strip_prefix(root).unwrap_or(candidate);
-        let rel_str = rel.to_string_lossy().replace('\\', "/");
-        let trimmed = rel_str.trim_end_matches('/');
-        exclude_patterns.iter().any(|p| p.matches(trimmed))
+        let canon_cand = fs::canonicalize(candidate).unwrap_or_else(|_| candidate.to_path_buf());
+        let rel = canon_cand
+            .strip_prefix(&canon_root)
+            .or_else(|_| candidate.strip_prefix(root))
+            .unwrap_or(candidate);
+        let trimmed = normalize_rel_str(&rel.to_string_lossy());
+        let mut prefix = trimmed.as_str();
+        while !prefix.is_empty() {
+            if exclude_patterns.iter().any(|p| p.matches(prefix)) {
+                return true;
+            }
+            match prefix.rfind('/') {
+                Some(idx) => prefix = &prefix[..idx],
+                None => break,
+            }
+        }
+        false
     };
 
     for entry in members {
-        let has_glob = entry.contains('*') || entry.contains('?') || entry.contains('[');
+        let norm_entry = normalize_rel_str(&entry);
+        let has_glob =
+            norm_entry.contains('*') || norm_entry.contains('?') || norm_entry.contains('[');
         if has_glob {
-            let pattern = root.join(&entry).to_string_lossy().to_string();
+            let pattern = canon_root.join(&norm_entry).to_string_lossy().to_string();
             let paths = glob::glob(&pattern)
                 .map_err(|e| format!("invalid workspace member glob `{entry}`: {e}"))?;
             let mut matched = Vec::new();
             for p in paths {
                 let p = p.map_err(|e| format!("glob expansion error for `{entry}`: {e}"))?;
-                if p.is_dir() && p.join("Cargo.toml").exists() && !is_excluded(&p) {
-                    matched.push(p);
+                let canon_p = fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+                if canon_p.is_dir() && canon_p.join("Cargo.toml").exists() && !is_excluded(&canon_p)
+                {
+                    matched.push(canon_p);
                 }
             }
             matched.sort();
@@ -236,7 +297,8 @@ fn expand_workspace_member_dirs(root: &Path, cargo_toml: &str) -> Result<Vec<Pat
                 }
             }
         } else {
-            let p = root.join(&entry);
+            let p = fs::canonicalize(canon_root.join(&norm_entry))
+                .unwrap_or_else(|_| canon_root.join(&norm_entry));
             if !is_excluded(&p) && seen.insert(p.clone()) {
                 dirs.push(p);
             }
@@ -396,6 +458,13 @@ impl<'a> BannedAstVisitor<'a> {
 }
 
 impl<'ast> Visit<'ast> for BannedAstVisitor<'_> {
+    fn visit_file(&mut self, file: &'ast syn::File) {
+        if has_cfg_test(&file.attrs) {
+            return;
+        }
+        visit::visit_file(self, file);
+    }
+
     fn visit_item(&mut self, item: &'ast Item) {
         if self.error.is_some() {
             return;
@@ -627,6 +696,52 @@ mod tests {
     }
 
     #[test]
+    fn exclude_handles_dot_slash_prefix_and_directory_subtrees() {
+        let dir = env::temp_dir().join(format!("pactum-cli-excl-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("crates/keep-contract")).unwrap();
+        fs::create_dir_all(dir.join("vendor/sub-contract")).unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/*\", \"vendor/*\"]\nexclude = [\"./vendor\"]\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("crates/keep-contract/Cargo.toml"),
+            "[package]\nname = \"keep-contract\"\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("vendor/sub-contract/Cargo.toml"),
+            "[package]\nname = \"sub-contract\"\n",
+        )
+        .unwrap();
+
+        let dotted_root = dir.join(".").join(".");
+        assert_eq!(discover_pactum_crates(&dotted_root).unwrap(), vec!["keep-contract"]);
+        assert!(find_crate_dir(&dotted_root, "sub-contract").is_none());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_non_napi_features_omits_default_and_napi() {
+        let dir = env::temp_dir().join(format!("pactum-cli-feats-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"demo-contract\"\n\n[features]\ndefault = []\nuniffi = []\nserver = []\nclient = []\nnapi = [\"tokio\"]\n",
+        )
+        .unwrap();
+
+        let feats = extract_non_napi_features(&dir);
+        assert_eq!(feats, vec!["uniffi", "server", "client"]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn ast_checker_ignores_comments_strings_tests_and_domain_identifiers() {
         let src = r#"
             // Do not use Controller, dispatch, ws_channel, or std::fs here!
@@ -654,6 +769,14 @@ mod tests {
             }
         "#;
         check_rust_source_for_banned_ast(src, Path::new("lib.rs"), "demo-contract").unwrap();
+
+        let inner_cfg_test = r#"
+            #![cfg(test)]
+            use std::fs;
+            fn dispatch() {}
+        "#;
+        check_rust_source_for_banned_ast(inner_cfg_test, Path::new("tests.rs"), "demo-contract")
+            .unwrap();
     }
 
     #[test]

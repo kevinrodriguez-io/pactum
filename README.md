@@ -23,7 +23,7 @@
 - **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases, while running the exact same Rust contracts and business logic.
 - **Client apps:** Compute quotes/scores, query valid transitions and derived UI state, validate drafts before leaving the device, and encode/decode payloads via UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
 
-> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `std::{fs,net,process,env}` calls, `trait Controller`, `fn dispatch`, or `fn/mod ws_channel` definitions (enforced by `cargo pactum check` across default + `--all-features` dependency trees and `syn` AST inspection).
+> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `std::{fs,net,process,env}` calls, `trait Controller`, `fn dispatch`, or `fn/mod ws_channel` definitions (enforced by `cargo pactum check` across default + non-NAPI features dependency trees and `syn` AST inspection).
 
 ## Architecture
 
@@ -601,7 +601,7 @@ cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <c
 # Install the `.agents/skills/pactum/` skill offline
 cargo pactum skill [--dir <path>] [--global] [--claude]
 
-# Expand globbed workspace members (honoring exclude), check default + --all-features
+# Expand globbed workspace members (honoring exclude), check default + non-NAPI features
 # dep trees for banned IO crates, and AST-check .rs files (ignoring #[cfg(test)]/comments/strings)
 cargo pactum check [--dir <path>] [--skill <dir>] [-p <crate>]
 

@@ -5,7 +5,7 @@ SwiftUI client. Outgoing commands go through `encodePeerCommandHost` in the gene
 ```bash
 cargo build -p peer-chat-contract --features uniffi \
   --target aarch64-apple-ios --target aarch64-apple-ios-sim
-cargo run -q -p uniffi-bindgen --bin uniffi-bindgen-swift -- \
+cargo run -q --manifest-path uniffi-bindgen/Cargo.toml --bin uniffi-bindgen-swift -- \
   target/debug/libpeer_chat_contract.dylib \
   examples/peer-chat/client-ios/PeerChat/Generated \
   --swift-sources --headers

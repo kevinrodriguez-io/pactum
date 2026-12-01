@@ -41,9 +41,10 @@ fn patch_pactum_dep(manifest_path: &Path, repo_pactum: &Path) {
         "expected `{expected_prefix}` in {}:\n{raw}",
         manifest_path.display()
     );
+    let norm_path = repo_pactum.display().to_string().replace('\\', "/");
     let patched = raw.replace(
         expected_prefix,
-        &format!("pactum = {{ path = \"{}\" }}", repo_pactum.display()),
+        &format!("pactum = {{ path = \"{norm_path}\" }}"),
     );
     fs::write(manifest_path, patched).expect("write patched Cargo.toml");
 }

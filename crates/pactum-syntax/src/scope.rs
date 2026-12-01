@@ -61,5 +61,8 @@ pub fn parse_scope_config(input: ParseStream<'_>) -> Result<ScopeConfig> {
             }
         }
     }
+    if !input.is_empty() {
+        return Err(input.error("expected `,` between scope(...) arguments"));
+    }
     Ok(cfg)
 }

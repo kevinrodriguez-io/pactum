@@ -208,4 +208,15 @@ fn rule_diagnostics_and_smoke() {
         err_no_arg.contains("#[pactum_rule] function must take (&mut T) or (&T)"),
         "got: {err_no_arg}"
     );
+
+    let missing_comma = expand_model_err(quote! {
+        #[pactum(scope(server resolver = Foo))]
+        struct User {
+            name: String,
+        }
+    });
+    assert!(
+        missing_comma.contains("expected `,` between scope(...) arguments"),
+        "got: {missing_comma}"
+    );
 }

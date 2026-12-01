@@ -27,7 +27,7 @@ What `pactum` standardizes on top of that foundation:
 | **Validation & errors** | Manual checks returning `CoreError::Invalid { reason }` | `define_rule!`, `#[norm]`, `#[check]`, `#[constraint]` -> structured `Error::Invalid { code, reason, issues }` (`PactumBindError::Invalid`) |
 | **Node.js NAPI layer** | `node/addon/` or `bindings/napi/` with `#[napi(object)]` mirror structs + `From` impls + round-trip tests | `pactum::setup_napi!()` (`json_to_napi`/`napi_to_json` + `decode_*`/`encode_*`) and `#[pactum::export]` `*_napi` wrappers — no mirror structs |
 | **Host async lookups** | Host pulls DB rows and passes owned values into Rust (or `#[uniffi::export(rust, foreign)]`) | Keep host-side pull for DB/queues; use `#[pactum::export] pub trait` + `scope(server, ...)` for async validation/policy checks (`call_async_catch` on Node, `From<UnexpectedUniFFICallbackError>` on UniFFI) |
-| **Purity enforcement** | Manual `cargo tree \| grep -i -E '...'` | `cargo pactum check [-p <crate>]` checks both default and `--all-features` dependency trees plus `syn` AST inspection (ignoring `#[cfg(test)]`, comments, string literals, and unrelated domain identifiers) |
+| **Purity enforcement** | Manual `cargo tree \| grep -i -E '...'` | `cargo pactum check [-p <crate>]` checks both default and non-NAPI feature dependency trees plus `syn` AST inspection (ignoring `#[cfg(test)]`, comments, string literals, and unrelated domain identifiers) |
 | **Schemas, routes & diffs** | Manual / none | `contract_openapi_json()`, `contract_json_schema()`, `contract_idl_json()`, `Endpoint` / `route_of`, `cargo pactum diff` |
 | **Targets** | Swift, Kotlin, optional Node.js NAPI-RS | Rust, Swift, Kotlin, Node.js NAPI-RS, Browser WASM2, Python, Go, C#, OpenAPI 3.1 |
 
