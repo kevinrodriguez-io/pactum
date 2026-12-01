@@ -237,7 +237,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-pactum"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "clap",
  "glob",
@@ -959,7 +959,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "pactum"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "pactum-annotations",
@@ -972,7 +972,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-annotations"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "pactum-annotations-macros",
@@ -984,7 +984,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-annotations-macros"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "pactum-syntax",
  "proc-macro2",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "pactum-annotations",
  "proptest",
@@ -1005,7 +1005,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-macros"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "heck",
  "pactum-syntax",
@@ -1016,7 +1016,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-syntax"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "heck",
  "proc-macro2",

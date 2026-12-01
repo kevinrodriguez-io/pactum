@@ -35,7 +35,10 @@ pub use civil_date::{check_rfc3339, check_ymd, CivilDate};
 pub use context::ValidationContext;
 pub use email::check_email;
 pub use error::{AsyncValidationError, FieldIssue, HostError};
-pub use formats::{check_charset, check_slug, check_url, check_uuid};
+pub use formats::{
+    check_charset, check_hex, check_hostname, check_ip, check_ipv4, check_ipv6, check_semver,
+    check_slug, check_url, check_uuid,
+};
 pub use norms::{clamp_f64, clamp_i64, lowercase, strip_whitespace, trim, uppercase, ClampNum};
 pub use phone::{check_phone_e164, check_phone_locale, dial_plan, DialPlan, DIAL_PLANS};
 pub use schema::{CommandSpec, FieldSchema, InvariantSpec, ModelKind, ModelSchema, VariantSchema};

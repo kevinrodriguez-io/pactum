@@ -47,6 +47,7 @@ pub fn render_typescript_with(
     let mut has_command_enum = false;
 
     for model in &catalog.models {
+        write_jsdoc(&mut out, "", model.doc.as_deref(), model.deprecated);
         if let Some(override_ty) = opts
             .model_overrides
             .get(&model.name)
@@ -71,6 +72,14 @@ pub fn render_typescript_with(
 
         match model.kind {
             ModelKind::Struct => render_struct_model(&mut out, model),
+            ModelKind::Newtype => {
+                let inner = model
+                    .fields
+                    .first()
+                    .map(field_ts_type)
+                    .unwrap_or_else(|| "unknown".to_string());
+                writeln!(out, "export type {} = {inner};\n", model.name).expect("write newtype");
+            }
             ModelKind::CommandEnum => {
                 has_command_enum = true;
                 render_command_enum(&mut out, model, &existing_names);
@@ -87,6 +96,8 @@ pub fn render_typescript_with(
             content: None,
             untagged: false,
             ts_type: None,
+            doc: None,
+            deprecated: false,
             fields: Vec::new(),
             invariants: Vec::new(),
             variants: Vec::new(),
@@ -109,14 +120,27 @@ pub fn render_typescript_with(
 }
 
 fn render_struct_model(out: &mut String, model: &ModelSchema) {
-    if model.fields.is_empty() {
+    let own = own_fields(&model.fields);
+    let flat = flat_types(&model.fields);
+    if own.is_empty() && flat.is_empty() {
         writeln!(out, "export type {} = Record<string, never>;\n", model.name)
             .expect("write empty struct");
         return;
     }
+    if flat.is_empty() {
+        writeln!(out, "export type {} = {{", model.name).expect("write struct start");
+        render_fields(out, &own, "  ");
+        out.push_str("};\n\n");
+        return;
+    }
+    if own.is_empty() {
+        writeln!(out, "export type {} = {};\n", model.name, flat.join(" & "))
+            .expect("write flattened struct");
+        return;
+    }
     writeln!(out, "export type {} = {{", model.name).expect("write struct start");
-    render_fields(out, &model.fields, "  ");
-    out.push_str("};\n\n");
+    render_fields(out, &own, "  ");
+    writeln!(out, "}} & {};\n", flat.join(" & ")).expect("write flattened struct tail");
 }
 
 fn render_command_enum(out: &mut String, model: &ModelSchema, existing_names: &BTreeSet<&str>) {
@@ -133,8 +157,8 @@ fn render_command_enum(out: &mut String, model: &ModelSchema, existing_names: &B
                     writeln!(out, "  | null").expect("write untagged unit command");
                 } else {
                     writeln!(out, "  | {{").expect("write untagged command header");
-                    render_fields(out, &cmd.fields, "      ");
-                    out.push_str("    }\n");
+                    render_fields(out, &own_fields(&cmd.fields), "      ");
+                    out.push_str(&format!("    }}{}\n", flat_suffix(&cmd.fields)));
                 }
             } else if let Some(content_key) = model.content.as_deref() {
                 let content_prop = format_ts_key(content_key);
@@ -147,15 +171,15 @@ fn render_command_enum(out: &mut String, model: &ModelSchema, existing_names: &B
                         "  | {{\n      {tag_key}: {cmd_lit};\n      {content_prop}: {{"
                     )
                     .expect("write adj command header");
-                    render_fields(out, &cmd.fields, "        ");
-                    out.push_str("      };\n    }\n");
+                    render_fields(out, &own_fields(&cmd.fields), "        ");
+                    out.push_str(&format!("      }}{};\n    }}\n", flat_suffix(&cmd.fields)));
                 }
             } else if cmd.fields.is_empty() {
                 writeln!(out, "  | {{ {tag_key}: {cmd_lit} }}").expect("write unit command");
             } else {
                 writeln!(out, "  | {{\n      {tag_key}: {cmd_lit};").expect("write command header");
-                render_fields(out, &cmd.fields, "      ");
-                out.push_str("    }\n");
+                render_fields(out, &own_fields(&cmd.fields), "      ");
+                out.push_str(&format!("    }}{}\n", flat_suffix(&cmd.fields)));
             }
         }
         out.push_str(";\n\n");
@@ -204,6 +228,7 @@ fn emit_command_companions(
             for cmd in &model.commands {
                 let cmd_lit = json_literal(&cmd.name);
                 let reply_ty = rust_type_to_ts(&cmd.reply);
+                write_jsdoc(out, "  ", cmd.doc.as_deref(), cmd.deprecated);
                 writeln!(out, "  {cmd_lit}: {reply_ty};").expect("write reply entry");
             }
             out.push_str("};\n\n");
@@ -282,8 +307,8 @@ fn render_enum_variant(
                 "  | {{\n      {tag_prop}: {vname_lit};\n      {content_prop}: {{"
             )
             .expect("write adj struct variant start");
-            render_fields(out, &v.fields, "        ");
-            out.push_str("      };\n    }\n");
+            render_fields(out, &own_fields(&v.fields), "        ");
+            out.push_str(&format!("      }}{};\n    }}\n", flat_suffix(&v.fields)));
         }
         return;
     }
@@ -300,8 +325,8 @@ fn render_enum_variant(
         } else {
             writeln!(out, "  | {{\n      {tag_prop}: {vname_lit};")
                 .expect("write tagged struct variant start");
-            render_fields(out, &v.fields, "      ");
-            out.push_str("    }\n");
+            render_fields(out, &own_fields(&v.fields), "      ");
+            out.push_str(&format!("    }}{}\n", flat_suffix(&v.fields)));
         }
         return;
     }
@@ -315,8 +340,8 @@ fn render_enum_variant(
         writeln!(out, "  | {{ {vprop}: {payload} }}").expect("write external tuple variant");
     } else {
         writeln!(out, "  | {{\n      {vprop}: {{").expect("write external struct variant start");
-        render_fields(out, &v.fields, "        ");
-        out.push_str("      };\n    }\n");
+        render_fields(out, &own_fields(&v.fields), "        ");
+        out.push_str(&format!("      }}{};\n    }}\n", flat_suffix(&v.fields)));
     }
 }
 
@@ -327,8 +352,8 @@ fn variant_payload_inline(v: &VariantSchema) -> String {
         tuple_payload_ts(&v.fields)
     } else {
         let mut s = String::from("{\n");
-        render_fields(&mut s, &v.fields, "      ");
-        s.push_str("    }");
+        render_fields(&mut s, &own_fields(&v.fields), "      ");
+        s.push_str(&format!("    }}{}", flat_suffix(&v.fields)));
         s
     }
 }
@@ -372,6 +397,7 @@ fn render_operations(
         writeln!(out, "export type ContractOperations = {{").expect("write ops start");
         for op in operations {
             let key = format_ts_key(&op.name);
+            write_jsdoc(out, "  ", op.doc.as_deref(), op.deprecated);
             writeln!(out, "  {key}: {{").expect("write op entry start");
             if let Some(method) = &op.method {
                 let m_lit = json_literal(&method.to_ascii_uppercase());
@@ -437,11 +463,70 @@ fn render_operations(
     }
 }
 
+fn own_fields(fields: &[FieldSchema]) -> Vec<FieldSchema> {
+    fields.iter().filter(|f| !f.flatten).cloned().collect()
+}
+
+/// TypeScript types of `#[serde(flatten)]` fields (`Partial<T>` when optional, parenthesised unions).
+fn flat_types(fields: &[FieldSchema]) -> Vec<String> {
+    fields
+        .iter()
+        .filter(|f| f.flatten)
+        .map(|f| {
+            let ty = field_ts_type(f);
+            if f.optional {
+                let inner = ty.strip_suffix(" | null").unwrap_or(&ty);
+                format!("Partial<{inner}>")
+            } else {
+                wrap_for_intersection(&ty)
+            }
+        })
+        .collect()
+}
+
+fn flat_suffix(fields: &[FieldSchema]) -> String {
+    let flat = flat_types(fields);
+    if flat.is_empty() {
+        String::new()
+    } else {
+        format!(" & {}", flat.join(" & "))
+    }
+}
+
+fn write_jsdoc(out: &mut String, indent: &str, doc: Option<&str>, deprecated: bool) {
+    if doc.is_none() && !deprecated {
+        return;
+    }
+    let escaped = doc.map(|d| d.replace("*/", "*\\/"));
+    match (escaped.as_deref(), deprecated) {
+        (Some(d), false) if !d.contains('\n') => {
+            writeln!(out, "{indent}/** {d} */").expect("write jsdoc");
+        }
+        _ => {
+            writeln!(out, "{indent}/**").expect("write jsdoc start");
+            if let Some(d) = escaped.as_deref() {
+                for line in d.lines() {
+                    if line.is_empty() {
+                        writeln!(out, "{indent} *").expect("write jsdoc blank");
+                    } else {
+                        writeln!(out, "{indent} * {line}").expect("write jsdoc line");
+                    }
+                }
+            }
+            if deprecated {
+                writeln!(out, "{indent} * @deprecated").expect("write jsdoc deprecated");
+            }
+            writeln!(out, "{indent} */").expect("write jsdoc end");
+        }
+    }
+}
+
 fn render_fields(out: &mut String, fields: &[FieldSchema], indent: &str) {
     for field in fields {
         let key = format_ts_key(&field.name);
         let ts_ty = field_ts_type(field);
         let opt = if field.optional { "?" } else { "" };
+        write_jsdoc(out, indent, field.doc.as_deref(), field.deprecated);
         writeln!(out, "{indent}{key}{opt}: {ts_ty};").expect("write field");
     }
 }
@@ -1009,6 +1094,9 @@ mod tests {
     #[test]
     fn field_schema_ts_type_skips_none_and_deserializes_legacy_idl() {
         let plain = FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             name: "id".to_string(),
             type_name: "String".to_string(),
             optional: false,
@@ -1023,6 +1111,9 @@ mod tests {
         assert!(!plain_json.contains("ts_type"));
 
         let custom = FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             ts_type: Some("Record<string, unknown>".to_string()),
             ..plain
         };

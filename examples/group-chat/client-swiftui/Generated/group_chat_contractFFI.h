@@ -379,6 +379,12 @@ RustBuffer uniffi_group_chat_contract_fn_func_contract_operations_host(RustCallS
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_FN_FUNC_CONTRACT_TYPESCRIPT_HOST
+#define UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_FN_FUNC_CONTRACT_TYPESCRIPT_HOST
+RustBuffer uniffi_group_chat_contract_fn_func_contract_typescript_host(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_FN_FUNC_FORMAT_PATH
 #define UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_FN_FUNC_FORMAT_PATH
 RustBuffer uniffi_group_chat_contract_fn_func_format_path(RustBuffer endpoint, RustBuffer args, RustCallStatus *_Nonnull out_status
@@ -807,6 +813,12 @@ uint16_t uniffi_group_chat_contract_checksum_func_contract_openapi_json_host(voi
 #ifndef UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_CHECKSUM_FUNC_CONTRACT_OPERATIONS_HOST
 #define UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_CHECKSUM_FUNC_CONTRACT_OPERATIONS_HOST
 uint16_t uniffi_group_chat_contract_checksum_func_contract_operations_host(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_CHECKSUM_FUNC_CONTRACT_TYPESCRIPT_HOST
+#define UNIFFI_FFIDEF_UNIFFI_GROUP_CHAT_CONTRACT_CHECKSUM_FUNC_CONTRACT_TYPESCRIPT_HOST
+uint16_t uniffi_group_chat_contract_checksum_func_contract_typescript_host(void
     
 );
 #endif

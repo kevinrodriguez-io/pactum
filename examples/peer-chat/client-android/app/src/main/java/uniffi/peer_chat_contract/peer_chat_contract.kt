@@ -683,6 +683,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_peer_chat_contract_checksum_func_contract_operations_host(
     ): Int
+    external fun uniffi_peer_chat_contract_checksum_func_contract_typescript_host(
+    ): Int
     external fun uniffi_peer_chat_contract_checksum_func_extract_mentions(
     ): Int
     external fun uniffi_peer_chat_contract_checksum_func_validate_direct_message(
@@ -747,6 +749,8 @@ external fun uniffi_peer_chat_contract_fn_func_contract_json_schema_host(uniffi_
 external fun uniffi_peer_chat_contract_fn_func_contract_openapi_json_host(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_peer_chat_contract_fn_func_contract_operations_host(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_peer_chat_contract_fn_func_contract_typescript_host(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_peer_chat_contract_fn_func_extract_mentions(`body`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -941,6 +945,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_peer_chat_contract_checksum_func_contract_operations_host() != 3895) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_peer_chat_contract_checksum_func_contract_typescript_host() != 32095) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_peer_chat_contract_checksum_func_extract_mentions() != 37689) {
@@ -1389,6 +1396,10 @@ data class PactumCommandSpec (
     , 
     var `reply`: kotlin.String
     , 
+    var `doc`: kotlin.String?
+    , 
+    var `deprecated`: kotlin.Boolean
+    , 
     var `fields`: List<PactumFieldSchema>
     , 
     var `invariants`: List<PactumInvariantSpec>
@@ -1410,6 +1421,8 @@ public object FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCo
         return PactumCommandSpec(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterSequenceTypePactumFieldSchema.read(buf),
             FfiConverterSequenceTypePactumInvariantSpec.read(buf),
         )
@@ -1418,6 +1431,8 @@ public object FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCo
     override fun allocationSize(value: PactumCommandSpec) = (
             FfiConverterString.allocationSize(value.`name`) +
             FfiConverterString.allocationSize(value.`reply`) +
+            FfiConverterOptionalString.allocationSize(value.`doc`) +
+            FfiConverterBoolean.allocationSize(value.`deprecated`) +
             FfiConverterSequenceTypePactumFieldSchema.allocationSize(value.`fields`) +
             FfiConverterSequenceTypePactumInvariantSpec.allocationSize(value.`invariants`)
     )
@@ -1425,6 +1440,8 @@ public object FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCo
     override fun write(value: PactumCommandSpec, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`reply`, buf)
+            FfiConverterOptionalString.write(value.`doc`, buf)
+            FfiConverterBoolean.write(value.`deprecated`, buf)
             FfiConverterSequenceTypePactumFieldSchema.write(value.`fields`, buf)
             FfiConverterSequenceTypePactumInvariantSpec.write(value.`invariants`, buf)
     }
@@ -1441,6 +1458,12 @@ data class PactumFieldSchema (
     var `typeName`: kotlin.String
     , 
     var `optional`: kotlin.Boolean
+    , 
+    var `doc`: kotlin.String?
+    , 
+    var `deprecated`: kotlin.Boolean
+    , 
+    var `flatten`: kotlin.Boolean
     , 
     var `normalizers`: List<kotlin.String>
     , 
@@ -1464,6 +1487,9 @@ public object FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFi
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceTypePactumInvariantSpec.read(buf),
         )
@@ -1473,6 +1499,9 @@ public object FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFi
             FfiConverterString.allocationSize(value.`name`) +
             FfiConverterString.allocationSize(value.`typeName`) +
             FfiConverterBoolean.allocationSize(value.`optional`) +
+            FfiConverterOptionalString.allocationSize(value.`doc`) +
+            FfiConverterBoolean.allocationSize(value.`deprecated`) +
+            FfiConverterBoolean.allocationSize(value.`flatten`) +
             FfiConverterSequenceString.allocationSize(value.`normalizers`) +
             FfiConverterSequenceTypePactumInvariantSpec.allocationSize(value.`invariants`)
     )
@@ -1481,6 +1510,9 @@ public object FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFi
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`typeName`, buf)
             FfiConverterBoolean.write(value.`optional`, buf)
+            FfiConverterOptionalString.write(value.`doc`, buf)
+            FfiConverterBoolean.write(value.`deprecated`, buf)
+            FfiConverterBoolean.write(value.`flatten`, buf)
             FfiConverterSequenceString.write(value.`normalizers`, buf)
             FfiConverterSequenceTypePactumInvariantSpec.write(value.`invariants`, buf)
     }
@@ -1499,6 +1531,8 @@ data class PactumInvariantSpec (
     var `kind`: kotlin.String
     , 
     var `detail`: kotlin.String
+    , 
+    var `scope`: kotlin.String?
     
 ){
     
@@ -1519,6 +1553,7 @@ public object FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<Pactum
             FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -1526,7 +1561,8 @@ public object FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<Pactum
             FfiConverterString.allocationSize(value.`code`) +
             FfiConverterOptionalString.allocationSize(value.`field`) +
             FfiConverterString.allocationSize(value.`kind`) +
-            FfiConverterString.allocationSize(value.`detail`)
+            FfiConverterString.allocationSize(value.`detail`) +
+            FfiConverterOptionalString.allocationSize(value.`scope`)
     )
 
     override fun write(value: PactumInvariantSpec, buf: ByteBuffer) {
@@ -1534,6 +1570,7 @@ public object FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<Pactum
             FfiConverterOptionalString.write(value.`field`, buf)
             FfiConverterString.write(value.`kind`, buf)
             FfiConverterString.write(value.`detail`, buf)
+            FfiConverterOptionalString.write(value.`scope`, buf)
     }
 }
 
@@ -1600,6 +1637,18 @@ data class PactumOperationSpec (
     var `path`: kotlin.String?
     , 
     var `status`: kotlin.UShort?
+    , 
+    var `pathParams`: kotlin.String?
+    , 
+    var `query`: kotlin.String?
+    , 
+    var `headers`: kotlin.String?
+    , 
+    var `errors`: List<kotlin.UShort>
+    , 
+    var `doc`: kotlin.String?
+    , 
+    var `deprecated`: kotlin.Boolean
     
 ){
     
@@ -1622,6 +1671,12 @@ public object FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<Pactum
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalUShort.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceUShort.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -1631,7 +1686,13 @@ public object FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<Pactum
             FfiConverterString.allocationSize(value.`response`) +
             FfiConverterOptionalString.allocationSize(value.`method`) +
             FfiConverterOptionalString.allocationSize(value.`path`) +
-            FfiConverterOptionalUShort.allocationSize(value.`status`)
+            FfiConverterOptionalUShort.allocationSize(value.`status`) +
+            FfiConverterOptionalString.allocationSize(value.`pathParams`) +
+            FfiConverterOptionalString.allocationSize(value.`query`) +
+            FfiConverterOptionalString.allocationSize(value.`headers`) +
+            FfiConverterSequenceUShort.allocationSize(value.`errors`) +
+            FfiConverterOptionalString.allocationSize(value.`doc`) +
+            FfiConverterBoolean.allocationSize(value.`deprecated`)
     )
 
     override fun write(value: PactumOperationSpec, buf: ByteBuffer) {
@@ -1641,6 +1702,12 @@ public object FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<Pactum
             FfiConverterOptionalString.write(value.`method`, buf)
             FfiConverterOptionalString.write(value.`path`, buf)
             FfiConverterOptionalUShort.write(value.`status`, buf)
+            FfiConverterOptionalString.write(value.`pathParams`, buf)
+            FfiConverterOptionalString.write(value.`query`, buf)
+            FfiConverterOptionalString.write(value.`headers`, buf)
+            FfiConverterSequenceUShort.write(value.`errors`, buf)
+            FfiConverterOptionalString.write(value.`doc`, buf)
+            FfiConverterBoolean.write(value.`deprecated`, buf)
     }
 }
 
@@ -1821,6 +1888,16 @@ sealed class PactumBindException: kotlin.Exception() {
             get() = "code=${ `code` }, reason=${ `reason` }, issues=${ `issues` }"
     }
     
+    class Host(
+        
+        val `code`: kotlin.String, 
+        
+        val `reason`: kotlin.String
+        ) : PactumBindException() {
+        override val message
+            get() = "code=${ `code` }, reason=${ `reason` }"
+    }
+    
 
     
 
@@ -1853,6 +1930,10 @@ public object FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBin
                 FfiConverterString.read(buf),
                 FfiConverterSequenceTypePactumIssue.read(buf),
                 )
+            4 -> PactumBindException.Host(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -1878,6 +1959,12 @@ public object FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBin
                 + FfiConverterString.allocationSize(value.`reason`)
                 + FfiConverterSequenceTypePactumIssue.allocationSize(value.`issues`)
             )
+            is PactumBindException.Host -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`code`)
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
         }
     }
 
@@ -1900,6 +1987,12 @@ public object FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBin
                 FfiConverterString.write(value.`code`, buf)
                 FfiConverterString.write(value.`reason`, buf)
                 FfiConverterSequenceTypePactumIssue.write(value.`issues`, buf)
+                Unit
+            }
+            is PactumBindException.Host -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`code`, buf)
+                FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2753,6 +2846,34 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterSequenceUShort: FfiConverterRustBuffer<List<kotlin.UShort>> {
+    override fun read(buf: ByteBuffer): List<kotlin.UShort> {
+        val len = buf.getInt()
+        return List<kotlin.UShort>(len) {
+            FfiConverterUShort.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.UShort>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterUShort.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.UShort>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterUShort.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -3225,6 +3346,17 @@ public object FfiConverterSequenceTypePactumPathSegment: FfiConverterRustBuffer<
             return FfiConverterSequenceTypePactumOperationSpec.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_peer_chat_contract_fn_func_contract_operations_host(
+    
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(PactumBindException::class) fun `contractTypescriptHost`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PactumBindException) { _status ->
+    UniffiLib.uniffi_peer_chat_contract_fn_func_contract_typescript_host(
     
         _status)
 }

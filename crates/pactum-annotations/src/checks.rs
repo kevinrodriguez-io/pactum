@@ -721,6 +721,9 @@ pub fn timestamp_ms(
 }
 
 pub fn prefix_nested(parent: &str, issues: Vec<FieldIssue>) -> Vec<FieldIssue> {
+    if parent.is_empty() {
+        return issues;
+    }
     issues
         .into_iter()
         .map(|mut issue| {

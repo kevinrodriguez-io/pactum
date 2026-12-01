@@ -5,7 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
+
 ### Added
+- **Docs & deprecation propagation:** `///` comments and `#[deprecated]` / `#[pactum(deprecated)]` on models, fields, enum variants, command variants, and `contract!` operations are captured in `ModelSchema` / `FieldSchema` / `VariantSchema` / `CommandSpec` / `OperationSpec` (`doc`, `deprecated`) and rendered as JSON Schema `description` / `deprecated`, OpenAPI `summary` / `description` / `deprecated` (operations and parameters), Agent Tools metadata, and TypeScript JSDoc (`@deprecated`, `*/` escaped). `cargo pactum diff` reports newly deprecated items as non-breaking.
+- **Newtype structs:** single-field tuple structs derive `Model` (`ModelKind::Newtype`), validate/normalize their payload, report issues at the parent field, and render as inner schema / TypeScript type aliases.
+- **`#[serde(default)]` and `#[serde(flatten)]` support:** defaulted fields are optional in IDL/JSON Schema/TypeScript; flattened fields use `allOf` in JSON Schema, TypeScript intersections, and flat validation issue keys. `cargo pactum diff` flags `flatten` changes as breaking and newtype inner-type changes via the usual type rules.
+- **New zero-dependency validators:** `ipv4`, `ipv6`, `ip`, `hostname` (RFC 1123), `semver` (strict 2.0.0), and `hex` (`check_ipv4`, `check_ipv6`, `check_ip`, `check_hostname`, `check_semver`, `check_hex`) with JSON Schema `format` / `pattern` mapping, unit tests, and property tests.
+- **Qualified collection types in JSON Schema:** `std::option::Option`, `Box` / `Arc` / `Rc`, `VecDeque`, `HashSet` / `BTreeSet` / `IndexSet` (`uniqueItems`), and nested-generic maps (`HashMap` / `BTreeMap` / `IndexMap` with top-level comma splitting).
+- **CLI:** `cargo pactum add operation` accepts `--params`, `--query`, `--headers`, and `--errors 404,409` (validated `400..=599`); `cargo pactum init --targets ...` generates a matching `pactum.toml`.
+- **UniFFI parity:** `PactumOperationSpec` now exposes `path_params`, `query`, `headers`, `errors`, `doc`, and `deprecated`; `PactumFieldSchema` exposes `doc`, `deprecated`, and `flatten`; `PactumCommandSpec` exposes `doc` and `deprecated`. Example bindings were regenerated.
 - **Richer HTTP operations in `contract!`:** Optional `params <Type>`, `query <Type>`, `headers <Type>`, and `errors [404, 409, ...]` clauses on operations, propagated into `OperationSpec`, `contract_catalog().models`, OpenAPI 3.1 (`parameters`, `422` + declared error responses), Agent Tools schemas, TypeScript `ContractOperations`, and `cargo pactum diff`.
 - **`cargo pactum idl` & live crate rendering:** New `cargo pactum idl [-p <crate>] [--features <csv>] [--out <file>]` extracts `ContractCatalog` JSON directly from any contract crate; `schema`, `typescript`/`ts`, and `openapi` accept `-p`/`--dir` directly without requiring a pre-saved `<idl.json>` file.
 - **`cargo pactum diff --against <git-ref>`:** Diffs tracked `<idl.json>` against `git show <ref>:<path>` or extracts and compares live catalogs via temporary detached worktree.

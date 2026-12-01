@@ -32,7 +32,7 @@ Leave the existing `core/` crate untouched as pure domain logic (acting in the `
 
 Adopt `pactum` directly inside the existing `core/` crate when you want one crate for both wire contracts and domain logic:
 
-- Add `pactum = "0.4"` and `serde = { version = "1.0", features = ["derive"] }` to `core/Cargo.toml`.
+- Add `pactum = "0.5"` and `serde = { version = "1.0", features = ["derive"] }` to `core/Cargo.toml`.
 - Ensure `[lib]` is `crate-type = ["cdylib", "staticlib", "rlib"]`.
 - Replace `uniffi::setup_scaffolding!()` with `#[cfg(feature = "uniffi")] pactum::setup_uniffi!()` and gate `uniffi` behind `[features] uniffi = ["dep:uniffi"]` (optionally keep `default = ["uniffi"]` temporarily until existing iOS/Android build scripts pass `--features uniffi`).
 - Keep existing `#[uniffi::export]`, `#[derive(uniffi::Object)]`, `uniffi::custom_type!`, record/enum methods, and explicit `cancel()` flags working side-by-side while migrating wire payloads and pure functions to `Model`, `define_rule!`, `#[pactum::export]`, and `contract!`.

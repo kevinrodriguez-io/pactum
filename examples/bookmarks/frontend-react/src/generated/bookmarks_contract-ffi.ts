@@ -55,6 +55,11 @@ const DEFINITIONS = {
       ret: FfiType.RustBuffer,
       hasRustCallStatus: true,
     },
+    "uniffi_bookmarks_contract_fn_func_contract_typescript_host": {
+      args: [],
+      ret: FfiType.RustBuffer,
+      hasRustCallStatus: true,
+    },
     "uniffi_bookmarks_contract_fn_func_decode_bookmark_list_view_host": {
       args: [FfiType.RustBuffer, FfiType.RustBuffer],
       ret: FfiType.RustBuffer,
@@ -155,6 +160,11 @@ const DEFINITIONS = {
       ret: FfiType.UInt16,
       hasRustCallStatus: false,
     },
+    "uniffi_bookmarks_contract_checksum_func_contract_typescript_host": {
+      args: [],
+      ret: FfiType.UInt16,
+      hasRustCallStatus: false,
+    },
     "uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host": {
       args: [],
       ret: FfiType.UInt16,
@@ -243,6 +253,7 @@ interface NativeModuleInterface {
     uniffi_bookmarks_contract_fn_func_contract_json_schema_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_contract_openapi_json_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_contract_operations_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
+    uniffi_bookmarks_contract_fn_func_contract_typescript_host(uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_decode_bookmark_list_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_decode_bookmark_view_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
     uniffi_bookmarks_contract_fn_func_decode_create_bookmark_body_host(bytes: Uint8Array, format: Uint8Array, uniffi_out_err: UniffiRustCallStatus): Uint8Array;
@@ -263,6 +274,7 @@ interface NativeModuleInterface {
     uniffi_bookmarks_contract_checksum_func_contract_json_schema_host(): number;
     uniffi_bookmarks_contract_checksum_func_contract_openapi_json_host(): number;
     uniffi_bookmarks_contract_checksum_func_contract_operations_host(): number;
+    uniffi_bookmarks_contract_checksum_func_contract_typescript_host(): number;
     uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host(): number;
     uniffi_bookmarks_contract_checksum_func_decode_bookmark_view_host(): number;
     uniffi_bookmarks_contract_checksum_func_decode_create_bookmark_body_host(): number;

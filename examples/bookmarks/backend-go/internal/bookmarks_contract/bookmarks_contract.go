@@ -513,6 +513,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_bookmarks_contract_checksum_func_contract_typescript_host()
+		})
+		if checksum != 60891 {
+			// If this happens try cleaning and rebuilding your project
+			panic("bookmarks_contract: uniffi_bookmarks_contract_checksum_func_contract_typescript_host: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_bookmarks_contract_checksum_func_format_path()
 		})
 		if checksum != 25491 {
@@ -1005,6 +1014,8 @@ func (_ FfiDestroyerOkView) Destroy(value OkView) {
 type PactumCommandSpec struct {
 	Name       string
 	Reply      string
+	Doc        *string
+	Deprecated bool
 	Fields     []PactumFieldSchema
 	Invariants []PactumInvariantSpec
 }
@@ -1012,6 +1023,8 @@ type PactumCommandSpec struct {
 func (r *PactumCommandSpec) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Name)
 	FfiDestroyerString{}.Destroy(r.Reply)
+	FfiDestroyerOptionalString{}.Destroy(r.Doc)
+	FfiDestroyerBool{}.Destroy(r.Deprecated)
 	FfiDestroyerSequencePactumFieldSchema{}.Destroy(r.Fields)
 	FfiDestroyerSequencePactumInvariantSpec{}.Destroy(r.Invariants)
 }
@@ -1028,6 +1041,8 @@ func (c FfiConverterPactumCommandSpec) Read(reader io.Reader) PactumCommandSpec 
 	return PactumCommandSpec{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterSequencePactumFieldSchemaINSTANCE.Read(reader),
 		FfiConverterSequencePactumInvariantSpecINSTANCE.Read(reader),
 	}
@@ -1044,6 +1059,8 @@ func (c FfiConverterPactumCommandSpec) LowerExternal(value PactumCommandSpec) Ex
 func (c FfiConverterPactumCommandSpec) Write(writer io.Writer, value PactumCommandSpec) {
 	FfiConverterStringINSTANCE.Write(writer, value.Name)
 	FfiConverterStringINSTANCE.Write(writer, value.Reply)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Doc)
+	FfiConverterBoolINSTANCE.Write(writer, value.Deprecated)
 	FfiConverterSequencePactumFieldSchemaINSTANCE.Write(writer, value.Fields)
 	FfiConverterSequencePactumInvariantSpecINSTANCE.Write(writer, value.Invariants)
 }
@@ -1059,6 +1076,9 @@ type PactumFieldSchema struct {
 	Name        string
 	TypeName    string
 	Optional    bool
+	Doc         *string
+	Deprecated  bool
+	Flatten     bool
 	Normalizers []string
 	Invariants  []PactumInvariantSpec
 }
@@ -1067,6 +1087,9 @@ func (r *PactumFieldSchema) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Name)
 	FfiDestroyerString{}.Destroy(r.TypeName)
 	FfiDestroyerBool{}.Destroy(r.Optional)
+	FfiDestroyerOptionalString{}.Destroy(r.Doc)
+	FfiDestroyerBool{}.Destroy(r.Deprecated)
+	FfiDestroyerBool{}.Destroy(r.Flatten)
 	FfiDestroyerSequenceString{}.Destroy(r.Normalizers)
 	FfiDestroyerSequencePactumInvariantSpec{}.Destroy(r.Invariants)
 }
@@ -1083,6 +1106,9 @@ func (c FfiConverterPactumFieldSchema) Read(reader io.Reader) PactumFieldSchema 
 	return PactumFieldSchema{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterSequenceStringINSTANCE.Read(reader),
 		FfiConverterSequencePactumInvariantSpecINSTANCE.Read(reader),
@@ -1101,6 +1127,9 @@ func (c FfiConverterPactumFieldSchema) Write(writer io.Writer, value PactumField
 	FfiConverterStringINSTANCE.Write(writer, value.Name)
 	FfiConverterStringINSTANCE.Write(writer, value.TypeName)
 	FfiConverterBoolINSTANCE.Write(writer, value.Optional)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Doc)
+	FfiConverterBoolINSTANCE.Write(writer, value.Deprecated)
+	FfiConverterBoolINSTANCE.Write(writer, value.Flatten)
 	FfiConverterSequenceStringINSTANCE.Write(writer, value.Normalizers)
 	FfiConverterSequencePactumInvariantSpecINSTANCE.Write(writer, value.Invariants)
 }
@@ -1117,6 +1146,7 @@ type PactumInvariantSpec struct {
 	Field  *string
 	Kind   string
 	Detail string
+	Scope  *string
 }
 
 func (r *PactumInvariantSpec) Destroy() {
@@ -1124,6 +1154,7 @@ func (r *PactumInvariantSpec) Destroy() {
 	FfiDestroyerOptionalString{}.Destroy(r.Field)
 	FfiDestroyerString{}.Destroy(r.Kind)
 	FfiDestroyerString{}.Destroy(r.Detail)
+	FfiDestroyerOptionalString{}.Destroy(r.Scope)
 }
 
 type FfiConverterPactumInvariantSpec struct{}
@@ -1140,6 +1171,7 @@ func (c FfiConverterPactumInvariantSpec) Read(reader io.Reader) PactumInvariantS
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 	}
 }
 
@@ -1156,6 +1188,7 @@ func (c FfiConverterPactumInvariantSpec) Write(writer io.Writer, value PactumInv
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Field)
 	FfiConverterStringINSTANCE.Write(writer, value.Kind)
 	FfiConverterStringINSTANCE.Write(writer, value.Detail)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Scope)
 }
 
 type FfiDestroyerPactumInvariantSpec struct{}
@@ -1215,12 +1248,18 @@ func (_ FfiDestroyerPactumIssue) Destroy(value PactumIssue) {
 
 // Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
 type PactumOperationSpec struct {
-	Name     string
-	Body     *string
-	Response string
-	Method   *string
-	Path     *string
-	Status   *uint16
+	Name       string
+	Body       *string
+	Response   string
+	Method     *string
+	Path       *string
+	Status     *uint16
+	PathParams *string
+	Query      *string
+	Headers    *string
+	Errors     []uint16
+	Doc        *string
+	Deprecated bool
 }
 
 func (r *PactumOperationSpec) Destroy() {
@@ -1230,6 +1269,12 @@ func (r *PactumOperationSpec) Destroy() {
 	FfiDestroyerOptionalString{}.Destroy(r.Method)
 	FfiDestroyerOptionalString{}.Destroy(r.Path)
 	FfiDestroyerOptionalUint16{}.Destroy(r.Status)
+	FfiDestroyerOptionalString{}.Destroy(r.PathParams)
+	FfiDestroyerOptionalString{}.Destroy(r.Query)
+	FfiDestroyerOptionalString{}.Destroy(r.Headers)
+	FfiDestroyerSequenceUint16{}.Destroy(r.Errors)
+	FfiDestroyerOptionalString{}.Destroy(r.Doc)
+	FfiDestroyerBool{}.Destroy(r.Deprecated)
 }
 
 type FfiConverterPactumOperationSpec struct{}
@@ -1248,6 +1293,12 @@ func (c FfiConverterPactumOperationSpec) Read(reader io.Reader) PactumOperationS
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterOptionalUint16INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterSequenceUint16INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 	}
 }
 
@@ -1266,6 +1317,12 @@ func (c FfiConverterPactumOperationSpec) Write(writer io.Writer, value PactumOpe
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Method)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Path)
 	FfiConverterOptionalUint16INSTANCE.Write(writer, value.Status)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.PathParams)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Query)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Headers)
+	FfiConverterSequenceUint16INSTANCE.Write(writer, value.Errors)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Doc)
+	FfiConverterBoolINSTANCE.Write(writer, value.Deprecated)
 }
 
 type FfiDestroyerPactumOperationSpec struct{}
@@ -1439,6 +1496,7 @@ func (err PactumBindError) Unwrap() error {
 var ErrPactumBindErrorFrameTooLarge = fmt.Errorf("PactumBindErrorFrameTooLarge")
 var ErrPactumBindErrorCodec = fmt.Errorf("PactumBindErrorCodec")
 var ErrPactumBindErrorInvalid = fmt.Errorf("PactumBindErrorInvalid")
+var ErrPactumBindErrorHost = fmt.Errorf("PactumBindErrorHost")
 
 // Variant structs
 type PactumBindErrorFrameTooLarge struct {
@@ -1553,6 +1611,41 @@ func (self PactumBindErrorInvalid) Is(target error) bool {
 	return target == ErrPactumBindErrorInvalid
 }
 
+type PactumBindErrorHost struct {
+	Code   string
+	Reason string
+}
+
+func NewPactumBindErrorHost(
+	code string,
+	reason string,
+) *PactumBindError {
+	return &PactumBindError{err: &PactumBindErrorHost{
+		Code:   code,
+		Reason: reason}}
+}
+
+func (e PactumBindErrorHost) destroy() {
+	FfiDestroyerString{}.Destroy(e.Code)
+	FfiDestroyerString{}.Destroy(e.Reason)
+}
+
+func (err PactumBindErrorHost) Error() string {
+	return fmt.Sprint("Host",
+		": ",
+
+		"Code=",
+		err.Code,
+		", ",
+		"Reason=",
+		err.Reason,
+	)
+}
+
+func (self PactumBindErrorHost) Is(target error) bool {
+	return target == ErrPactumBindErrorHost
+}
+
 type FfiConverterPactumBindError struct{}
 
 var FfiConverterPactumBindErrorINSTANCE = FfiConverterPactumBindError{}
@@ -1589,6 +1682,11 @@ func (c FfiConverterPactumBindError) Read(reader io.Reader) *PactumBindError {
 			Reason: FfiConverterStringINSTANCE.Read(reader),
 			Issues: FfiConverterSequencePactumIssueINSTANCE.Read(reader),
 		}}
+	case 4:
+		return &PactumBindError{&PactumBindErrorHost{
+			Code:   FfiConverterStringINSTANCE.Read(reader),
+			Reason: FfiConverterStringINSTANCE.Read(reader),
+		}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterPactumBindError.Read()", errorID))
 	}
@@ -1609,6 +1707,10 @@ func (c FfiConverterPactumBindError) Write(writer io.Writer, value *PactumBindEr
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Code)
 		FfiConverterStringINSTANCE.Write(writer, variantValue.Reason)
 		FfiConverterSequencePactumIssueINSTANCE.Write(writer, variantValue.Issues)
+	case *PactumBindErrorHost:
+		writeInt32(writer, 4)
+		FfiConverterStringINSTANCE.Write(writer, variantValue.Code)
+		FfiConverterStringINSTANCE.Write(writer, variantValue.Reason)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterPactumBindError.Write", value))
@@ -1624,6 +1726,8 @@ func (_ FfiDestroyerPactumBindError) Destroy(value *PactumBindError) {
 	case PactumBindErrorCodec:
 		variantValue.destroy()
 	case PactumBindErrorInvalid:
+		variantValue.destroy()
+	case PactumBindErrorHost:
 		variantValue.destroy()
 	default:
 		_ = variantValue
@@ -1838,6 +1942,53 @@ type FfiDestroyerOptionalString struct{}
 func (_ FfiDestroyerOptionalString) Destroy(value *string) {
 	if value != nil {
 		FfiDestroyerString{}.Destroy(*value)
+	}
+}
+
+type FfiConverterSequenceUint16 struct{}
+
+var FfiConverterSequenceUint16INSTANCE = FfiConverterSequenceUint16{}
+
+func (c FfiConverterSequenceUint16) Lift(rb RustBufferI) []uint16 {
+	return LiftFromRustBuffer[[]uint16](c, rb)
+}
+
+func (c FfiConverterSequenceUint16) Read(reader io.Reader) []uint16 {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]uint16, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterUint16INSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceUint16) Lower(value []uint16) C.RustBuffer {
+	return LowerIntoRustBuffer[[]uint16](c, value)
+}
+
+func (c FfiConverterSequenceUint16) LowerExternal(value []uint16) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]uint16](c, value))
+}
+
+func (c FfiConverterSequenceUint16) Write(writer io.Writer, value []uint16) {
+	if len(value) > math.MaxInt32 {
+		panic("[]uint16 is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterUint16INSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceUint16 struct{}
+
+func (FfiDestroyerSequenceUint16) Destroy(sequence []uint16) {
+	for _, value := range sequence {
+		FfiDestroyerUint16{}.Destroy(value)
 	}
 }
 
@@ -2381,6 +2532,20 @@ func ContractOperationsHost() []PactumOperationSpec {
 			inner: C.uniffi_bookmarks_contract_fn_func_contract_operations_host(_uniffiStatus),
 		}
 	}))
+}
+
+func ContractTypescriptHost() (string, error) {
+	_uniffiRV, _uniffiErr := rustCallWithError[*PactumBindError](FfiConverterPactumBindError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_bookmarks_contract_fn_func_contract_typescript_host(_uniffiStatus),
+		}
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue string
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterStringINSTANCE.Lift(_uniffiRV), nil
+	}
 }
 
 func FormatPath(endpoint Endpoint, args []string) (string, error) {

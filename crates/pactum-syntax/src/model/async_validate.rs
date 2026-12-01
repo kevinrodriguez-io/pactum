@@ -156,7 +156,7 @@ fn field_async_stmts(
     scope_ty: &TokenStream,
     krate: &Path,
 ) -> TokenStream {
-    let wire_name = &field.wire_name;
+    let wire_name = field.issue_name();
     let is_opt = is_option(&field.ty);
     let scalar = is_copy_scalar(&field.ty);
     let mut stmts = Vec::new();
@@ -397,14 +397,9 @@ pub(crate) fn struct_async_impl(
     let field_stmts: Vec<_> = fields
         .iter()
         .filter_map(|f| {
-            let ident = f.ident.as_ref()?;
+            let access = f.member_access()?;
             Some(field_async_stmts(
-                f,
-                quote! { self.#ident },
-                false,
-                scope_name,
-                &scope_ty,
-                krate,
+                f, access, false, scope_name, &scope_ty, krate,
             ))
         })
         .collect();

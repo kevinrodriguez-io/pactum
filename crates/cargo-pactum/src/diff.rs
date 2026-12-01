@@ -440,6 +440,9 @@ pub(crate) fn diff_catalogs_with(
         match new_cmds.get(name) {
             None => breaking.push(format!("command `{name}` removed")),
             Some(new_cmd) => {
+                if !old_cmd.deprecated && new_cmd.deprecated {
+                    non_breaking.push(format!("command `{name}` deprecated"));
+                }
                 if old_cmd.reply != new_cmd.reply {
                     if is_refined_type(&old_cmd.reply, &new_cmd.reply, opts) {
                         non_breaking.push(format!(
@@ -479,6 +482,9 @@ pub(crate) fn diff_catalogs_with(
         match new_ops.get(name) {
             None => breaking.push(format!("operation `{name}` removed")),
             Some(new_op) => {
+                if !old_op.deprecated && new_op.deprecated {
+                    non_breaking.push(format!("operation `{name}` deprecated"));
+                }
                 if old_op.body != new_op.body {
                     if let (Some(old_b), Some(new_b)) = (&old_op.body, &new_op.body) {
                         if is_refined_type(old_b, new_b, opts) {
@@ -576,6 +582,9 @@ pub(crate) fn diff_catalogs_with(
                 }
             }
             Some(new_m) => {
+                if !old_m.deprecated && new_m.deprecated {
+                    non_breaking.push(format!("model `{name}` deprecated"));
+                }
                 if old_m.kind != new_m.kind {
                     breaking.push(format!("model `{name}` kind changed"));
                 } else if old_m.kind == ModelKind::Struct {
@@ -587,6 +596,38 @@ pub(crate) fn diff_catalogs_with(
                         &mut breaking,
                         &mut non_breaking,
                     );
+                } else if old_m.kind == ModelKind::Newtype {
+                    if old_m.fields.is_empty() != new_m.fields.is_empty() {
+                        breaking.push(format!("model `{name}` newtype payload changed"));
+                    }
+                    if let (Some(of), Some(nf)) = (old_m.fields.first(), new_m.fields.first()) {
+                        if of.optional && !nf.optional {
+                            breaking.push(format!("model `{name}` inner payload became required"));
+                        }
+                        if !of.deprecated && nf.deprecated && !(!old_m.deprecated && new_m.deprecated)
+                        {
+                            non_breaking.push(format!("model `{name}` deprecated"));
+                        }
+                        if of.type_name != nf.type_name {
+                            if is_refined_type(&of.type_name, &nf.type_name, opts) {
+                                non_breaking.push(format!(
+                                    "model `{name}` inner type refined `{}` -> `{}`",
+                                    of.type_name, nf.type_name
+                                ));
+                            } else {
+                                breaking.push(format!(
+                                    "model `{name}` inner type changed `{}` -> `{}`",
+                                    of.type_name, nf.type_name
+                                ));
+                            }
+                        }
+                        diff_invariants(
+                            &format!("model `{name}`"),
+                            &of.invariants,
+                            &nf.invariants,
+                            &mut breaking,
+                        );
+                    }
                 } else {
                     if old_m.untagged != new_m.untagged {
                         breaking.push(format!(
@@ -646,6 +687,11 @@ fn diff_enum_variants(
         match new_v.get(vname) {
             None => breaking.push(format!("model `{model_name}` variant `{vname}` removed")),
             Some(nv) => {
+                if !ov.deprecated && nv.deprecated {
+                    non_breaking.push(format!(
+                        "model `{model_name}` variant `{vname}` deprecated"
+                    ));
+                }
                 if ov.tuple != nv.tuple {
                     breaking.push(format!(
                         "model `{model_name}.{vname}` representation changed (tuple `{}` -> `{}`)",
@@ -878,6 +924,15 @@ fn diff_fields(
                 if of.optional && !nf.optional {
                     breaking.push(format!("{scope} field `{fname}` became required"));
                 }
+                if of.flatten != nf.flatten {
+                    breaking.push(format!(
+                        "{scope} field `{fname}` flatten changed `{}` -> `{}`",
+                        of.flatten, nf.flatten
+                    ));
+                }
+                if !of.deprecated && nf.deprecated {
+                    non_breaking.push(format!("{scope} field `{fname}` deprecated"));
+                }
                 diff_invariants(
                     &format!("{scope}.{fname}"),
                     &of.invariants,
@@ -1003,6 +1058,9 @@ mod tests {
     #[test]
     fn diff_detects_breaking_and_non_breaking() {
         let field_a = FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             name: "title".into(),
             type_name: "String".into(),
             optional: false,
@@ -1021,6 +1079,8 @@ mod tests {
         };
         let old = ContractCatalog::new("app", "0.1.0")
             .with_commands(vec![CommandSpec {
+                doc: None,
+                deprecated: false,
                 name: "create".into(),
                 reply: "OkView".into(),
                 fields: vec![field_a.clone()],
@@ -1036,6 +1096,8 @@ mod tests {
         tighter.invariants[0].detail = "max=100;unit=chars".into();
         let new = ContractCatalog::new("app", "0.2.0")
             .with_commands(vec![CommandSpec {
+                doc: None,
+                deprecated: false,
                 name: "create".into(),
                 reply: "OkView".into(),
                 fields: vec![tighter.clone()],
@@ -1073,6 +1135,9 @@ mod tests {
             .with_models(vec![ModelSchema::struct_model(
                 "OkView",
                 vec![FieldSchema {
+                    doc: None,
+                    deprecated: false,
+                    flatten: false,
                     name: "ok".into(),
                     type_name: "bool".into(),
                     optional: false,
@@ -1131,11 +1196,18 @@ mod tests {
                 content: content.map(str::to_string),
                 untagged,
                 ts_type: None,
+                doc: None,
+                deprecated: false,
                 fields: vec![],
                 invariants: vec![],
                 variants: vec![VariantSchema {
+                    doc: None,
+                    deprecated: false,
                     name: "Ping".into(),
                     fields: vec![FieldSchema {
+                        doc: None,
+                        deprecated: false,
+                        flatten: false,
                         name: "value".into(),
                         type_name: "String".into(),
                         optional: false,
@@ -1175,6 +1247,9 @@ mod tests {
     #[test]
     fn diff_refine_allows_migrating_named_placeholder_types_and_still_rejects_unrelated_breaks() {
         let field = |name: &str, ty: &str| FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             name: name.into(),
             type_name: ty.into(),
             optional: false,
@@ -1189,12 +1264,16 @@ mod tests {
         let old = ContractCatalog::new("app", "0.1.0")
             .with_commands(vec![
                 CommandSpec {
+                    doc: None,
+                    deprecated: false,
                     name: "account.rename".into(),
                     reply: "LiveJsonReply".into(),
                     fields: vec![field("name", "String")],
                     invariants: vec![],
                 },
                 CommandSpec {
+                    doc: None,
+                    deprecated: false,
                     name: "ping".into(),
                     reply: "OkReply".into(),
                     fields: vec![],
@@ -1221,12 +1300,16 @@ mod tests {
         let new_clean = ContractCatalog::new("app", "0.2.0")
             .with_commands(vec![
                 CommandSpec {
+                    doc: None,
+                    deprecated: false,
                     name: "account.rename".into(),
                     reply: "AccountReply".into(),
                     fields: vec![field("name", "String")],
                     invariants: vec![],
                 },
                 CommandSpec {
+                    doc: None,
+                    deprecated: false,
                     name: "ping".into(),
                     reply: "OkReply".into(),
                     fields: vec![],
@@ -1322,6 +1405,9 @@ mod tests {
     #[test]
     fn diff_refine_handles_nested_wrappers_and_rejects_shape_changes() {
         let field = |name: &str, ty: &str| FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             name: name.into(),
             type_name: ty.into(),
             optional: false,
@@ -1448,6 +1534,9 @@ mod tests {
         assert!(err_comma.contains("non-empty"));
 
         let field = |name: &str, ty: &str| FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             name: name.into(),
             type_name: ty.into(),
             optional: false,
@@ -1506,6 +1595,9 @@ mod tests {
     #[test]
     fn diff_handles_operation_params_query_headers_and_errors() {
         let req_field = |name: &str, ty: &str| FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             name: name.into(),
             type_name: ty.into(),
             optional: false,
@@ -1517,6 +1609,9 @@ mod tests {
             map_values: None,
         };
         let opt_field = |name: &str, ty: &str| FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
             optional: true,
             ..req_field(name, ty)
         };
@@ -1565,6 +1660,112 @@ mod tests {
             "got: {:?}",
             rep_break.breaking
         );
+    }
+
+    #[test]
+    fn diff_handles_newtype_flatten_and_deprecation() {
+        let field = |name: &str, ty: &str| FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
+            name: name.into(),
+            type_name: ty.into(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+        let newtype = |inner: &str| {
+            let mut m = ModelSchema::struct_model("HostId", vec![field("", inner)]);
+            m.kind = ModelKind::Newtype;
+            m
+        };
+
+        let old = ContractCatalog::new("c", "0.1.0").with_models(vec![
+            newtype("String"),
+            ModelSchema::struct_model("Wrap", vec![field("meta", "Meta")]),
+        ]);
+
+        let mut changed = old.clone();
+        changed.models[0] = newtype("u64");
+        let rep = diff_catalogs(&old, &changed);
+        assert!(
+            rep.breaking
+                .iter()
+                .any(|m| m.contains("model `HostId` inner type changed")),
+            "got: {:?}",
+            rep.breaking
+        );
+
+        let mut flat = old.clone();
+        flat.models[1].fields[0].flatten = true;
+        let rep = diff_catalogs(&old, &flat);
+        assert!(
+            rep.breaking.iter().any(|m| m.contains("flatten changed")),
+            "got: {:?}",
+            rep.breaking
+        );
+
+        let mut dep = old.clone();
+        dep.models[0].deprecated = true;
+        dep.models[1].fields[0].deprecated = true;
+        let rep = diff_catalogs(&old, &dep);
+        assert!(rep.breaking.is_empty(), "got: {:?}", rep.breaking);
+        assert!(rep.non_breaking.iter().any(|m| m == "model `HostId` deprecated"));
+        assert!(rep
+            .non_breaking
+            .iter()
+            .any(|m| m.contains("field `meta` deprecated")));
+
+        let mut inner_req = old.clone();
+        inner_req.models[0].fields[0].optional = true;
+        let mut inner_req_new = old.clone();
+        inner_req_new.models[0].fields[0].optional = false;
+        let rep = diff_catalogs(&inner_req, &inner_req_new);
+        assert!(
+            rep.breaking
+                .iter()
+                .any(|m| m.contains("inner payload became required")),
+            "got: {:?}",
+            rep.breaking
+        );
+
+        let variant = |deprecated: bool| {
+            use pactum_annotations::VariantSchema;
+            let mut m = ModelSchema::struct_model("Event", vec![]);
+            m.kind = ModelKind::Enum;
+            m.variants = vec![VariantSchema {
+                doc: None,
+                deprecated,
+                name: "Ping".into(),
+                fields: vec![],
+                tuple: false,
+                invariants: vec![],
+            }];
+            m
+        };
+        let old_enum = ContractCatalog::new("c", "0.1.0").with_models(vec![variant(false)]);
+        let new_enum = ContractCatalog::new("c", "0.1.0").with_models(vec![variant(true)]);
+        let rep = diff_catalogs(&old_enum, &new_enum);
+        assert!(rep.breaking.is_empty(), "got: {:?}", rep.breaking);
+        assert!(rep
+            .non_breaking
+            .iter()
+            .any(|m| m == "model `Event` variant `Ping` deprecated"));
+
+        let old_ops = ContractCatalog::new("c", "0.1.0")
+            .with_operations(vec![OperationSpec::new("get_item", None, "ItemView")]);
+        let mut new_ops = old_ops.clone();
+        new_ops.operations[0] = new_ops.operations[0].clone().with_deprecated(true);
+        let rep = diff_catalogs(&old_ops, &new_ops);
+        assert!(rep.breaking.is_empty());
+        assert!(rep
+            .non_breaking
+            .iter()
+            .any(|m| m == "operation `get_item` deprecated"));
     }
 
     #[test]

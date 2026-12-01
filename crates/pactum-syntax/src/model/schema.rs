@@ -2,7 +2,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Ident, Path, Result};
 
-use super::parse::{is_option, type_name_string};
+use super::parse::type_name_string;
 use super::{cfg_attr_for_feature, companion_path, Check, Constraint, FieldInfo, Norm, PhoneLocale};
 
 fn feature_for_scope<'a>(
@@ -54,14 +54,31 @@ pub(crate) fn constraint_spec_tokens(
         .collect()
 }
 
+pub(crate) fn opt_str_tokens(value: Option<&str>) -> TokenStream {
+    match value {
+        Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
+        None => quote! { ::core::option::Option::None },
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn struct_schema(
     name: &Ident,
     fields: &[FieldInfo],
     constraints: &[Constraint],
     scope_feats: &[(String, Option<String>)],
     ts_type: Option<&str>,
+    doc: Option<&str>,
+    deprecated: bool,
     krate: &Path,
 ) -> Result<TokenStream> {
+    let is_newtype = fields.len() == 1 && fields[0].tuple_index.is_some();
+    let kind_tokens = if is_newtype {
+        quote! { #krate::ModelKind::Newtype }
+    } else {
+        quote! { #krate::ModelKind::Struct }
+    };
+    let doc_expr = opt_str_tokens(doc);
     let field_schemas = field_schema_tokens(fields, scope_feats, krate)?;
     let field_invariants = field_invariant_tokens(fields, scope_feats, krate)?;
     let constraint_specs = constraint_spec_tokens(constraints, scope_feats, krate);
@@ -77,11 +94,13 @@ pub(crate) fn struct_schema(
             #(#constraint_specs)*
             #krate::ModelSchema {
                 name: stringify!(#name).to_string(),
-                kind: #krate::ModelKind::Struct,
+                kind: #kind_tokens,
                 tag: ::core::option::Option::None,
                 content: ::core::option::Option::None,
                 untagged: false,
                 ts_type: #ts_type_expr,
+                doc: #doc_expr,
+                deprecated: #deprecated,
                 fields: __fields,
                 invariants: __inv,
                 variants: ::std::vec::Vec::new(),
@@ -112,7 +131,10 @@ pub(crate) fn field_schema_tokens(
     for field in fields {
         let name = &field.wire_name;
         let type_name = type_name_string(&field.ty);
-        let optional = is_option(&field.ty) || field.skip_serializing_if;
+        let optional = field.schema_optional();
+        let doc_expr = opt_str_tokens(field.doc.as_deref());
+        let deprecated = field.deprecated;
+        let flatten = field.flatten;
         let norms_expr = normalizer_vec_expr(&field.norms, &field.checks, krate);
         let inv_expr =
             invariant_vec_expr_with_scopes(quote! { #name }, &field.checks, scope_feats, krate);
@@ -156,6 +178,9 @@ pub(crate) fn field_schema_tokens(
                 type_name: #type_name.to_string(),
                 optional: #optional,
                 ts_type: #ts_type_expr,
+                doc: #doc_expr,
+                deprecated: #deprecated,
+                flatten: #flatten,
                 normalizers: #norms_expr,
                 invariants: #inv_expr,
                 items: #items_expr,
@@ -185,6 +210,9 @@ fn sub_schema_expr(
             type_name: #type_name.to_string(),
             optional: false,
             ts_type: ::core::option::Option::None,
+            doc: ::core::option::Option::None,
+            deprecated: false,
+            flatten: false,
             normalizers: #norms_expr,
             invariants: #inv_expr,
             items: ::core::option::Option::None,
@@ -357,6 +385,12 @@ fn one_check_spec_stmt(
             },
         ),
         Check::Slug => push_one("INVALID_SLUG", "slug", "slug".into()),
+        Check::Ipv4 => push_one("INVALID_IPV4", "ipv4", "ipv4".into()),
+        Check::Ipv6 => push_one("INVALID_IPV6", "ipv6", "ipv6".into()),
+        Check::Ip => push_one("INVALID_IP", "ip", "ip".into()),
+        Check::Hostname => push_one("INVALID_HOSTNAME", "hostname", "hostname".into()),
+        Check::Semver => push_one("INVALID_SEMVER", "semver", "semver".into()),
+        Check::Hex => push_one("INVALID_HEX", "hex", "hex".into()),
         Check::Charset(spec) => push_one("STRING_INVALID_CHARSET", "charset", spec.clone()),
         Check::Number {
             min,

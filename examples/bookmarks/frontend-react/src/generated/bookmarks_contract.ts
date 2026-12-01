@@ -117,6 +117,22 @@ export function contractOperationsHost(): Array<PactumOperationSpec> {
     }
     }
 
+export function contractTypescriptHost(): string /*throws*/ {
+    const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+            /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
+            /*caller:*/ (callStatus) => {
+                return nativeModule().uniffi_bookmarks_contract_fn_func_contract_typescript_host(
+                callStatus);
+            },
+            /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+    try {
+        return FfiConverterString.lift(__rb);
+    } finally {
+        nativeModule().rustbuffer_free(__rb);
+    }
+    }
+
 export function decodeBookmarkListViewHost(bytes: ArrayBuffer, format: HostFormat): BookmarkListView /*throws*/ {
     const __rb: Uint8Array = uniffiCaller.rustCallWithError(
             /*liftError:*/ FfiConverterTypePactumBindError.lift.bind(FfiConverterTypePactumBindError),
@@ -608,7 +624,8 @@ export type PactumInvariantSpec = {
     code: string,
     field?: string,
     kind: string,
-    detail: string
+    detail: string,
+    scope?: string
 }
 
 /**
@@ -635,7 +652,8 @@ const FfiConverterTypePactumInvariantSpec = (() => {
                 code: FfiConverterString.readFromCursor(c), 
                 field: FfiConverterOptionalString.readFromCursor(c), 
                 kind: FfiConverterString.readFromCursor(c), 
-                detail: FfiConverterString.readFromCursor(c)
+                detail: FfiConverterString.readFromCursor(c), 
+                scope: FfiConverterOptionalString.readFromCursor(c)
             };
         }
         writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -643,12 +661,14 @@ const FfiConverterTypePactumInvariantSpec = (() => {
             FfiConverterOptionalString.writeIntoCursor(value.field, c);
             FfiConverterString.writeIntoCursor(value.kind, c);
             FfiConverterString.writeIntoCursor(value.detail, c);
+            FfiConverterOptionalString.writeIntoCursor(value.scope, c);
         }
         allocationSize(value: TypeName): number {
             return FfiConverterString.allocationSize(value.code) +
              FfiConverterOptionalString.allocationSize(value.field) +
              FfiConverterString.allocationSize(value.kind) +
-             FfiConverterString.allocationSize(value.detail);
+             FfiConverterString.allocationSize(value.detail) +
+             FfiConverterOptionalString.allocationSize(value.scope);
             
         }
     };
@@ -662,6 +682,9 @@ export type PactumFieldSchema = {
     name: string,
     typeName: string,
     optional: boolean,
+    doc?: string,
+    deprecated: boolean,
+    flatten: boolean,
     normalizers: Array<string>,
     invariants: Array<PactumInvariantSpec>
 }
@@ -690,6 +713,9 @@ const FfiConverterTypePactumFieldSchema = (() => {
                 name: FfiConverterString.readFromCursor(c), 
                 typeName: FfiConverterString.readFromCursor(c), 
                 optional: FfiConverterBool.readFromCursor(c), 
+                doc: FfiConverterOptionalString.readFromCursor(c), 
+                deprecated: FfiConverterBool.readFromCursor(c), 
+                flatten: FfiConverterBool.readFromCursor(c), 
                 normalizers: FfiConverterSequenceString.readFromCursor(c), 
                 invariants: FfiConverterSequenceTypePactumInvariantSpec.readFromCursor(c)
             };
@@ -698,6 +724,9 @@ const FfiConverterTypePactumFieldSchema = (() => {
             FfiConverterString.writeIntoCursor(value.name, c);
             FfiConverterString.writeIntoCursor(value.typeName, c);
             FfiConverterBool.writeIntoCursor(value.optional, c);
+            FfiConverterOptionalString.writeIntoCursor(value.doc, c);
+            FfiConverterBool.writeIntoCursor(value.deprecated, c);
+            FfiConverterBool.writeIntoCursor(value.flatten, c);
             FfiConverterSequenceString.writeIntoCursor(value.normalizers, c);
             FfiConverterSequenceTypePactumInvariantSpec.writeIntoCursor(value.invariants, c);
         }
@@ -705,6 +734,9 @@ const FfiConverterTypePactumFieldSchema = (() => {
             return FfiConverterString.allocationSize(value.name) +
              FfiConverterString.allocationSize(value.typeName) +
              FfiConverterBool.allocationSize(value.optional) +
+             FfiConverterOptionalString.allocationSize(value.doc) +
+             FfiConverterBool.allocationSize(value.deprecated) +
+             FfiConverterBool.allocationSize(value.flatten) +
              FfiConverterSequenceString.allocationSize(value.normalizers) +
              FfiConverterSequenceTypePactumInvariantSpec.allocationSize(value.invariants);
             
@@ -719,6 +751,8 @@ const FfiConverterTypePactumFieldSchema = (() => {
 export type PactumCommandSpec = {
     name: string,
     reply: string,
+    doc?: string,
+    deprecated: boolean,
     fields: Array<PactumFieldSchema>,
     invariants: Array<PactumInvariantSpec>
 }
@@ -746,6 +780,8 @@ const FfiConverterTypePactumCommandSpec = (() => {
             return {
                 name: FfiConverterString.readFromCursor(c), 
                 reply: FfiConverterString.readFromCursor(c), 
+                doc: FfiConverterOptionalString.readFromCursor(c), 
+                deprecated: FfiConverterBool.readFromCursor(c), 
                 fields: FfiConverterSequenceTypePactumFieldSchema.readFromCursor(c), 
                 invariants: FfiConverterSequenceTypePactumInvariantSpec.readFromCursor(c)
             };
@@ -753,12 +789,16 @@ const FfiConverterTypePactumCommandSpec = (() => {
         writeIntoCursor(value: TypeName, c: UniffiCursor): void {
             FfiConverterString.writeIntoCursor(value.name, c);
             FfiConverterString.writeIntoCursor(value.reply, c);
+            FfiConverterOptionalString.writeIntoCursor(value.doc, c);
+            FfiConverterBool.writeIntoCursor(value.deprecated, c);
             FfiConverterSequenceTypePactumFieldSchema.writeIntoCursor(value.fields, c);
             FfiConverterSequenceTypePactumInvariantSpec.writeIntoCursor(value.invariants, c);
         }
         allocationSize(value: TypeName): number {
             return FfiConverterString.allocationSize(value.name) +
              FfiConverterString.allocationSize(value.reply) +
+             FfiConverterOptionalString.allocationSize(value.doc) +
+             FfiConverterBool.allocationSize(value.deprecated) +
              FfiConverterSequenceTypePactumFieldSchema.allocationSize(value.fields) +
              FfiConverterSequenceTypePactumInvariantSpec.allocationSize(value.invariants);
             
@@ -826,7 +866,13 @@ export type PactumOperationSpec = {
     response: string,
     method?: string,
     path?: string,
-    status?: number
+    status?: number,
+    pathParams?: string,
+    query?: string,
+    headers?: string,
+    errors: Array<number>,
+    doc?: string,
+    deprecated: boolean
 }
 
 /**
@@ -855,7 +901,13 @@ const FfiConverterTypePactumOperationSpec = (() => {
                 response: FfiConverterString.readFromCursor(c), 
                 method: FfiConverterOptionalString.readFromCursor(c), 
                 path: FfiConverterOptionalString.readFromCursor(c), 
-                status: FfiConverterOptionalUInt16.readFromCursor(c)
+                status: FfiConverterOptionalUInt16.readFromCursor(c), 
+                pathParams: FfiConverterOptionalString.readFromCursor(c), 
+                query: FfiConverterOptionalString.readFromCursor(c), 
+                headers: FfiConverterOptionalString.readFromCursor(c), 
+                errors: FfiConverterSequenceUInt16.readFromCursor(c), 
+                doc: FfiConverterOptionalString.readFromCursor(c), 
+                deprecated: FfiConverterBool.readFromCursor(c)
             };
         }
         writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -865,6 +917,12 @@ const FfiConverterTypePactumOperationSpec = (() => {
             FfiConverterOptionalString.writeIntoCursor(value.method, c);
             FfiConverterOptionalString.writeIntoCursor(value.path, c);
             FfiConverterOptionalUInt16.writeIntoCursor(value.status, c);
+            FfiConverterOptionalString.writeIntoCursor(value.pathParams, c);
+            FfiConverterOptionalString.writeIntoCursor(value.query, c);
+            FfiConverterOptionalString.writeIntoCursor(value.headers, c);
+            FfiConverterSequenceUInt16.writeIntoCursor(value.errors, c);
+            FfiConverterOptionalString.writeIntoCursor(value.doc, c);
+            FfiConverterBool.writeIntoCursor(value.deprecated, c);
         }
         allocationSize(value: TypeName): number {
             return FfiConverterString.allocationSize(value.name) +
@@ -872,7 +930,13 @@ const FfiConverterTypePactumOperationSpec = (() => {
              FfiConverterString.allocationSize(value.response) +
              FfiConverterOptionalString.allocationSize(value.method) +
              FfiConverterOptionalString.allocationSize(value.path) +
-             FfiConverterOptionalUInt16.allocationSize(value.status);
+             FfiConverterOptionalUInt16.allocationSize(value.status) +
+             FfiConverterOptionalString.allocationSize(value.pathParams) +
+             FfiConverterOptionalString.allocationSize(value.query) +
+             FfiConverterOptionalString.allocationSize(value.headers) +
+             FfiConverterSequenceUInt16.allocationSize(value.errors) +
+             FfiConverterOptionalString.allocationSize(value.doc) +
+             FfiConverterBool.allocationSize(value.deprecated);
             
         }
     };
@@ -1197,7 +1261,8 @@ const FfiConverterTypeHostFormat = (() => {
 export enum PactumBindError_Tags {
     FrameTooLarge = "FrameTooLarge",
     Codec = "Codec",
-    Invalid = "Invalid"
+    Invalid = "Invalid",
+    Host = "Host"
 }
 /**
  * Rich structured error exposed across UniFFI (preserves machine code and field issues).
@@ -1321,6 +1386,45 @@ Readonly<{code: string; reason: string; issues: Array<PactumIssue>}> {
 
     }
 
+    type Host__interface = {
+        tag: PactumBindError_Tags.Host;
+        inner: 
+Readonly<{code: string; reason: string}>
+    };
+    class Host_ extends UniffiError implements Host__interface {
+        /**
+         * @private
+         * This field is private and should not be used, use `tag` instead.
+         */
+        readonly [uniffiTypeNameSymbol] = "PactumBindError";
+        readonly tag = PactumBindError_Tags.Host;
+        readonly inner: 
+Readonly<{code: string; reason: string}>;
+        constructor(
+inner: {code: string; reason: string }) {
+            super("PactumBindError", "Host");
+
+            this.inner = Object.freeze(inner);
+        }
+        static new(
+inner: {code: string; reason: string }): Host_ {
+            return new Host_(inner);
+        }
+
+        static instanceOf(obj: any): obj is Host_ {
+            return obj.tag === PactumBindError_Tags.Host;
+        }
+        static hasInner(obj: any): obj is Host_ {
+            return Host_.instanceOf(obj);
+        }
+
+        static getInner(obj: Host_): 
+Readonly<{code: string; reason: string}> {
+            return obj.inner;
+        }
+
+    }
+
     function instanceOf(obj: any): obj is PactumBindError {
         return obj[uniffiTypeNameSymbol] === "PactumBindError";
     }
@@ -1329,7 +1433,8 @@ Readonly<{code: string; reason: string; issues: Array<PactumIssue>}> {
         instanceOf,
   FrameTooLarge: FrameTooLarge_, 
   Codec: Codec_, 
-  Invalid: Invalid_
+  Invalid: Invalid_, 
+  Host: Host_
     });
 
 })();
@@ -1337,7 +1442,7 @@ Readonly<{code: string; reason: string; issues: Array<PactumIssue>}> {
  * Rich structured error exposed across UniFFI (preserves machine code and field issues).
  */
 export type PactumBindError = InstanceType<
-    typeof PactumBindError['FrameTooLarge' | 'Codec' | 'Invalid']
+    typeof PactumBindError['FrameTooLarge' | 'Codec' | 'Invalid' | 'Host']
 >;
 
 // FfiConverter for enum PactumBindError
@@ -1349,6 +1454,7 @@ const FfiConverterTypePactumBindError = (() => {
                 case 1: return new PactumBindError.FrameTooLarge({reason: FfiConverterString.readFromCursor(c), maxFrameBytes: FfiConverterUInt64.readFromCursor(c), actualBytes: FfiConverterUInt64.readFromCursor(c) });
                 case 2: return new PactumBindError.Codec({reason: FfiConverterString.readFromCursor(c) });
                 case 3: return new PactumBindError.Invalid({code: FfiConverterString.readFromCursor(c), reason: FfiConverterString.readFromCursor(c), issues: FfiConverterSequenceTypePactumIssue.readFromCursor(c) });
+                case 4: return new PactumBindError.Host({code: FfiConverterString.readFromCursor(c), reason: FfiConverterString.readFromCursor(c) });
                 default: throw new UniffiInternalError.UnexpectedEnumCase();
             }
         }
@@ -1374,6 +1480,13 @@ const FfiConverterTypePactumBindError = (() => {
                     FfiConverterString.writeIntoCursor(inner.code, c);
                     FfiConverterString.writeIntoCursor(inner.reason, c);
                     FfiConverterSequenceTypePactumIssue.writeIntoCursor(inner.issues, c);
+                    return;
+                }
+                case PactumBindError_Tags.Host: {
+                    c.writeI32(4);
+                    const inner = value.inner;
+                    FfiConverterString.writeIntoCursor(inner.code, c);
+                    FfiConverterString.writeIntoCursor(inner.reason, c);
                     return;
                 }
                 default:
@@ -1403,6 +1516,13 @@ const FfiConverterTypePactumBindError = (() => {
                     size += FfiConverterString.allocationSize(inner.code);
                     size += FfiConverterString.allocationSize(inner.reason);
                     size += FfiConverterSequenceTypePactumIssue.allocationSize(inner.issues);
+                    return size;
+                }
+                case PactumBindError_Tags.Host: {
+                    const inner = value.inner;
+                    let size = 4;
+                    size += FfiConverterString.allocationSize(inner.code);
+                    size += FfiConverterString.allocationSize(inner.reason);
                     return size;
                 }
                 default: throw new UniffiInternalError.UnexpectedEnumCase();
@@ -1476,6 +1596,9 @@ const FfiConverterSequenceTypePactumFieldSchema = new FfiConverterArray(FfiConve
 // FfiConverter for number | undefined
 const FfiConverterOptionalUInt16 = new FfiConverterOptional(FfiConverterUInt16);
 
+// FfiConverter for Array<number>
+const FfiConverterSequenceUInt16 = new FfiConverterArray(FfiConverterUInt16);
+
 // FfiConverter for Array<PactumPathSegment>
 const FfiConverterSequenceTypePactumPathSegment = new FfiConverterArray(FfiConverterTypePactumPathSegment);
 
@@ -1521,6 +1644,9 @@ function uniffiEnsureInitialized() {
     }
     if (nativeModule().uniffi_bookmarks_contract_checksum_func_contract_operations_host() !== 31532) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_bookmarks_contract_checksum_func_contract_operations_host");
+    }
+    if (nativeModule().uniffi_bookmarks_contract_checksum_func_contract_typescript_host() !== 60891) {
+        throw new UniffiInternalError.ApiChecksumMismatch("uniffi_bookmarks_contract_checksum_func_contract_typescript_host");
     }
     if (nativeModule().uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host() !== 18558) {
         throw new UniffiInternalError.ApiChecksumMismatch("uniffi_bookmarks_contract_checksum_func_decode_bookmark_list_view_host");

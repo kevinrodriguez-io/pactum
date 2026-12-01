@@ -21,6 +21,7 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 | string | `string(min = 1, max = 32)`, `unit = "chars" \| "bytes" \| "utf16"` |
 | text shape | `non_empty`, `ascii`, `alphanumeric`, `digits`, `slug`, `charset("a-z0-9_-")`, `starts_with("x")`, `ends_with("y")`, `one_of("a", "b")` |
 | identifiers / web | `uuid`, `url`, `https_url`, `email` (pair with `#[norm(trim, lowercase)]`) |
+| network / versions | `ipv4`, `ipv6`, `ip` (either), `hostname` (RFC 1123), `semver` (strict SemVer 2.0.0), `hex` (non-empty ASCII hex digits) — IO-free, mapped to JSON Schema `format` / `pattern` |
 | phone | `phone`, `phone(locale = "US")`, `phone(locale = self.country_code)` |
 | numbers | `number(min, max, gt, lt, multiple_of)`, `positive`, `non_negative`, `finite` (all int + float types) |
 | dates | `date(ymd)`, `date(rfc3339)` (strict `Z` or `±HH:MM`), `timestamp_ms(after_now, before_now, min, max)` |
@@ -31,6 +32,13 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 | named pipeline | `rule = path::to::rule` (from `define_rule!` or `#[pactum_rule(code = "…")]`) |
 | scoped (sync or async) | `server(not(ends_with("@corp.local")))`, `client(string(min = 12))`, `scope(admin, ...)` |
 | host-resolved async | `resolve(email_available, code = "EMAIL_TAKEN", reason = "...")`, `resolve(server::email_available, ...)`, `async_with(fn_expr, ...)`, `async_rule = my_async_rule` |
+
+## Model shapes, docs & deprecation
+
+- **Newtype structs:** `struct HostId(#[norm(trim)] #[check(hostname)] String);` derives `Model` (single unnamed field only); issues surface at the parent field and the schema kind is `newtype`.
+- **`#[serde(default)]`** marks a field optional in schemas; **`#[serde(flatten)]`** with `#[check(nested)]` flattens a nested model's schema and validation keys into the parent.
+- **`///` doc comments** on models, fields, variants, and commands become `doc` in `ModelSchema` and render as JSON Schema `description` / TypeScript JSDoc.
+- **`#[deprecated]`** or **`#[pactum(deprecated)]`** (container, field, variant) sets `deprecated: true` in schemas and `@deprecated` in TypeScript.
 
 ## Scoped & Async Model Validation
 

@@ -31,16 +31,17 @@ pub use serde as __serde;
 pub use serde_json as __serde_json;
 
 pub use pactum_annotations::{
-    alphanumeric, ascii, bool_is_true, check_charset, check_email, check_phone_e164,
-    check_phone_locale, check_rfc3339, check_slug, check_url, check_uuid, check_ymd, clamp_f64,
-    clamp_i64, constraint_issue, dial_plan, digits, ends_with, finite_f64, list_len,
-    list_unique, list_unique_strings, lowercase, non_empty, non_negative_i64, number_f64,
-    number_i64, one_of, positive_i64, prefix_nested, starts_with, string_len, strip_whitespace,
-    timestamp_ms, trim, uppercase, AsyncCheckOutcome, AsyncCheckResult, AsyncValidate,
-    AsyncValidationError, CheckOutcome, CivilDate, ClampNum, Client, CommandSpec, DescribeModel,
-    DialPlan, FieldIssue, FieldSchema, HostError, IntoAsyncError, InvariantSpec, LengthUnit,
-    ModelKind, ModelSchema, Normalize, NumericValue, ScopedValidate, Server, Validate,
-    ValidationContext, VariantSchema, DIAL_PLANS,
+    alphanumeric, ascii, bool_is_true, check_charset, check_email, check_hex, check_hostname,
+    check_ip, check_ipv4, check_ipv6, check_phone_e164, check_phone_locale, check_rfc3339,
+    check_semver, check_slug, check_url, check_uuid, check_ymd, clamp_f64, clamp_i64,
+    constraint_issue, dial_plan, digits, ends_with, finite_f64, list_len, list_unique,
+    list_unique_strings, lowercase, non_empty, non_negative_i64, number_f64, number_i64, one_of,
+    positive_i64, prefix_nested, starts_with, string_len, strip_whitespace, timestamp_ms, trim,
+    uppercase, AsyncCheckOutcome, AsyncCheckResult, AsyncValidate, AsyncValidationError,
+    CheckOutcome, CivilDate, ClampNum, Client, CommandSpec, DescribeModel, DialPlan, FieldIssue,
+    FieldSchema, HostError, IntoAsyncError, InvariantSpec, LengthUnit, ModelKind, ModelSchema,
+    Normalize, NumericValue, ScopedValidate, Server, Validate, ValidationContext, VariantSchema,
+    DIAL_PLANS,
 };
 
 #[cfg(feature = "json")]
@@ -147,6 +148,9 @@ macro_rules! setup_uniffi {
             pub name: String,
             pub type_name: String,
             pub optional: bool,
+            pub doc: ::core::option::Option<String>,
+            pub deprecated: bool,
+            pub flatten: bool,
             pub normalizers: ::std::vec::Vec<String>,
             pub invariants: ::std::vec::Vec<PactumInvariantSpec>,
         }
@@ -157,6 +161,9 @@ macro_rules! setup_uniffi {
                     name: v.name,
                     type_name: v.type_name,
                     optional: v.optional,
+                    doc: v.doc,
+                    deprecated: v.deprecated,
+                    flatten: v.flatten,
                     normalizers: v.normalizers,
                     invariants: v
                         .invariants
@@ -172,6 +179,8 @@ macro_rules! setup_uniffi {
         pub struct PactumCommandSpec {
             pub name: String,
             pub reply: String,
+            pub doc: ::core::option::Option<String>,
+            pub deprecated: bool,
             pub fields: ::std::vec::Vec<PactumFieldSchema>,
             pub invariants: ::std::vec::Vec<PactumInvariantSpec>,
         }
@@ -181,6 +190,8 @@ macro_rules! setup_uniffi {
                 Self {
                     name: v.name,
                     reply: v.reply,
+                    doc: v.doc,
+                    deprecated: v.deprecated,
                     fields: v
                         .fields
                         .into_iter()
@@ -204,6 +215,12 @@ macro_rules! setup_uniffi {
             pub method: ::core::option::Option<String>,
             pub path: ::core::option::Option<String>,
             pub status: ::core::option::Option<u16>,
+            pub path_params: ::core::option::Option<String>,
+            pub query: ::core::option::Option<String>,
+            pub headers: ::core::option::Option<String>,
+            pub errors: ::std::vec::Vec<u16>,
+            pub doc: ::core::option::Option<String>,
+            pub deprecated: bool,
         }
 
         impl From<$crate::OperationSpec> for PactumOperationSpec {
@@ -215,6 +232,12 @@ macro_rules! setup_uniffi {
                     method: v.method,
                     path: v.path,
                     status: v.status,
+                    path_params: v.path_params,
+                    query: v.query,
+                    headers: v.headers,
+                    errors: v.errors,
+                    doc: v.doc,
+                    deprecated: v.deprecated,
                 }
             }
         }

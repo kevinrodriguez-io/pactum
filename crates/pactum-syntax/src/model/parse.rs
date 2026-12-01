@@ -43,6 +43,7 @@ pub(crate) fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumC
         unscoped_resolver: None,
         scopes: Vec::new(),
         ts_type: None,
+        deprecated: false,
     };
     for attr in attrs {
         if !attr_path_is(attr, "pactum") && !attr_path_is(attr, "wire") {
@@ -68,6 +69,8 @@ pub(crate) fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumC
                     } else {
                         out.scopes.push(sc);
                     }
+                } else if key == "deprecated" {
+                    out.deprecated = true;
                 } else {
                     input.parse::<syn::Token![=]>()?;
                     match key.to_string().as_str() {
@@ -118,8 +121,9 @@ fn parse_ts_type_lit(input: syn::parse::ParseStream<'_>) -> Result<String> {
     Ok(trimmed.to_string())
 }
 
-fn parse_pactum_field_opts(attrs: &[Attribute]) -> Result<Option<String>> {
+fn parse_pactum_field_opts(attrs: &[Attribute]) -> Result<(Option<String>, bool)> {
     let mut ts_type = None;
+    let mut deprecated = false;
     for attr in attrs {
         if !attr_path_is(attr, "pactum") && !attr_path_is(attr, "wire") {
             continue;
@@ -127,6 +131,14 @@ fn parse_pactum_field_opts(attrs: &[Attribute]) -> Result<Option<String>> {
         attr.parse_args_with(|input: syn::parse::ParseStream<'_>| {
             while !input.is_empty() {
                 let key: Ident = input.parse()?;
+                if key == "deprecated" {
+                    deprecated = true;
+                    if input.peek(syn::Token![,]) {
+                        let _ = input.parse::<syn::Token![,]>()?;
+                        continue;
+                    }
+                    break;
+                }
                 input.parse::<syn::Token![=]>()?;
                 match key.to_string().as_str() {
                     "ts_type" => {
@@ -148,7 +160,75 @@ fn parse_pactum_field_opts(attrs: &[Attribute]) -> Result<Option<String>> {
             Ok(())
         })?;
     }
-    Ok(ts_type)
+    Ok((ts_type, deprecated))
+}
+
+/// Collect `///` documentation (`#[doc = "..."]`) into a single trimmed string.
+pub(crate) fn extract_doc(attrs: &[Attribute]) -> Option<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for attr in attrs {
+        if !attr.path().is_ident("doc") {
+            continue;
+        }
+        if let Meta::NameValue(nv) = &attr.meta {
+            if let Expr::Lit(syn::ExprLit {
+                lit: Lit::Str(s), ..
+            }) = &nv.value
+            {
+                let raw = s.value();
+                for line in raw.split('\n') {
+                    lines.push(
+                        line.strip_prefix(' ')
+                            .unwrap_or(line)
+                            .trim_end()
+                            .to_string(),
+                    );
+                }
+            }
+        }
+    }
+    while lines.first().is_some_and(|l| l.is_empty()) {
+        lines.remove(0);
+    }
+    while lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    if lines.is_empty() {
+        None
+    } else {
+        Some(lines.join("\n"))
+    }
+}
+
+/// True when the item carries `#[deprecated]` / `#[deprecated(...)]` or a bare
+/// `deprecated` option inside `#[pactum(...)]` / `#[wire(...)]` (any position).
+pub(crate) fn is_deprecated(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|a| {
+        if a.path().is_ident("deprecated") {
+            return true;
+        }
+        if !attr_path_is(a, "pactum") && !attr_path_is(a, "wire") {
+            return false;
+        }
+        let Meta::List(list) = &a.meta else {
+            return false;
+        };
+        let mut segment: Vec<proc_macro2::TokenTree> = Vec::new();
+        let is_bare = |seg: &[proc_macro2::TokenTree]| {
+            matches!(seg, [proc_macro2::TokenTree::Ident(i)] if i == "deprecated")
+        };
+        for tt in list.tokens.clone() {
+            if matches!(&tt, proc_macro2::TokenTree::Punct(p) if p.as_char() == ',') {
+                if is_bare(&segment) {
+                    return true;
+                }
+                segment.clear();
+            } else {
+                segment.push(tt);
+            }
+        }
+        is_bare(&segment)
+    })
 }
 
 fn lit_str(expr: &Expr) -> Option<String> {
@@ -242,10 +322,18 @@ pub(crate) fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
                         }
                     } else if nv.path.is_ident("skip_serializing_if") {
                         out.skip_serializing_if = true;
+                    } else if nv.path.is_ident("default") {
+                        out.default = true;
                     }
                 }
                 Meta::Path(path) if path.is_ident("untagged") => {
                     out.untagged = true;
+                }
+                Meta::Path(path) if path.is_ident("default") => {
+                    out.default = true;
+                }
+                Meta::Path(path) if path.is_ident("flatten") => {
+                    out.flatten = true;
                 }
                 _ => {}
             }
@@ -266,21 +354,46 @@ pub(crate) fn collect_fields(fields: &Fields, container_rename: RenameRule) -> R
                 let wire_name = f_serde
                     .rename
                     .unwrap_or_else(|| container_rename.apply_field(&rust_name));
+                let (ts_type, pactum_deprecated) = parse_pactum_field_opts(&f.attrs)?;
                 Ok(FieldInfo {
                     ident,
+                    tuple_index: None,
                     wire_name,
                     ty: f.ty.clone(),
                     skip_serializing_if: f_serde.skip_serializing_if,
-                    ts_type: parse_pactum_field_opts(&f.attrs)?,
+                    has_default: f_serde.default,
+                    flatten: f_serde.flatten,
+                    doc: extract_doc(&f.attrs),
+                    deprecated: pactum_deprecated || is_deprecated(&f.attrs),
+                    ts_type,
                     norms: parse_norms(&f.attrs)?,
                     checks: parse_checks(&f.attrs)?,
                 })
             })
             .collect(),
         Fields::Unit => Ok(Vec::new()),
+        Fields::Unnamed(u) if u.unnamed.len() == 1 => {
+            let f = &u.unnamed[0];
+            let f_serde = parse_serde_attrs(&f.attrs);
+            let (ts_type, pactum_deprecated) = parse_pactum_field_opts(&f.attrs)?;
+            Ok(vec![FieldInfo {
+                ident: None,
+                tuple_index: Some(0),
+                wire_name: String::new(),
+                ty: f.ty.clone(),
+                skip_serializing_if: f_serde.skip_serializing_if,
+                has_default: f_serde.default,
+                flatten: false,
+                doc: extract_doc(&f.attrs),
+                deprecated: pactum_deprecated || is_deprecated(&f.attrs),
+                ts_type,
+                norms: parse_norms(&f.attrs)?,
+                checks: parse_checks(&f.attrs)?,
+            }])
+        }
         Fields::Unnamed(_) => Err(Error::new(
             fields.span(),
-            "Model requires named fields",
+            "Model only supports named fields, unit structs, or single-field newtype structs",
         )),
     }
 }
@@ -291,12 +404,18 @@ pub(crate) fn collect_unnamed_fields(fields: &syn::FieldsUnnamed) -> Result<Vec<
         .iter()
         .enumerate()
         .map(|(i, f)| {
+            let (ts_type, pactum_deprecated) = parse_pactum_field_opts(&f.attrs)?;
             Ok(FieldInfo {
                 ident: None,
+                tuple_index: None,
                 wire_name: format!("field_{i}"),
                 ty: f.ty.clone(),
                 skip_serializing_if: false,
-                ts_type: parse_pactum_field_opts(&f.attrs)?,
+                has_default: false,
+                flatten: false,
+                doc: extract_doc(&f.attrs),
+                deprecated: pactum_deprecated || is_deprecated(&f.attrs),
+                ts_type,
                 norms: parse_norms(&f.attrs)?,
                 checks: parse_checks(&f.attrs)?,
             })
@@ -387,6 +506,12 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
             require_https: true,
         }),
         Meta::Path(path) if path.is_ident("slug") => Ok(Check::Slug),
+        Meta::Path(path) if path.is_ident("ipv4") => Ok(Check::Ipv4),
+        Meta::Path(path) if path.is_ident("ipv6") => Ok(Check::Ipv6),
+        Meta::Path(path) if path.is_ident("ip") => Ok(Check::Ip),
+        Meta::Path(path) if path.is_ident("hostname") => Ok(Check::Hostname),
+        Meta::Path(path) if path.is_ident("semver") => Ok(Check::Semver),
+        Meta::Path(path) if path.is_ident("hex") => Ok(Check::Hex),
         Meta::Path(path) if path.is_ident("non_empty") => Ok(Check::NonEmpty),
         Meta::Path(path) if path.is_ident("ascii") => Ok(Check::Ascii),
         Meta::Path(path) if path.is_ident("alphanumeric") => Ok(Check::Alphanumeric),

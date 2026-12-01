@@ -783,14 +783,18 @@ public func FfiConverterTypeOkView_lower(_ value: OkView) -> RustBuffer {
 public struct PactumCommandSpec: Equatable, Hashable {
     public var name: String
     public var reply: String
+    public var doc: String?
+    public var deprecated: Bool
     public var fields: [PactumFieldSchema]
     public var invariants: [PactumInvariantSpec]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, reply: String, fields: [PactumFieldSchema], invariants: [PactumInvariantSpec]) {
+    public init(name: String, reply: String, doc: String?, deprecated: Bool, fields: [PactumFieldSchema], invariants: [PactumInvariantSpec]) {
         self.name = name
         self.reply = reply
+        self.doc = doc
+        self.deprecated = deprecated
         self.fields = fields
         self.invariants = invariants
     }
@@ -813,6 +817,8 @@ public struct FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer {
             try PactumCommandSpec(
                 name: FfiConverterString.read(from: &buf), 
                 reply: FfiConverterString.read(from: &buf), 
+                doc: FfiConverterOptionString.read(from: &buf), 
+                deprecated: FfiConverterBool.read(from: &buf), 
                 fields: FfiConverterSequenceTypePactumFieldSchema.read(from: &buf), 
                 invariants: FfiConverterSequenceTypePactumInvariantSpec.read(from: &buf)
         )
@@ -821,6 +827,8 @@ public struct FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer {
     public static func write(_ value: PactumCommandSpec, into buf: inout [UInt8]) {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterString.write(value.reply, into: &buf)
+        FfiConverterOptionString.write(value.doc, into: &buf)
+        FfiConverterBool.write(value.deprecated, into: &buf)
         FfiConverterSequenceTypePactumFieldSchema.write(value.fields, into: &buf)
         FfiConverterSequenceTypePactumInvariantSpec.write(value.invariants, into: &buf)
     }
@@ -849,15 +857,21 @@ public struct PactumFieldSchema: Equatable, Hashable {
     public var name: String
     public var typeName: String
     public var optional: Bool
+    public var doc: String?
+    public var deprecated: Bool
+    public var flatten: Bool
     public var normalizers: [String]
     public var invariants: [PactumInvariantSpec]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, typeName: String, optional: Bool, normalizers: [String], invariants: [PactumInvariantSpec]) {
+    public init(name: String, typeName: String, optional: Bool, doc: String?, deprecated: Bool, flatten: Bool, normalizers: [String], invariants: [PactumInvariantSpec]) {
         self.name = name
         self.typeName = typeName
         self.optional = optional
+        self.doc = doc
+        self.deprecated = deprecated
+        self.flatten = flatten
         self.normalizers = normalizers
         self.invariants = invariants
     }
@@ -881,6 +895,9 @@ public struct FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 typeName: FfiConverterString.read(from: &buf), 
                 optional: FfiConverterBool.read(from: &buf), 
+                doc: FfiConverterOptionString.read(from: &buf), 
+                deprecated: FfiConverterBool.read(from: &buf), 
+                flatten: FfiConverterBool.read(from: &buf), 
                 normalizers: FfiConverterSequenceString.read(from: &buf), 
                 invariants: FfiConverterSequenceTypePactumInvariantSpec.read(from: &buf)
         )
@@ -890,6 +907,9 @@ public struct FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterString.write(value.typeName, into: &buf)
         FfiConverterBool.write(value.optional, into: &buf)
+        FfiConverterOptionString.write(value.doc, into: &buf)
+        FfiConverterBool.write(value.deprecated, into: &buf)
+        FfiConverterBool.write(value.flatten, into: &buf)
         FfiConverterSequenceString.write(value.normalizers, into: &buf)
         FfiConverterSequenceTypePactumInvariantSpec.write(value.invariants, into: &buf)
     }
@@ -919,14 +939,16 @@ public struct PactumInvariantSpec: Equatable, Hashable {
     public var field: String?
     public var kind: String
     public var detail: String
+    public var scope: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(code: String, field: String?, kind: String, detail: String) {
+    public init(code: String, field: String?, kind: String, detail: String, scope: String?) {
         self.code = code
         self.field = field
         self.kind = kind
         self.detail = detail
+        self.scope = scope
     }
 
     
@@ -948,7 +970,8 @@ public struct FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer {
                 code: FfiConverterString.read(from: &buf), 
                 field: FfiConverterOptionString.read(from: &buf), 
                 kind: FfiConverterString.read(from: &buf), 
-                detail: FfiConverterString.read(from: &buf)
+                detail: FfiConverterString.read(from: &buf), 
+                scope: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -957,6 +980,7 @@ public struct FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.field, into: &buf)
         FfiConverterString.write(value.kind, into: &buf)
         FfiConverterString.write(value.detail, into: &buf)
+        FfiConverterOptionString.write(value.scope, into: &buf)
     }
 }
 
@@ -1047,16 +1071,28 @@ public struct PactumOperationSpec: Equatable, Hashable {
     public var method: String?
     public var path: String?
     public var status: UInt16?
+    public var pathParams: String?
+    public var query: String?
+    public var headers: String?
+    public var errors: [UInt16]
+    public var doc: String?
+    public var deprecated: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(name: String, body: String?, response: String, method: String?, path: String?, status: UInt16?) {
+    public init(name: String, body: String?, response: String, method: String?, path: String?, status: UInt16?, pathParams: String?, query: String?, headers: String?, errors: [UInt16], doc: String?, deprecated: Bool) {
         self.name = name
         self.body = body
         self.response = response
         self.method = method
         self.path = path
         self.status = status
+        self.pathParams = pathParams
+        self.query = query
+        self.headers = headers
+        self.errors = errors
+        self.doc = doc
+        self.deprecated = deprecated
     }
 
     
@@ -1080,7 +1116,13 @@ public struct FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer {
                 response: FfiConverterString.read(from: &buf), 
                 method: FfiConverterOptionString.read(from: &buf), 
                 path: FfiConverterOptionString.read(from: &buf), 
-                status: FfiConverterOptionUInt16.read(from: &buf)
+                status: FfiConverterOptionUInt16.read(from: &buf), 
+                pathParams: FfiConverterOptionString.read(from: &buf), 
+                query: FfiConverterOptionString.read(from: &buf), 
+                headers: FfiConverterOptionString.read(from: &buf), 
+                errors: FfiConverterSequenceUInt16.read(from: &buf), 
+                doc: FfiConverterOptionString.read(from: &buf), 
+                deprecated: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -1091,6 +1133,12 @@ public struct FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.method, into: &buf)
         FfiConverterOptionString.write(value.path, into: &buf)
         FfiConverterOptionUInt16.write(value.status, into: &buf)
+        FfiConverterOptionString.write(value.pathParams, into: &buf)
+        FfiConverterOptionString.write(value.query, into: &buf)
+        FfiConverterOptionString.write(value.headers, into: &buf)
+        FfiConverterSequenceUInt16.write(value.errors, into: &buf)
+        FfiConverterOptionString.write(value.doc, into: &buf)
+        FfiConverterBool.write(value.deprecated, into: &buf)
     }
 }
 
@@ -1320,6 +1368,8 @@ public enum PactumBindError: Swift.Error, Equatable, Hashable, Foundation.Locali
     )
     case Invalid(code: String, reason: String, issues: [PactumIssue]
     )
+    case Host(code: String, reason: String
+    )
 
     
 
@@ -1362,6 +1412,10 @@ public struct FfiConverterTypePactumBindError: FfiConverterRustBuffer {
             reason: try FfiConverterString.read(from: &buf), 
             issues: try FfiConverterSequenceTypePactumIssue.read(from: &buf)
             )
+        case 4: return .Host(
+            code: try FfiConverterString.read(from: &buf), 
+            reason: try FfiConverterString.read(from: &buf)
+            )
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -1391,6 +1445,12 @@ public struct FfiConverterTypePactumBindError: FfiConverterRustBuffer {
             FfiConverterString.write(code, into: &buf)
             FfiConverterString.write(reason, into: &buf)
             FfiConverterSequenceTypePactumIssue.write(issues, into: &buf)
+            
+        
+        case let .Host(code,reason):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(code, into: &buf)
+            FfiConverterString.write(reason, into: &buf)
             
         }
     }
@@ -2058,6 +2118,31 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceUInt16: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt16]
+
+    public static func write(_ value: [UInt16], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt16.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt16] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt16]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt16.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -2434,6 +2519,12 @@ public func contractOperationsHost() -> [PactumOperationSpec]  {
     )
 })
 }
+public func contractTypescriptHost()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePactumBindError_lift) {
+    uniffi_peer_chat_contract_fn_func_contract_typescript_host($0
+    )
+})
+}
 public func extractMentions(body: String) -> [String]  {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
     uniffi_peer_chat_contract_fn_func_extract_mentions(
@@ -2536,6 +2627,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_peer_chat_contract_checksum_func_contract_operations_host() != 3895) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_peer_chat_contract_checksum_func_contract_typescript_host() != 32095) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_peer_chat_contract_checksum_func_extract_mentions() != 37689) {

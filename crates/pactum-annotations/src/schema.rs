@@ -17,6 +17,12 @@ pub struct ModelSchema {
     pub untagged: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ts_type: Option<String>,
+    /// Rust `///` documentation attached to the model.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub doc: Option<String>,
+    /// `#[deprecated]` or `#[pactum(deprecated)]` marker.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub deprecated: bool,
     pub fields: Vec<FieldSchema>,
     pub invariants: Vec<InvariantSpec>,
     /// For non-command enums: variant names and fields.
@@ -32,6 +38,8 @@ pub enum ModelKind {
     Struct,
     Enum,
     CommandEnum,
+    /// Single-field tuple struct (`struct UserId(String)`).
+    Newtype,
 }
 
 /// One field on a struct or enum variant.
@@ -42,6 +50,13 @@ pub struct FieldSchema {
     pub optional: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ts_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub doc: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub deprecated: bool,
+    /// `#[serde(flatten)]` field.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flatten: bool,
     pub normalizers: Vec<String>,
     pub invariants: Vec<InvariantSpec>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -56,6 +71,10 @@ pub struct FieldSchema {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VariantSchema {
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub doc: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub deprecated: bool,
     pub fields: Vec<FieldSchema>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub tuple: bool,
@@ -81,6 +100,10 @@ pub struct CommandSpec {
     pub name: String,
     /// Rust reply type name (`EmojiAck`).
     pub reply: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub doc: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub deprecated: bool,
     pub fields: Vec<FieldSchema>,
     pub invariants: Vec<InvariantSpec>,
 }
@@ -98,6 +121,8 @@ impl ModelSchema {
             content: None,
             untagged: false,
             ts_type: None,
+            doc: None,
+            deprecated: false,
             fields,
             invariants,
             variants: Vec::new(),
@@ -117,6 +142,8 @@ impl ModelSchema {
             content: None,
             untagged: false,
             ts_type: None,
+            doc: None,
+            deprecated: false,
             fields: Vec::new(),
             invariants,
             variants: Vec::new(),

@@ -47,12 +47,17 @@ impl<C: DescribeModel> DescribeModel for ClientEnvelope<C> {
             content: None,
             untagged: false,
             ts_type: None,
+            doc: None,
+            deprecated: false,
             fields: vec![
                 FieldSchema {
                     name: "id".to_string(),
                     type_name: "String".to_string(),
                     optional: false,
                     ts_type: None,
+                    doc: None,
+                    deprecated: false,
+                    flatten: false,
                     normalizers: vec!["trim".to_string()],
                     invariants: vec![InvariantSpec {
                         code: "STRING_TOO_SHORT".to_string(),
@@ -70,6 +75,9 @@ impl<C: DescribeModel> DescribeModel for ClientEnvelope<C> {
                     type_name: cmd_schema.name,
                     optional: false,
                     ts_type: None,
+                    doc: None,
+                    deprecated: false,
+                    flatten: false,
                     normalizers: Vec::new(),
                     invariants: Vec::new(),
                     items: None,
