@@ -106,13 +106,35 @@ jobs:
       - name: Dry-run crate packaging
         run: bash scripts/publish.sh --dry-run
 
+  typescript-client:
+    name: TypeScript client runtime & codegen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install @pactum/client devDependencies
+        working-directory: packages/pactum-client
+        run: npm install --no-audit --no-fund
+      - name: Verify @pactum/client & generated clients
+        run: bash scripts/verify-ts-client.sh
+
   cross-platform:
     name: Cross-platform (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        include:
+          - os: windows-latest
+            continue_on_error: false
+          # Non-blocking while GitHub's hosted macOS arm64 runner pool experiences capacity timeouts.
+          - os: macos-latest
+            continue_on_error: true
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.continue_on_error }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

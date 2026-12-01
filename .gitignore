@@ -7,6 +7,10 @@ node_modules/
 **/node_modules/
 dist/
 **/dist/
+.e2e-generated/
+**/.e2e-generated/
+.e2e-dist/
+**/.e2e-dist/
 .vite/
 **/.vite/
 *.tsbuildinfo

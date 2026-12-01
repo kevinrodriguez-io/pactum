@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.e2e.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "outDir": "../.e2e-dist"
+  },
+  "include": [
+    "../.e2e-generated/todos-e2e.ts",
+    "../.e2e-generated/group-chat-e2e.ts"
+  ]
+}
