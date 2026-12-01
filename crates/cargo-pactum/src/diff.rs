@@ -2,11 +2,56 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
+use clap::Args;
 use pactum_annotations::{FieldSchema, InvariantSpec, ModelKind, ModelSchema};
 use pactum_core::{
     render_agent_tools_json, render_json_schema, render_openapi_json, render_typescript,
     ContractCatalog, RouteBinding,
 };
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct SchemaArgs {
+    /// Contract IDL JSON file path
+    pub idl: String,
+    /// Output format (json-schema, agent-tools, typescript)
+    #[arg(long, default_value = "json-schema")]
+    pub format: String,
+    /// Output file path (prints to stdout if omitted)
+    #[arg(long, short = 'o')]
+    pub out: Option<String>,
+}
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct TypescriptArgs {
+    /// Contract IDL JSON file path
+    pub idl: String,
+    /// Output file path (prints to stdout if omitted)
+    #[arg(long, short = 'o')]
+    pub out: Option<String>,
+}
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct OpenapiArgs {
+    /// Contract IDL JSON file path
+    pub idl: String,
+    /// Optional routes JSON override path
+    #[arg(long)]
+    pub routes: Option<String>,
+    /// Output file path (prints to stdout if omitted)
+    #[arg(long, short = 'o')]
+    pub out: Option<String>,
+}
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct DiffArgs {
+    /// Allow nominal refinement for comma-separated or repeated type names
+    #[arg(long = "refine", value_name = "TYPE")]
+    pub refine: Vec<String>,
+    /// Previous contract IDL JSON file path
+    pub old_idl: String,
+    /// New contract IDL JSON file path
+    pub new_idl: String,
+}
 
 fn write_or_print(output: &str, out_path: Option<&str>) -> Result<(), String> {
     if let Some(dest) = out_path {
@@ -31,131 +76,37 @@ fn write_or_print(output: &str, out_path: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run_schema(args: &[String]) -> Result<i32, String> {
-    let mut idl_path: Option<String> = None;
-    let mut format = "json-schema".to_string();
-    let mut out_path: Option<String> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--format" => {
-                i += 1;
-                format = args
-                    .get(i)
-                    .ok_or("--format requires json-schema, agent-tools, or typescript")?
-                    .clone();
-            }
-            "--out" | "-o" => {
-                i += 1;
-                out_path = Some(
-                    args.get(i)
-                        .ok_or("--out requires a file path")?
-                        .clone(),
-                );
-            }
-            "-h" | "--help" => {
-                println!(
-                    "Usage: cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]"
-                );
-                return Ok(0);
-            }
-            arg if !arg.starts_with('-') && idl_path.is_none() => {
-                idl_path = Some(arg.to_string());
-            }
-            other => return Err(format!("unexpected argument `{other}`")),
-        }
-        i += 1;
-    }
-    let path = idl_path.ok_or(
-        "usage: cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]",
-    )?;
-    let raw = fs::read_to_string(&path).map_err(|e| format!("failed to read {path}: {e}"))?;
+pub(crate) fn run_schema_args(args: SchemaArgs) -> Result<i32, String> {
+    let raw = fs::read_to_string(&args.idl)
+        .map_err(|e| format!("failed to read {}: {e}", args.idl))?;
     let catalog: ContractCatalog =
         serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
-    let output = match format.as_str() {
+    let output = match args.format.as_str() {
         "json-schema" => render_json_schema(&catalog).map_err(|e| e.to_string())?,
         "agent-tools" => render_agent_tools_json(&catalog).map_err(|e| e.to_string())?,
         "typescript" | "ts" => render_typescript(&catalog).map_err(|e| e.to_string())?,
         other => return Err(format!("unknown format `{other}`")),
     };
-    write_or_print(&output, out_path.as_deref())?;
+    write_or_print(&output, args.out.as_deref())?;
     Ok(0)
 }
 
-pub fn run_typescript(args: &[String]) -> Result<i32, String> {
-    let mut idl_path: Option<String> = None;
-    let mut out_path: Option<String> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--out" | "-o" => {
-                i += 1;
-                out_path = Some(
-                    args.get(i)
-                        .ok_or("--out requires a file path")?
-                        .clone(),
-                );
-            }
-            "-h" | "--help" => {
-                println!("Usage: cargo pactum typescript <idl.json> [--out <file>]");
-                return Ok(0);
-            }
-            arg if !arg.starts_with('-') && idl_path.is_none() => {
-                idl_path = Some(arg.to_string());
-            }
-            other => return Err(format!("unexpected argument `{other}`")),
-        }
-        i += 1;
-    }
-    let path = idl_path.ok_or("usage: cargo pactum typescript <idl.json> [--out <file>]")?;
-    let raw = fs::read_to_string(&path).map_err(|e| format!("failed to read {path}: {e}"))?;
+pub(crate) fn run_typescript_args(args: TypescriptArgs) -> Result<i32, String> {
+    let raw = fs::read_to_string(&args.idl)
+        .map_err(|e| format!("failed to read {}: {e}", args.idl))?;
     let catalog: ContractCatalog =
         serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
     let output = render_typescript(&catalog).map_err(|e| e.to_string())?;
-    write_or_print(&output, out_path.as_deref())?;
+    write_or_print(&output, args.out.as_deref())?;
     Ok(0)
 }
 
-pub fn run_openapi(args: &[String]) -> Result<i32, String> {
-    let mut idl_path: Option<String> = None;
-    let mut routes_path: Option<String> = None;
-    let mut out_path: Option<String> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--routes" => {
-                i += 1;
-                routes_path = Some(
-                    args.get(i)
-                        .ok_or("--routes requires a JSON file path")?
-                        .clone(),
-                );
-            }
-            "--out" | "-o" => {
-                i += 1;
-                out_path = Some(
-                    args.get(i)
-                        .ok_or("--out requires a file path")?
-                        .clone(),
-                );
-            }
-            "-h" | "--help" => {
-                println!("Usage: cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]");
-                return Ok(0);
-            }
-            arg if !arg.starts_with('-') && idl_path.is_none() => {
-                idl_path = Some(arg.to_string());
-            }
-            other => return Err(format!("unexpected argument `{other}`")),
-        }
-        i += 1;
-    }
-    let path = idl_path
-        .ok_or("usage: cargo pactum openapi <idl.json> [--routes routes.json] [--out <file>]")?;
-    let raw = fs::read_to_string(&path).map_err(|e| format!("failed to read {path}: {e}"))?;
+pub(crate) fn run_openapi_args(args: OpenapiArgs) -> Result<i32, String> {
+    let raw = fs::read_to_string(&args.idl)
+        .map_err(|e| format!("failed to read {}: {e}", args.idl))?;
     let catalog: ContractCatalog =
         serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
-    let overrides: Option<BTreeMap<String, RouteBinding>> = match routes_path {
+    let overrides: Option<BTreeMap<String, RouteBinding>> = match args.routes {
         Some(rp) => {
             let rraw = fs::read_to_string(&rp).map_err(|e| format!("failed to read {rp}: {e}"))?;
             Some(serde_json::from_str(&rraw).map_err(|e| format!("invalid routes JSON: {e}"))?)
@@ -163,12 +114,9 @@ pub fn run_openapi(args: &[String]) -> Result<i32, String> {
         None => None,
     };
     let out = render_openapi_json(&catalog, overrides.as_ref()).map_err(|e| e.to_string())?;
-    write_or_print(&out, out_path.as_deref())?;
+    write_or_print(&out, args.out.as_deref())?;
     Ok(0)
 }
-
-const DIFF_USAGE: &str =
-    "usage: cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DiffReport {
@@ -214,35 +162,15 @@ fn push_refine_types(opts: &mut DiffOptions, raw: &str, flag: &str) -> Result<()
     Ok(())
 }
 
-pub fn run_diff(args: &[String]) -> Result<i32, String> {
-    let mut positional: Vec<String> = Vec::new();
+pub(crate) fn run_diff_args(args: DiffArgs) -> Result<i32, String> {
     let mut opts = DiffOptions::default();
-    let mut i = 0;
-    while i < args.len() {
-        let arg = &args[i];
-        if arg == "-h" || arg == "--help" {
-            println!("Usage: cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>");
-            return Ok(0);
-        } else if arg == "--refine" {
-            i += 1;
-            let val = args.get(i).ok_or_else(|| DIFF_USAGE.to_string())?;
-            push_refine_types(&mut opts, val, "--refine")?;
-        } else if let Some(val) = arg.strip_prefix("--refine=") {
-            push_refine_types(&mut opts, val, "--refine")?;
-        } else if arg.starts_with('-') {
-            return Err(format!("unknown flag `{arg}` ({DIFF_USAGE})"));
-        } else {
-            positional.push(arg.clone());
-        }
-        i += 1;
+    for val in &args.refine {
+        push_refine_types(&mut opts, val, "--refine")?;
     }
-    if positional.len() != 2 {
-        return Err(DIFF_USAGE.to_string());
-    }
-    let old_raw = fs::read_to_string(&positional[0])
-        .map_err(|e| format!("failed to read {}: {e}", positional[0]))?;
-    let new_raw = fs::read_to_string(&positional[1])
-        .map_err(|e| format!("failed to read {}: {e}", positional[1]))?;
+    let old_raw = fs::read_to_string(&args.old_idl)
+        .map_err(|e| format!("failed to read {}: {e}", args.old_idl))?;
+    let new_raw = fs::read_to_string(&args.new_idl)
+        .map_err(|e| format!("failed to read {}: {e}", args.new_idl))?;
     let old: ContractCatalog = serde_json::from_str(&old_raw).map_err(|e| e.to_string())?;
     let new: ContractCatalog = serde_json::from_str(&new_raw).map_err(|e| e.to_string())?;
 
@@ -848,21 +776,18 @@ mod tests {
             )]);
         fs::write(&idl_path, serde_json::to_string_pretty(&catalog).unwrap()).unwrap();
 
-        let rc1 = run_typescript(&[
-            idl_path.to_str().unwrap().to_string(),
-            "--out".to_string(),
-            ts_out_1.to_str().unwrap().to_string(),
-        ])
+        let rc1 = run_typescript_args(TypescriptArgs {
+            idl: idl_path.to_str().unwrap().to_string(),
+            out: Some(ts_out_1.to_str().unwrap().to_string()),
+        })
         .unwrap();
         assert_eq!(rc1, 0);
 
-        let rc2 = run_schema(&[
-            idl_path.to_str().unwrap().to_string(),
-            "--format".to_string(),
-            "typescript".to_string(),
-            "--out".to_string(),
-            ts_out_2.to_str().unwrap().to_string(),
-        ])
+        let rc2 = run_schema_args(SchemaArgs {
+            idl: idl_path.to_str().unwrap().to_string(),
+            format: "typescript".to_string(),
+            out: Some(ts_out_2.to_str().unwrap().to_string()),
+        })
         .unwrap();
         assert_eq!(rc2, 0);
 
@@ -1020,21 +945,20 @@ mod tests {
         fs::write(&new_path, serde_json::to_string_pretty(&new_clean).unwrap()).unwrap();
 
         assert_eq!(
-            run_diff(&[
-                old_path.to_str().unwrap().to_string(),
-                new_path.to_str().unwrap().to_string(),
-            ])
+            run_diff_args(DiffArgs {
+                refine: vec![],
+                old_idl: old_path.to_str().unwrap().to_string(),
+                new_idl: new_path.to_str().unwrap().to_string(),
+            })
             .unwrap(),
             1
         );
 
-        let rc = run_diff(&[
-            "--refine".to_string(),
-            "LiveJsonReply".to_string(),
-            "--refine=LiveJsonBody".to_string(),
-            old_path.to_str().unwrap().to_string(),
-            new_path.to_str().unwrap().to_string(),
-        ])
+        let rc = run_diff_args(DiffArgs {
+            refine: vec!["LiveJsonReply".to_string(), "LiveJsonBody".to_string()],
+            old_idl: old_path.to_str().unwrap().to_string(),
+            new_idl: new_path.to_str().unwrap().to_string(),
+        })
         .unwrap();
         assert_eq!(rc, 0);
 
@@ -1148,42 +1072,40 @@ mod tests {
 
     #[test]
     fn run_diff_cli_flag_parsing_and_help() {
-        assert_eq!(run_diff(&["-h".to_string()]).unwrap(), 0);
-        assert_eq!(run_diff(&["--help".to_string()]).unwrap(), 0);
+        use clap::Parser;
 
-        let err_empty = run_diff(&[
-            "--refine".to_string(),
-            "".to_string(),
-            "a.json".to_string(),
-            "b.json".to_string(),
-        ])
+        let parse_diff = |args: &[&str]| {
+            let mut full = vec!["cargo-pactum", "diff"];
+            full.extend_from_slice(args);
+            crate::Cli::try_parse_from(full)
+        };
+
+        let help_err = parse_diff(&["-h"]).unwrap_err();
+        assert_eq!(help_err.exit_code(), 0);
+        let help_long = parse_diff(&["--help"]).unwrap_err();
+        assert_eq!(help_long.exit_code(), 0);
+
+        let err_flag_val = parse_diff(&["--refine", "--bogus", "a.json", "b.json"]).unwrap_err();
+        assert_ne!(err_flag_val.exit_code(), 0);
+
+        let err_unknown = parse_diff(&["--bogus", "a.json", "b.json"]).unwrap_err();
+        assert_ne!(err_unknown.exit_code(), 0);
+
+        let err_empty = run_diff_args(DiffArgs {
+            refine: vec!["".to_string()],
+            old_idl: "a.json".to_string(),
+            new_idl: "b.json".to_string(),
+        })
         .unwrap_err();
         assert!(err_empty.contains("non-empty"));
 
-        let err_comma = run_diff(&[
-            "--refine=,".to_string(),
-            "a.json".to_string(),
-            "b.json".to_string(),
-        ])
+        let err_comma = run_diff_args(DiffArgs {
+            refine: vec![",".to_string()],
+            old_idl: "a.json".to_string(),
+            new_idl: "b.json".to_string(),
+        })
         .unwrap_err();
         assert!(err_comma.contains("non-empty"));
-
-        let err_flag_val = run_diff(&[
-            "--refine".to_string(),
-            "--bogus".to_string(),
-            "a.json".to_string(),
-            "b.json".to_string(),
-        ])
-        .unwrap_err();
-        assert!(err_flag_val.contains("got flag `--bogus`"));
-
-        let err_unknown = run_diff(&[
-            "--bogus".to_string(),
-            "a.json".to_string(),
-            "b.json".to_string(),
-        ])
-        .unwrap_err();
-        assert!(err_unknown.contains("unknown flag `--bogus`"));
 
         let field = |name: &str, ty: &str| FieldSchema {
             name: name.into(),
@@ -1225,13 +1147,17 @@ mod tests {
         fs::write(&old_path, serde_json::to_string_pretty(&old).unwrap()).unwrap();
         fs::write(&new_path, serde_json::to_string_pretty(&new).unwrap()).unwrap();
 
-        let rc = run_diff(&[
-            "--refine".to_string(),
-            "LiveJsonReply,LiveJsonBody".to_string(),
-            old_path.to_str().unwrap().to_string(),
-            new_path.to_str().unwrap().to_string(),
+        let cli = parse_diff(&[
+            "--refine",
+            "LiveJsonReply,LiveJsonBody",
+            old_path.to_str().unwrap(),
+            new_path.to_str().unwrap(),
         ])
         .unwrap();
+        let crate::Command::Diff(diff_args) = cli.command else {
+            panic!("expected Diff command");
+        };
+        let rc = run_diff_args(diff_args).unwrap();
         assert_eq!(rc, 0);
 
         let _ = fs::remove_dir_all(&dir);

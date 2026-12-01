@@ -22,7 +22,7 @@ echo "== go: bookmarks =="
 echo "== csharp: kanban =="
 mkdir -p examples/kanban/backend-aspnet/Generated examples/kanban/backend-aspnet/native
 cargo build -p kanban-contract --features uniffi
-cargo run -p uniffi-bindgen --bin uniffi-bindgen-cs -- \
+cargo run --manifest-path uniffi-bindgen/Cargo.toml --bin uniffi-bindgen-cs -- \
   --library \
   --crate kanban_contract \
   --no-format \

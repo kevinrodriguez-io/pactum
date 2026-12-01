@@ -42,35 +42,23 @@ pub const SKILL_FILES: &[(&str, &str)] = &[
     ),
 ];
 
-pub fn run_skill(args: &[String]) -> Result<i32, String> {
-    let mut dir = PathBuf::from(".");
-    let mut global = false;
-    let mut claude = false;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--dir" => {
-                i += 1;
-                let val = args.get(i).ok_or("--dir requires a directory path")?;
-                dir = PathBuf::from(val);
-            }
-            "--global" => global = true,
-            "--claude" => claude = true,
-            "-h" | "--help" => {
-                println!(
-                    "Usage: cargo pactum skill [--dir <path>] [--global] [--claude]\n\
-                     \n\
-                     Installs the embedded `pactum` agent skill into `.agents/skills/pactum/`\n\
-                     (or `$HOME/.agents/skills/pactum/` with `--global`)."
-                );
-                return Ok(0);
-            }
-            other => return Err(format!("unknown flag `{other}`")),
-        }
-        i += 1;
-    }
+use clap::Args;
 
-    let installed = install_skill(&dir, global, claude)?;
+#[derive(Args, Debug, Clone)]
+pub(crate) struct SkillArgs {
+    /// Target directory (defaults to current directory)
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Install globally under `$HOME/.agents/skills/pactum/`
+    #[arg(long)]
+    pub global: bool,
+    /// Also write `.claude/skills/pactum` symlink
+    #[arg(long)]
+    pub claude: bool,
+}
+
+pub(crate) fn run_skill_args(args: SkillArgs) -> Result<i32, String> {
+    let installed = install_skill(&args.dir, args.global, args.claude)?;
     println!("installed pactum agent skill -> {}", installed.display());
     Ok(0)
 }

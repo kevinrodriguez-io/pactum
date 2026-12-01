@@ -765,3 +765,83 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         pub use __pactum_contract_exports::*;
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quote::quote;
+
+    fn expand_err(tokens: proc_macro2::TokenStream) -> String {
+        expand(tokens)
+            .expect_err("expected contract expansion to fail")
+            .to_string()
+    }
+
+    fn path_err(raw: &str) -> String {
+        let lit = syn::LitStr::new(raw, proc_macro2::Span::call_site());
+        match parse_compile_time_path(&lit) {
+            Ok(_) => panic!("expected invalid route path `{raw}` to fail"),
+            Err(err) => err.to_string(),
+        }
+    }
+
+    #[test]
+    fn missing_name_is_rejected() {
+        let err = expand_err(quote! {
+            version: "1.0.0",
+            commands: [],
+        });
+        assert!(err.contains("contract! requires `name: \"...\"`"), "got: {err}");
+    }
+
+    #[test]
+    fn unknown_contract_field_is_rejected() {
+        let err = expand_err(quote! {
+            name: "demo",
+            bogus_field: 123,
+        });
+        assert!(
+            err.contains("unknown contract! field `bogus_field`"),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn route_path_validation_diagnostics() {
+        let missing_slash = path_err("todos");
+        assert!(
+            missing_slash.contains("route path `todos` must start with `/`"),
+            "got: {missing_slash}"
+        );
+
+        let empty_seg = path_err("/todos//item");
+        assert!(
+            empty_seg.contains("route path `/todos//item` contains an empty segment"),
+            "got: {empty_seg}"
+        );
+
+        let wildcard_not_last = path_err("/files/{*rest}/meta");
+        assert!(
+            wildcard_not_last.contains("must be the final segment"),
+            "got: {wildcard_not_last}"
+        );
+
+        let unnamed_wildcard = path_err("/files/*");
+        assert!(
+            unnamed_wildcard.contains("must be named"),
+            "got: {unnamed_wildcard}"
+        );
+
+        let invalid_param = path_err("/users/{user-id}");
+        assert!(
+            invalid_param.contains("invalid path parameter `user-id`"),
+            "got: {invalid_param}"
+        );
+
+        let duplicate_param = path_err("/users/{id}/posts/{id}");
+        assert!(
+            duplicate_param.contains("duplicate path parameter `id`"),
+            "got: {duplicate_param}"
+        );
+    }
+}

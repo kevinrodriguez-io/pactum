@@ -111,6 +111,7 @@ impl<R, E> ServerEnvelope<R, E> {
     }
 
     /// Alias for [`Self::from_pactum_error`].
+    #[deprecated(since = "0.4.0", note = "use `ServerEnvelope::from_pactum_error` instead")]
     pub fn from_wire_error(id: Option<String>, err: &Error) -> Self {
         Self::from_pactum_error(id, err)
     }

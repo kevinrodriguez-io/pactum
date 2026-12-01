@@ -8,7 +8,6 @@ members = [
     "crates/pactum-macros",
     "crates/pactum",
     "crates/cargo-pactum",
-    "uniffi-bindgen",
     "examples/peer-chat/contract",
     "examples/peer-chat/bindings-node",
     "examples/todos/contract",
@@ -20,13 +19,30 @@ members = [
     "examples/kanban/logic",
     "examples/kanban/contract",
 ]
+default-members = [
+    "crates/pactum-syntax",
+    "crates/pactum-annotations-macros",
+    "crates/pactum-annotations",
+    "crates/pactum-core",
+    "crates/pactum-macros",
+    "crates/pactum",
+    "crates/cargo-pactum",
+]
+exclude = ["uniffi-bindgen"]
 
 [workspace.package]
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.90"
 license = "Apache-2.0"
 repository = "https://github.com/kevinrodriguez-io/pactum"
 homepage = "https://github.com/kevinrodriguez-io/pactum"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
 pactum-syntax = { path = "crates/pactum-syntax", version = "0.4.0" }

@@ -1,10 +1,37 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use clap::Args;
 use heck::{ToKebabCase, ToSnakeCase, ToUpperCamelCase};
 
-use crate::check::extract_workspace_members;
 use crate::skill::install_skill;
+
+const PACTUM_VERSION_REQ: &str = concat!(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR")
+);
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct InitArgs {
+    /// Project name (defaults to directory name)
+    pub name: Option<String>,
+    /// Target directory
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Also scaffold a pure FFI-free `*-logic` crate for shared business logic
+    #[arg(long = "with-logic")]
+    pub with_logic: bool,
+    /// Extra target setup (e.g. wasm,node,python,swift,kotlin,go,cs)
+    #[arg(long, value_delimiter = ',')]
+    pub targets: Vec<String>,
+    /// Skip scaffolding `.agents/skills/pactum/`
+    #[arg(long = "no-skill")]
+    pub no_skill: bool,
+    /// Also create `.claude/skills -> ../.agents/skills` symlink
+    #[arg(long)]
+    pub claude: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum RepoLayout {
@@ -13,44 +40,8 @@ enum RepoLayout {
     SinglePackage,
 }
 
-pub fn run_init(args: &[String]) -> Result<i32, String> {
-    let mut name: Option<String> = None;
-    let mut dir = PathBuf::from(".");
-    let mut with_logic = false;
-    let mut targets: Vec<String> = Vec::new();
-    let mut install_agent_skill = true;
-    let mut claude = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--dir" => {
-                i += 1;
-                let val = args.get(i).ok_or("--dir requires a directory path")?;
-                dir = PathBuf::from(val);
-            }
-            "--with-logic" => with_logic = true,
-            "--targets" => {
-                i += 1;
-                let val = args.get(i).ok_or("--targets requires a comma-separated list")?;
-                for t in val.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                    targets.push(t.to_ascii_lowercase());
-                }
-            }
-            "--no-skill" => install_agent_skill = false,
-            "--claude" => claude = true,
-            "-h" | "--help" => {
-                print_init_help();
-                return Ok(0);
-            }
-            arg if !arg.starts_with('-') && name.is_none() => {
-                name = Some(arg.to_string());
-            }
-            other => return Err(format!("unexpected argument `{other}`")),
-        }
-        i += 1;
-    }
-
+pub(crate) fn run_init_args(args: InitArgs) -> Result<i32, String> {
+    let dir = args.dir;
     let resolved_dir = if dir.exists() {
         fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone())
     } else {
@@ -59,7 +50,7 @@ pub fn run_init(args: &[String]) -> Result<i32, String> {
         fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone())
     };
 
-    let raw_name = name.unwrap_or_else(|| {
+    let raw_name = args.name.unwrap_or_else(|| {
         resolved_dir
             .file_name()
             .and_then(|n| n.to_str())
@@ -71,13 +62,20 @@ pub fn run_init(args: &[String]) -> Result<i32, String> {
         return Err("project name must contain alphanumeric characters".to_string());
     }
 
+    let targets: Vec<String> = args
+        .targets
+        .into_iter()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+
     let opts = InitOptions {
-        dir: dir.clone(),
-        slug: slug.clone(),
-        with_logic,
+        dir,
+        slug,
+        with_logic: args.with_logic,
         targets,
-        install_agent_skill,
-        claude,
+        install_agent_skill: !args.no_skill,
+        claude: args.claude,
     };
 
     let summary = init_project(&opts)?;
@@ -85,19 +83,6 @@ pub fn run_init(args: &[String]) -> Result<i32, String> {
         println!("{line}");
     }
     Ok(0)
-}
-
-fn print_init_help() {
-    println!(
-        "Usage: cargo pactum init [name] [options]\n\
-         \n\
-         Options:\n\
-         \t--dir <path>       Target directory (default: .)\n\
-         \t--with-logic       Also scaffold a pure FFI-free `*-logic` crate for shared business logic\n\
-         \t--targets <csv>    Extra target setup (e.g. wasm,node,python,swift,kotlin,go,cs)\n\
-         \t--no-skill         Skip scaffolding `.agents/skills/pactum/`\n\
-         \t--claude           Also create `.claude/skills -> ../.agents/skills` symlink"
-    );
 }
 
 pub(crate) struct InitOptions {
@@ -236,7 +221,7 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
         RepoLayout::Workspace => {
             let existing = fs::read_to_string(&root_cargo)
                 .map_err(|e| format!("failed to read {}: {e}", root_cargo.display()))?;
-            let updated = insert_workspace_members(&existing, &new_members, has_wasm);
+            let updated = insert_workspace_members(&existing, &new_members, has_wasm)?;
             fs::write(&root_cargo, updated)
                 .map_err(|e| format!("failed to update {}: {e}", root_cargo.display()))?;
             summary.push("updated root Cargo.toml workspace members".to_string());
@@ -276,82 +261,58 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
     Ok(summary)
 }
 
-fn insert_workspace_members(cargo_toml: &str, new_members: &[String], add_wasm_profile: bool) -> String {
-    let current = extract_workspace_members(cargo_toml);
-    let to_add: Vec<&String> = new_members
+fn insert_workspace_members(
+    cargo_toml: &str,
+    new_members: &[String],
+    add_wasm_profile: bool,
+) -> Result<String, String> {
+    let mut doc = cargo_toml
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|e| format!("failed to parse Cargo.toml: {e}"))?;
+
+    let ws_item = doc
+        .as_table_mut()
+        .entry("workspace")
+        .or_insert_with(|| toml_edit::Item::Table(toml_edit::Table::new()));
+    let ws_table = ws_item
+        .as_table_like_mut()
+        .ok_or("Cargo.toml `[workspace]` is not a table")?;
+
+    let members_item = ws_table
+        .entry("members")
+        .or_insert_with(|| toml_edit::value(toml_edit::Array::new()));
+    let members = members_item
+        .as_array_mut()
+        .ok_or("Cargo.toml `[workspace].members` is not an array")?;
+
+    let existing: Vec<String> = members
         .iter()
-        .filter(|m| !current.iter().any(|c| c == *m))
+        .filter_map(|v| v.as_str().map(ToString::to_string))
         .collect();
-
-    let mut result = String::new();
-    if !to_add.is_empty() {
-        let mut in_workspace = false;
-        let mut in_members = false;
-        let mut inserted = false;
-        for line in cargo_toml.lines() {
-            let trimmed = line.trim();
-            if !inserted && trimmed.starts_with('[') && !in_members {
-                in_workspace = trimmed == "[workspace]";
-            }
-            if !inserted && in_workspace && !in_members {
-                if let Some(rest) = trimmed.strip_prefix("members") {
-                    if let Some(after_eq) = rest.trim().strip_prefix('=') {
-                        if after_eq.contains(']') {
-                            let eq_idx = line.find('=').unwrap();
-                            let open_idx = line[eq_idx..].find('[').map(|p| eq_idx + p).unwrap();
-                            let close_abs = line[eq_idx..].find(']').map(|p| eq_idx + p).unwrap();
-                            let before_items = line[open_idx + 1..close_abs].trim();
-                            let mut items = Vec::new();
-                            if !before_items.is_empty() {
-                                items.push(before_items.trim_end_matches(',').to_string());
-                            }
-                            for m in &to_add {
-                                items.push(format!("\"{m}\""));
-                            }
-                            result.push_str(&line[..open_idx + 1]);
-                            result.push_str(&items.join(", "));
-                            result.push_str(&line[close_abs..]);
-                            result.push('\n');
-                            inserted = true;
-                            continue;
-                        } else {
-                            in_members = true;
-                        }
-                    }
-                }
-            } else if !inserted && in_members && trimmed.starts_with(']') {
-                for m in &to_add {
-                    result.push_str(&format!("    \"{m}\",\n"));
-                }
-                in_members = false;
-                inserted = true;
-            }
-            result.push_str(line);
-            result.push('\n');
+    for m in new_members {
+        if !existing.iter().any(|c| c == m) {
+            members.push(m.as_str());
         }
-        if !inserted {
-            if !result.ends_with('\n') {
-                result.push('\n');
-            }
-            result.push_str("members = [\n");
-            for m in &to_add {
-                result.push_str(&format!("    \"{m}\",\n"));
-            }
-            result.push_str("]\n");
-        }
-    } else {
-        result.push_str(cargo_toml);
     }
 
-    if add_wasm_profile && !result.contains("[profile.wasm]") {
-        if !result.ends_with('\n') {
-            result.push('\n');
+    if add_wasm_profile {
+        let profile_item = doc.as_table_mut().entry("profile").or_insert_with(|| {
+            let mut t = toml_edit::Table::new();
+            t.set_implicit(true);
+            toml_edit::Item::Table(t)
+        });
+        if let Some(profile_table) = profile_item.as_table_like_mut() {
+            if !profile_table.contains_key("wasm") {
+                let mut wasm = toml_edit::Table::new();
+                wasm.insert("inherits", toml_edit::value("release"));
+                wasm.insert("panic", toml_edit::value("abort"));
+                wasm.insert("strip", toml_edit::value(true));
+                profile_table.insert("wasm", toml_edit::Item::Table(wasm));
+            }
         }
-        result.push_str(
-            "\n[profile.wasm]\ninherits = \"release\"\npanic = \"abort\"\nstrip = true\n",
-        );
     }
-    result
+
+    Ok(doc.to_string())
 }
 
 fn write_logic_crate(dir: &Path, pkg_name: &str) -> Result<(), String> {
@@ -365,7 +326,7 @@ fn write_logic_crate(dir: &Path, pkg_name: &str) -> Result<(), String> {
          rust-version = \"1.90\"\n\
          \n\
          [dependencies]\n\
-         pactum = \"0.4\"\n"
+         pactum = \"{PACTUM_VERSION_REQ}\"\n"
     );
     fs::write(dir.join("Cargo.toml"), cargo_toml)
         .map_err(|e| format!("failed to write {pkg_name} Cargo.toml: {e}"))?;
@@ -427,7 +388,7 @@ fn write_contract_crate(
          [dependencies]\n\
          {logic_dep_line}\
          async-trait = \"0.1\"\n\
-         pactum = \"0.4\"\n\
+         pactum = \"{PACTUM_VERSION_REQ}\"\n\
          serde = {{ version = \"1.0\", features = [\"derive\"] }}\n\
          thiserror = \"2.0\"\n\
          uniffi = {{ version = \"=0.31.2\", optional = true }}\n\
@@ -553,7 +514,7 @@ fn write_node_crate(
          {contract_pkg} = {{ path = \"{rel_contract}\" }}\n\
          napi = {{ version = \"=3.16.3\", default-features = false, features = [\"napi6\", \"async\"] }}\n\
          napi-derive = \"=3.7.2\"\n\
-         pactum = \"0.4\"\n\
+         pactum = \"{PACTUM_VERSION_REQ}\"\n\
          serde_json = \"1.0\"\n\
          \n\
          [build-dependencies]\n\
