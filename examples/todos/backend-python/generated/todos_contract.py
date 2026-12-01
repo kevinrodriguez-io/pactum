@@ -489,6 +489,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_contract_operations_host() != 7801:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_todos_contract_checksum_func_contract_typescript_host() != 13529:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host() != 37682:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_todos_contract_checksum_func_decode_create_user_body_host() != 32218:
@@ -863,6 +865,10 @@ _UniffiLib.uniffi_todos_contract_fn_func_contract_operations_host.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_todos_contract_fn_func_contract_operations_host.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_todos_contract_fn_func_contract_typescript_host.argtypes = (
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_todos_contract_fn_func_contract_typescript_host.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_todos_contract_fn_func_decode_create_todo_body_host.argtypes = (
     _UniffiRustBuffer,
     _UniffiRustBuffer,
@@ -1055,6 +1061,9 @@ _UniffiLib.uniffi_todos_contract_checksum_func_contract_openapi_json_host.restyp
 _UniffiLib.uniffi_todos_contract_checksum_func_contract_operations_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_contract_operations_host.restype = ctypes.c_uint16
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_typescript_host.argtypes = (
+)
+_UniffiLib.uniffi_todos_contract_checksum_func_contract_typescript_host.restype = ctypes.c_uint16
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host.argtypes = (
 )
 _UniffiLib.uniffi_todos_contract_checksum_func_decode_create_todo_body_host.restype = ctypes.c_uint16
@@ -1581,10 +1590,13 @@ class PactumFieldSchema:
     """
     Discoverable field schema exposed over UniFFI.
 """
-    def __init__(self, *, name:str, type_name:str, optional:bool, normalizers:typing.List[str], invariants:typing.List[PactumInvariantSpec]):
+    def __init__(self, *, name:str, type_name:str, optional:bool, doc:typing.Optional[str], deprecated:bool, flatten:bool, normalizers:typing.List[str], invariants:typing.List[PactumInvariantSpec]):
         self.name = name
         self.type_name = type_name
         self.optional = optional
+        self.doc = doc
+        self.deprecated = deprecated
+        self.flatten = flatten
         self.normalizers = normalizers
         self.invariants = invariants
         
@@ -1592,13 +1604,19 @@ class PactumFieldSchema:
 
     
     def __str__(self):
-        return "PactumFieldSchema(name={}, type_name={}, optional={}, normalizers={}, invariants={})".format(self.name, self.type_name, self.optional, self.normalizers, self.invariants)
+        return "PactumFieldSchema(name={}, type_name={}, optional={}, doc={}, deprecated={}, flatten={}, normalizers={}, invariants={})".format(self.name, self.type_name, self.optional, self.doc, self.deprecated, self.flatten, self.normalizers, self.invariants)
     def __eq__(self, other):
         if self.name != other.name:
             return False
         if self.type_name != other.type_name:
             return False
         if self.optional != other.optional:
+            return False
+        if self.doc != other.doc:
+            return False
+        if self.deprecated != other.deprecated:
+            return False
+        if self.flatten != other.flatten:
             return False
         if self.normalizers != other.normalizers:
             return False
@@ -1613,6 +1631,9 @@ class _UniffiFfiConverterTypePactumFieldSchema(_UniffiConverterRustBuffer):
             name=_UniffiFfiConverterString.read(buf),
             type_name=_UniffiFfiConverterString.read(buf),
             optional=_UniffiFfiConverterBoolean.read(buf),
+            doc=_UniffiFfiConverterOptionalString.read(buf),
+            deprecated=_UniffiFfiConverterBoolean.read(buf),
+            flatten=_UniffiFfiConverterBoolean.read(buf),
             normalizers=_UniffiFfiConverterSequenceString.read(buf),
             invariants=_UniffiFfiConverterSequenceTypePactumInvariantSpec.read(buf),
         )
@@ -1622,6 +1643,9 @@ class _UniffiFfiConverterTypePactumFieldSchema(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.name)
         _UniffiFfiConverterString.check_lower(value.type_name)
         _UniffiFfiConverterBoolean.check_lower(value.optional)
+        _UniffiFfiConverterOptionalString.check_lower(value.doc)
+        _UniffiFfiConverterBoolean.check_lower(value.deprecated)
+        _UniffiFfiConverterBoolean.check_lower(value.flatten)
         _UniffiFfiConverterSequenceString.check_lower(value.normalizers)
         _UniffiFfiConverterSequenceTypePactumInvariantSpec.check_lower(value.invariants)
 
@@ -1630,6 +1654,9 @@ class _UniffiFfiConverterTypePactumFieldSchema(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.name, buf)
         _UniffiFfiConverterString.write(value.type_name, buf)
         _UniffiFfiConverterBoolean.write(value.optional, buf)
+        _UniffiFfiConverterOptionalString.write(value.doc, buf)
+        _UniffiFfiConverterBoolean.write(value.deprecated, buf)
+        _UniffiFfiConverterBoolean.write(value.flatten, buf)
         _UniffiFfiConverterSequenceString.write(value.normalizers, buf)
         _UniffiFfiConverterSequenceTypePactumInvariantSpec.write(value.invariants, buf)
 
@@ -1661,9 +1688,11 @@ class PactumCommandSpec:
     """
     Discoverable command entry exposed over UniFFI.
 """
-    def __init__(self, *, name:str, reply:str, fields:typing.List[PactumFieldSchema], invariants:typing.List[PactumInvariantSpec]):
+    def __init__(self, *, name:str, reply:str, doc:typing.Optional[str], deprecated:bool, fields:typing.List[PactumFieldSchema], invariants:typing.List[PactumInvariantSpec]):
         self.name = name
         self.reply = reply
+        self.doc = doc
+        self.deprecated = deprecated
         self.fields = fields
         self.invariants = invariants
         
@@ -1671,11 +1700,15 @@ class PactumCommandSpec:
 
     
     def __str__(self):
-        return "PactumCommandSpec(name={}, reply={}, fields={}, invariants={})".format(self.name, self.reply, self.fields, self.invariants)
+        return "PactumCommandSpec(name={}, reply={}, doc={}, deprecated={}, fields={}, invariants={})".format(self.name, self.reply, self.doc, self.deprecated, self.fields, self.invariants)
     def __eq__(self, other):
         if self.name != other.name:
             return False
         if self.reply != other.reply:
+            return False
+        if self.doc != other.doc:
+            return False
+        if self.deprecated != other.deprecated:
             return False
         if self.fields != other.fields:
             return False
@@ -1689,6 +1722,8 @@ class _UniffiFfiConverterTypePactumCommandSpec(_UniffiConverterRustBuffer):
         return PactumCommandSpec(
             name=_UniffiFfiConverterString.read(buf),
             reply=_UniffiFfiConverterString.read(buf),
+            doc=_UniffiFfiConverterOptionalString.read(buf),
+            deprecated=_UniffiFfiConverterBoolean.read(buf),
             fields=_UniffiFfiConverterSequenceTypePactumFieldSchema.read(buf),
             invariants=_UniffiFfiConverterSequenceTypePactumInvariantSpec.read(buf),
         )
@@ -1697,6 +1732,8 @@ class _UniffiFfiConverterTypePactumCommandSpec(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterString.check_lower(value.name)
         _UniffiFfiConverterString.check_lower(value.reply)
+        _UniffiFfiConverterOptionalString.check_lower(value.doc)
+        _UniffiFfiConverterBoolean.check_lower(value.deprecated)
         _UniffiFfiConverterSequenceTypePactumFieldSchema.check_lower(value.fields)
         _UniffiFfiConverterSequenceTypePactumInvariantSpec.check_lower(value.invariants)
 
@@ -1704,6 +1741,8 @@ class _UniffiFfiConverterTypePactumCommandSpec(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterString.write(value.name, buf)
         _UniffiFfiConverterString.write(value.reply, buf)
+        _UniffiFfiConverterOptionalString.write(value.doc, buf)
+        _UniffiFfiConverterBoolean.write(value.deprecated, buf)
         _UniffiFfiConverterSequenceTypePactumFieldSchema.write(value.fields, buf)
         _UniffiFfiConverterSequenceTypePactumInvariantSpec.write(value.invariants, buf)
 
@@ -1790,24 +1829,53 @@ class _UniffiFfiConverterOptionalUInt16(_UniffiConverterRustBuffer):
         else:
             raise InternalError("Unexpected flag byte for optional type")
 
+class _UniffiFfiConverterSequenceUInt16(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterUInt16.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterUInt16.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterUInt16.read(buf) for i in range(count)
+        ]
+
 @dataclass
 class PactumOperationSpec:
     """
     Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
 """
-    def __init__(self, *, name:str, body:typing.Optional[str], response:str, method:typing.Optional[str], path:typing.Optional[str], status:typing.Optional[int]):
+    def __init__(self, *, name:str, body:typing.Optional[str], response:str, method:typing.Optional[str], path:typing.Optional[str], status:typing.Optional[int], path_params:typing.Optional[str], query:typing.Optional[str], headers:typing.Optional[str], errors:typing.List[int], doc:typing.Optional[str], deprecated:bool):
         self.name = name
         self.body = body
         self.response = response
         self.method = method
         self.path = path
         self.status = status
+        self.path_params = path_params
+        self.query = query
+        self.headers = headers
+        self.errors = errors
+        self.doc = doc
+        self.deprecated = deprecated
         
         
 
     
     def __str__(self):
-        return "PactumOperationSpec(name={}, body={}, response={}, method={}, path={}, status={})".format(self.name, self.body, self.response, self.method, self.path, self.status)
+        return "PactumOperationSpec(name={}, body={}, response={}, method={}, path={}, status={}, path_params={}, query={}, headers={}, errors={}, doc={}, deprecated={})".format(self.name, self.body, self.response, self.method, self.path, self.status, self.path_params, self.query, self.headers, self.errors, self.doc, self.deprecated)
     def __eq__(self, other):
         if self.name != other.name:
             return False
@@ -1821,6 +1889,18 @@ class PactumOperationSpec:
             return False
         if self.status != other.status:
             return False
+        if self.path_params != other.path_params:
+            return False
+        if self.query != other.query:
+            return False
+        if self.headers != other.headers:
+            return False
+        if self.errors != other.errors:
+            return False
+        if self.doc != other.doc:
+            return False
+        if self.deprecated != other.deprecated:
+            return False
         return True
 
 class _UniffiFfiConverterTypePactumOperationSpec(_UniffiConverterRustBuffer):
@@ -1833,6 +1913,12 @@ class _UniffiFfiConverterTypePactumOperationSpec(_UniffiConverterRustBuffer):
             method=_UniffiFfiConverterOptionalString.read(buf),
             path=_UniffiFfiConverterOptionalString.read(buf),
             status=_UniffiFfiConverterOptionalUInt16.read(buf),
+            path_params=_UniffiFfiConverterOptionalString.read(buf),
+            query=_UniffiFfiConverterOptionalString.read(buf),
+            headers=_UniffiFfiConverterOptionalString.read(buf),
+            errors=_UniffiFfiConverterSequenceUInt16.read(buf),
+            doc=_UniffiFfiConverterOptionalString.read(buf),
+            deprecated=_UniffiFfiConverterBoolean.read(buf),
         )
 
     @staticmethod
@@ -1843,6 +1929,12 @@ class _UniffiFfiConverterTypePactumOperationSpec(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.check_lower(value.method)
         _UniffiFfiConverterOptionalString.check_lower(value.path)
         _UniffiFfiConverterOptionalUInt16.check_lower(value.status)
+        _UniffiFfiConverterOptionalString.check_lower(value.path_params)
+        _UniffiFfiConverterOptionalString.check_lower(value.query)
+        _UniffiFfiConverterOptionalString.check_lower(value.headers)
+        _UniffiFfiConverterSequenceUInt16.check_lower(value.errors)
+        _UniffiFfiConverterOptionalString.check_lower(value.doc)
+        _UniffiFfiConverterBoolean.check_lower(value.deprecated)
 
     @staticmethod
     def write(value, buf):
@@ -1852,6 +1944,12 @@ class _UniffiFfiConverterTypePactumOperationSpec(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.write(value.method, buf)
         _UniffiFfiConverterOptionalString.write(value.path, buf)
         _UniffiFfiConverterOptionalUInt16.write(value.status, buf)
+        _UniffiFfiConverterOptionalString.write(value.path_params, buf)
+        _UniffiFfiConverterOptionalString.write(value.query, buf)
+        _UniffiFfiConverterOptionalString.write(value.headers, buf)
+        _UniffiFfiConverterSequenceUInt16.write(value.errors, buf)
+        _UniffiFfiConverterOptionalString.write(value.doc, buf)
+        _UniffiFfiConverterBoolean.write(value.deprecated, buf)
 
 
 
@@ -3045,6 +3143,17 @@ def contract_operations_host() -> typing.List[PactumOperationSpec]:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+def contract_typescript_host() -> str:
+    _uniffi_lowered_args = (
+    )
+    _uniffi_lift_return = _UniffiFfiConverterString.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypePactumBindError
+    _uniffi_ffi_result = _uniffi_rust_call_with_error(
+        _uniffi_error_converter,
+        _UniffiLib.uniffi_todos_contract_fn_func_contract_typescript_host,
+        *_uniffi_lowered_args,
+    )
+    return _uniffi_lift_return(_uniffi_ffi_result)
 def decode_create_todo_body_host(bytes: bytes,format: HostFormat) -> CreateTodoBody:
     
     _UniffiFfiConverterBytes.check_lower(bytes)
@@ -3562,6 +3671,7 @@ __all__ = [
     "contract_json_schema_host",
     "contract_openapi_json_host",
     "contract_operations_host",
+    "contract_typescript_host",
     "decode_create_todo_body_host",
     "decode_create_user_body_host",
     "decode_create_user_body_server_async_host",

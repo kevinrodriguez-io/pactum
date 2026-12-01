@@ -455,6 +455,12 @@ RustBuffer uniffi_bookmarks_contract_fn_func_contract_operations_host(RustCallSt
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_CONTRACT_TYPESCRIPT_HOST
+#define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_CONTRACT_TYPESCRIPT_HOST
+RustBuffer uniffi_bookmarks_contract_fn_func_contract_typescript_host(RustCallStatus *out_status
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_FORMAT_PATH
 #define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_FN_FUNC_FORMAT_PATH
 RustBuffer uniffi_bookmarks_contract_fn_func_format_path(RustBuffer endpoint, RustBuffer args, RustCallStatus *out_status
@@ -823,6 +829,12 @@ uint16_t uniffi_bookmarks_contract_checksum_func_contract_openapi_json_host(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_CONTRACT_OPERATIONS_HOST
 #define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_CONTRACT_OPERATIONS_HOST
 uint16_t uniffi_bookmarks_contract_checksum_func_contract_operations_host(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_CONTRACT_TYPESCRIPT_HOST
+#define UNIFFI_FFIDEF_UNIFFI_BOOKMARKS_CONTRACT_CHECKSUM_FUNC_CONTRACT_TYPESCRIPT_HOST
+uint16_t uniffi_bookmarks_contract_checksum_func_contract_typescript_host(void
     
 );
 #endif

@@ -417,11 +417,29 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
     let host = host_fns(name, &decode_fn, &encode_fn);
     let napi = napi_fns(name, &decode_fn, &encode_fn);
     let extra = scoped_and_async_model_fns(name, &opts);
+    let item_tokens = match &item.fields {
+        Fields::Unnamed(u) if u.unnamed.len() == 1 => {
+            let inner_ty = &u.unnamed[0].ty;
+            quote! {
+                #cfg
+                #[allow(unexpected_cfgs)]
+                #item
+
+                #cfg
+                #[allow(unexpected_cfgs)]
+                #[cfg(feature = "uniffi")]
+                ::uniffi::custom_newtype!(#name, #inner_ty);
+            }
+        }
+        _ => quote! {
+            #cfg
+            #[allow(unexpected_cfgs)]
+            #[cfg_attr(feature = "uniffi", derive(::uniffi::Record))]
+            #item
+        },
+    };
     Ok(quote! {
-        #cfg
-        #[allow(unexpected_cfgs)]
-        #[cfg_attr(feature = "uniffi", derive(::uniffi::Record))]
-        #item
+        #item_tokens
 
         #cfg
         pub fn #decode_fn(
@@ -493,6 +511,11 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         }
 
         let wire_name = variant.ident.to_string().to_lower_camel_case();
+        let cmd_doc = match pactum_syntax::extract_doc(&variant.attrs) {
+            Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
+            None => quote! { ::core::option::Option::None },
+        };
+        let cmd_deprecated = pactum_syntax::is_deprecated(&variant.attrs);
         let fields = match &variant.fields {
             Fields::Named(named) => named
                 .named
@@ -501,12 +524,20 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
                     let fname = f.ident.as_ref().unwrap().to_string();
                     let t = &f.ty;
                     let ty = quote!(#t).to_string().replace(' ', "");
+                    let f_doc = match pactum_syntax::extract_doc(&f.attrs) {
+                        Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
+                        None => quote! { ::core::option::Option::None },
+                    };
+                    let f_deprecated = pactum_syntax::is_deprecated(&f.attrs);
                     quote! {
                         ::pactum::FieldSchema {
                             name: #fname.to_string(),
                             type_name: #ty.to_string(),
                             optional: false,
                             ts_type: ::core::option::Option::None,
+                            doc: #f_doc,
+                            deprecated: #f_deprecated,
+                            flatten: false,
                             normalizers: ::std::vec::Vec::new(),
                             invariants: ::std::vec::Vec::new(),
                             items: ::core::option::Option::None,
@@ -522,6 +553,8 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
             ::pactum::CommandSpec {
                 name: #wire_name.to_string(),
                 reply: #reply.to_string(),
+                doc: #cmd_doc,
+                deprecated: #cmd_deprecated,
                 fields: vec![#(#fields),*],
                 invariants: ::std::vec::Vec::new(),
             }

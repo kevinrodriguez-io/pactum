@@ -7,6 +7,16 @@ mod model;
 mod rule;
 pub mod scope;
 
+/// Collect `///` documentation attached to an item, field, or variant.
+pub fn extract_doc(attrs: &[syn::Attribute]) -> Option<String> {
+    model::parse::extract_doc(attrs)
+}
+
+/// True for `#[deprecated]` / `#[deprecated(...)]` / `#[pactum(deprecated)]`.
+pub fn is_deprecated(attrs: &[syn::Attribute]) -> bool {
+    model::parse::is_deprecated(attrs)
+}
+
 /// Expand `#[derive(Model)]` / `#[derive(PactumModel)]` using `default_crate` as the runtime root.
 pub fn expand_model(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
     model::expand(input, default_crate)

@@ -27,6 +27,8 @@ struct OpDef {
     query: Option<Path>,
     headers: Option<Path>,
     errors: Vec<u16>,
+    doc: Option<String>,
+    deprecated: bool,
 }
 
 impl Parse for ContractInput {
@@ -97,6 +99,9 @@ impl Parse for ContractInput {
 
 impl Parse for OpDef {
     fn parse(input: ParseStream) -> Result<Self> {
+        let attrs = input.call(syn::Attribute::parse_outer)?;
+        let doc = pactum_syntax::extract_doc(&attrs);
+        let deprecated = pactum_syntax::is_deprecated(&attrs);
         let name: Ident = input.parse()?;
         let body = if input.peek(syn::token::Paren) {
             let content;
@@ -207,6 +212,8 @@ impl Parse for OpDef {
             query,
             headers,
             errors,
+            doc,
+            deprecated,
         })
     }
 }
@@ -505,6 +512,15 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 let codes = &op.errors;
                 quote! { .with_errors(vec![#(#codes),*]) }
             };
+            let doc_chain = match &op.doc {
+                Some(d) => quote! { .with_doc(#d) },
+                None => quote! {},
+            };
+            let deprecated_chain = if op.deprecated {
+                quote! { .with_deprecated(true) }
+            } else {
+                quote! {}
+            };
             Ok(quote! {
                 ::pactum::OperationSpec::new(#op_name, #body_expr, #resp_short)
                     #route_chain
@@ -512,6 +528,8 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     #query_chain
                     #headers_chain
                     #errors_chain
+                    #doc_chain
+                    #deprecated_chain
             })
         })
         .collect::<Result<Vec<_>>>()?;

@@ -242,6 +242,15 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
         }
     }
 
+    let pactum_toml_path = dir.join("pactum.toml");
+    if !pactum_toml_path.exists() {
+        if let Some(toml) = render_pactum_toml(&contract_pkg, &node_pkg, &node_rel, &opts.targets) {
+            fs::write(&pactum_toml_path, toml)
+                .map_err(|e| format!("failed to write {}: {e}", pactum_toml_path.display()))?;
+            summary.push("created pactum.toml (run `cargo pactum bindgen --all`)".to_string());
+        }
+    }
+
     if opts.install_agent_skill {
         let skill_dir = install_skill(dir, false, opts.claude)?;
         summary.push(format!("installed agent skill: {}", skill_dir.display()));
@@ -249,6 +258,50 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
 
     summary.push("next: run `cargo test --workspace` and `cargo pactum check`".to_string());
     Ok(summary)
+}
+
+/// Render a `pactum.toml` with one `[[target]]` per recognised `--targets` entry.
+fn render_pactum_toml(
+    contract_pkg: &str,
+    node_pkg: &str,
+    node_rel: &str,
+    targets: &[String],
+) -> Option<String> {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut seen: Vec<&str> = Vec::new();
+    for raw in targets {
+        let lang = match raw.as_str() {
+            "python" => "python",
+            "swift" => "swift",
+            "kotlin" => "kotlin",
+            "go" => "go",
+            "cs" | "csharp" => "cs",
+            "node" | "napi" => "node",
+            "wasm" | "wasm2" => "wasm",
+            _ => continue,
+        };
+        if seen.contains(&lang) {
+            continue;
+        }
+        seen.push(lang);
+        let block = match lang {
+            "node" => format!(
+                "[[target]]\nlang = \"node\"\ncrate = \"{node_pkg}\"\nout = \"{node_rel}\"\n"
+            ),
+            "wasm" => "[[target]]\nlang = \"wasm\"\ndir = \".\"\nrelease = true\n".to_string(),
+            other => format!(
+                "[[target]]\nlang = \"{other}\"\ncrate = \"{contract_pkg}\"\nout = \"bindings/{other}\"\n"
+            ),
+        };
+        blocks.push(block);
+    }
+    if blocks.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "# Binding targets for `cargo pactum bindgen --all` and boundary checks for `cargo pactum check`.\n\n{}",
+        blocks.join("\n")
+    ))
 }
 
 fn insert_workspace_members(
@@ -608,6 +661,11 @@ mod tests {
         assert!(green.join("logic/Cargo.toml").exists());
         assert!(green.join("bindings-node/Cargo.toml").exists());
         assert!(green.join("ubrn.config.yaml").exists());
+        let cfg = crate::config::load_pactum_config(&green.join("pactum.toml")).unwrap();
+        let langs: Vec<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
+        assert_eq!(langs, vec!["wasm", "node"]);
+        assert_eq!(cfg.targets[1].crate_name.as_deref(), Some("billing-node"));
+        assert!(green.join("pactum.toml").exists());
         assert!(green.join(".agents/skills/pactum/SKILL.md").exists());
         assert!(green.join(".agents/skills/pactum/references/setup-and-adoption.md").exists());
         assert!(fs::symlink_metadata(green.join(".claude/skills")).is_ok());
@@ -655,6 +713,44 @@ mod tests {
         assert!(single_toml.contains("[workspace]"));
         assert!(single_toml.contains("\"crates/my-app-contract\""));
 
+        let all_dir = base.join("all-targets");
+        init_project(&InitOptions {
+            dir: all_dir.clone(),
+            slug: "multi".into(),
+            with_logic: false,
+            targets: vec![
+                "python".into(),
+                "swift".into(),
+                "kotlin".into(),
+                "go".into(),
+                "cs".into(),
+                "node".into(),
+                "wasm2".into(),
+            ],
+            install_agent_skill: false,
+            claude: false,
+        })
+        .unwrap();
+        let all_cfg = crate::config::load_pactum_config(&all_dir.join("pactum.toml")).unwrap();
+        let langs: Vec<&str> = all_cfg.targets.iter().map(|t| t.lang.as_str()).collect();
+        assert_eq!(langs, vec!["python", "swift", "kotlin", "go", "cs", "node", "wasm"]);
+
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn render_pactum_toml_covers_all_languages_and_parses() {
+        let targets: Vec<String> = ["python", "swift", "kotlin", "go", "csharp", "napi", "wasm2", "python", "bogus"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        let toml = render_pactum_toml("shop-contract", "shop-node", "crates/shop-node", &targets).unwrap();
+        let cfg = crate::config::parse_pactum_config(&toml).unwrap();
+        let langs: Vec<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
+        assert_eq!(langs, vec!["python", "swift", "kotlin", "go", "cs", "node", "wasm"]);
+        assert_eq!(cfg.targets[0].crate_name.as_deref(), Some("shop-contract"));
+        assert!(cfg.targets[6].release);
+        assert!(render_pactum_toml("a", "b", "c", &[]).is_none());
+        assert!(render_pactum_toml("a", "b", "c", &["bogus".to_string()]).is_none());
     }
 }

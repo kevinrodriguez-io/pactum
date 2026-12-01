@@ -8,6 +8,8 @@ Follow these recipes when extending a `pactum` contract without breaking wire co
 cargo pactum add rule sku_code
 cargo pactum add model ProductView --fields "id:String,sku:String,priceCents:u64"
 cargo pactum add operation create_product --method POST --path "/api/products" --body CreateProductBody --response ProductView --status 201
+# Optional typed params/query/headers models and declared error statuses (400..=599); missing stub structs are scaffolded:
+cargo pactum add operation get_product --method GET --path "/api/products/{id}" --response ProductView --params ProductPathParams --query ProductQuery --headers TenantHeaders --errors 404,409
 cargo pactum add command ArchiveProduct --reply OkView --fields "id:String"
 cargo pactum add logic quote_line_total
 cargo pactum add logic validate_product_draft
@@ -47,12 +49,15 @@ cargo pactum add logic validate_product_draft
    contract! {
        name: "catalog",
        operations: [
+           /// Create a product.
            create_product(CreateProductBody) -> ProductView @ POST "/api/products" = 201 errors [409],
            get_product() -> ProductView @ GET "/api/products/{id}" = 200 params ProductPathParams query ProductQuery headers TenantHeaders errors [404],
        ],
        models: [CreateProductBody, ProductView],
    }
    ```
+   Leading `///` comments become the operation `doc` (OpenAPI `summary` = first line, `description` = full text when multi-line, Agent Tools `description`, TypeScript JSDoc). Mark retired endpoints with `#[deprecated]` or `#[pactum(deprecated)]` before the operation name to emit `deprecated: true` / `@deprecated`.
+
    *(Note: types referenced in `operations` — including optional `params`, `query`, and `headers` models — are automatically registered into schemas, and listing response/extra models in `models: [...]` keeps the catalog explicit.)*
 3. **Bind the route in your host** using `Endpoint::CreateProduct` / `route_of(Endpoint.CREATE_PRODUCT)` instead of hardcoding `"/api/products"` in the host.
 

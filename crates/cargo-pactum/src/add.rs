@@ -58,6 +58,18 @@ pub(crate) struct AddArgs {
     /// Success HTTP status code for `operation`
     #[arg(long)]
     pub status: Option<u16>,
+    /// Path-parameter struct name for `operation` (`params <Type>` clause)
+    #[arg(long)]
+    pub params: Option<String>,
+    /// Query-string struct name for `operation` (`query <Type>` clause)
+    #[arg(long)]
+    pub query: Option<String>,
+    /// Header struct name for `operation` (`headers <Type>` clause)
+    #[arg(long)]
+    pub headers: Option<String>,
+    /// Comma-separated declared error statuses (400..=599) for `operation`
+    #[arg(long, value_delimiter = ',')]
+    pub errors: Vec<u16>,
     /// Reply type name for `command`
     #[arg(long)]
     pub reply: Option<String>,
@@ -69,7 +81,18 @@ pub(crate) struct AddArgs {
     pub rule_type: String,
 }
 
+#[derive(Debug, Default, Clone)]
+pub(crate) struct OpExtras {
+    pub params: Option<String>,
+    pub query: Option<String>,
+    pub headers: Option<String>,
+    pub errors: Vec<u16>,
+}
+
 pub(crate) fn run_add_args(args: AddArgs) -> Result<i32, String> {
+    if let Some(bad) = args.errors.iter().find(|c| !(400..=599).contains(*c)) {
+        return Err(format!("`--errors` status `{bad}` must be in 400..=599"));
+    }
     let crate_dir = resolve_contract_dir(&args.dir, args.crate_name.as_deref())?;
     let lib_rs = crate_dir.join("src/lib.rs");
     if !lib_rs.exists() {
@@ -90,6 +113,12 @@ pub(crate) fn run_add_args(args: AddArgs) -> Result<i32, String> {
             args.body.as_deref(),
             args.response.as_deref(),
             args.status,
+            &OpExtras {
+                params: args.params.clone(),
+                query: args.query.clone(),
+                headers: args.headers.clone(),
+                errors: args.errors.clone(),
+            },
         )?,
         AddKind::Command => add_command(
             &lib_rs,
@@ -144,6 +173,7 @@ fn add_model(lib_rs: &Path, name: &str, fields: Option<&str>) -> Result<(), Stri
     fs::write(lib_rs, src).map_err(|e| format!("failed to write {}: {e}", lib_rs.display()))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn add_operation(
     lib_rs: &Path,
     name: &str,
@@ -152,6 +182,7 @@ fn add_operation(
     body: Option<&str>,
     response: Option<&str>,
     status: Option<u16>,
+    extras: &OpExtras,
 ) -> Result<(), String> {
     let mut src = fs::read_to_string(lib_rs)
         .map_err(|e| format!("failed to read {}: {e}", lib_rs.display()))?;
@@ -176,10 +207,49 @@ fn add_operation(
         src = insert_before_contract(&src, &snippet)?;
     }
 
-    let op_entry = match body {
+    if let Some(params_ty) = extras.params.as_deref() {
+        if !type_exists(&src, params_ty) {
+            let snippet = render_params_struct(params_ty, &path_placeholders(path));
+            src = insert_before_contract(&src, &snippet)?;
+        }
+    }
+    for ty in [extras.query.as_deref(), extras.headers.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        if !type_exists(&src, ty) {
+            let snippet = render_struct(ty, None);
+            src = insert_before_contract(&src, &snippet)?;
+        }
+    }
+
+    let mut op_entry = match body {
         Some(b) => format!("{op_name}({b}) -> {resp_name} @ {method_upper} \"{path}\" = {status_code}"),
         None => format!("{op_name}() -> {resp_name} @ {method_upper} \"{path}\" = {status_code}"),
     };
+    if let Some(p) = extras.params.as_deref() {
+        op_entry.push_str(&format!(" params {p}"));
+    }
+    if let Some(q) = extras.query.as_deref() {
+        op_entry.push_str(&format!(" query {q}"));
+    }
+    if let Some(h) = extras.headers.as_deref() {
+        op_entry.push_str(&format!(" headers {h}"));
+    }
+    if !extras.errors.is_empty() {
+        let mut unique: Vec<u16> = Vec::new();
+        for code in &extras.errors {
+            if !unique.contains(code) {
+                unique.push(*code);
+            }
+        }
+        let codes = unique
+            .iter()
+            .map(u16::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        op_entry.push_str(&format!(" errors [{codes}]"));
+    }
     src = ensure_contract_list_item(&src, "operations", &op_entry)?;
     fs::write(lib_rs, src).map_err(|e| format!("failed to write {}: {e}", lib_rs.display()))
 }
@@ -294,6 +364,53 @@ fn add_logic(crate_dir: &Path, name: &str) -> Result<(), String> {
     ));
     fs::write(&logic_rs, logic_src)
         .map_err(|e| format!("failed to write {}: {e}", logic_rs.display()))
+}
+
+/// `(raw, snake_case)` names from `{name}` / `{*name}` / `:name` path segments (deduplicated, in order).
+fn path_placeholders(path: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for seg in path.split('/') {
+        let name = if let Some(inner) = seg.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+            inner.trim_start_matches('*').trim_end_matches("...")
+        } else if let Some(n) = seg.strip_prefix(':') {
+            n
+        } else {
+            continue;
+        };
+        if name.is_empty() {
+            continue;
+        }
+        let snake = name.to_snake_case();
+        if !out.iter().any(|(_, existing)| *existing == snake) {
+            out.push((name.to_string(), snake));
+        }
+    }
+    out
+}
+
+/// Path-parameter structs keep the placeholder wire names (no `rename_all`).
+fn render_params_struct(name: &str, placeholders: &[(String, String)]) -> String {
+    let body = if placeholders.is_empty() {
+        "    #[norm(trim)]\n    #[check(string(min = 1, max = 120))]\n    pub value: String,\n".to_string()
+    } else {
+        placeholders
+            .iter()
+            .map(|(raw, snake)| {
+                if raw == snake {
+                    format!("    pub {snake}: String,\n")
+                } else {
+                    format!("    #[serde(rename = \"{raw}\")]\n    pub {snake}: String,\n")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("")
+    };
+    format!(
+        "#[export]\n\
+         #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]\n\
+         pub struct {name} {{\n\
+         {body}}}\n\n"
+    )
 }
 
 fn type_exists(src: &str, ident: &str) -> bool {
@@ -506,6 +623,7 @@ mod tests {
             Some("CreateItemBody"),
             Some("ItemView"),
             Some(201),
+            &OpExtras::default(),
         )
         .unwrap();
         add_command(
@@ -531,6 +649,130 @@ mod tests {
         let logic_src = fs::read_to_string(dir.join("contract/src/logic.rs")).unwrap();
         assert!(logic_src.contains("pub fn check_qty("));
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn add_operation_with_params_query_headers_and_errors() {
+        let dir = env::temp_dir().join(format!("pactum-add-rich-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        init_project(&InitOptions {
+            dir: dir.clone(),
+            slug: "shop".into(),
+            with_logic: false,
+            targets: vec![],
+            install_agent_skill: false,
+            claude: false,
+        })
+        .unwrap();
+
+        let lib_rs = dir.join("contract/src/lib.rs");
+        add_operation(
+            &lib_rs,
+            "get_item",
+            "GET",
+            "/api/orgs/{org_id}/items/{id}",
+            None,
+            Some("ItemView"),
+            None,
+            &OpExtras {
+                params: Some("ItemParams".into()),
+                query: Some("ItemQuery".into()),
+                headers: Some("ItemHeaders".into()),
+                errors: vec![404, 409],
+            },
+        )
+        .unwrap();
+
+        let content = fs::read_to_string(&lib_rs).unwrap();
+        assert!(content.contains("pub struct ItemParams"));
+        assert!(content.contains("pub org_id: String"));
+        assert!(content.contains("pub id: String"));
+        let params_block = &content[content.find("pub struct ItemParams").unwrap()..];
+        let params_block = &params_block[..params_block.find('}').unwrap()];
+        assert!(!params_block.contains("camelCase"), "params must keep wire names");
+        let before = &content[..content.find("pub struct ItemParams").unwrap()];
+        assert!(!before.rsplit("#[export]").next().unwrap().contains("rename_all"));
+        assert!(content.contains("pub struct ItemQuery"));
+        assert!(content.contains("pub struct ItemHeaders"));
+        assert!(content.contains(
+            "get_item() -> ItemView @ GET \"/api/orgs/{org_id}/items/{id}\" = 200 params ItemParams query ItemQuery headers ItemHeaders errors [404, 409]"
+        ));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn add_rejects_out_of_range_error_statuses() {
+        let args = AddArgs {
+            kind: AddKind::Operation,
+            name: "get_item".into(),
+            dir: env::temp_dir().join("pactum-add-bad-errors"),
+            crate_name: None,
+            fields: None,
+            method: None,
+            path: Some("/x".into()),
+            body: None,
+            response: None,
+            status: None,
+            params: None,
+            query: None,
+            headers: None,
+            errors: vec![200],
+            reply: None,
+            cmd_enum: None,
+            rule_type: "String".into(),
+        };
+        let err = run_add_args(args).unwrap_err();
+        assert!(err.contains("400..=599"), "got: {err}");
+    }
+
+    #[test]
+    fn path_placeholders_cover_brace_colon_wildcards_and_dedupe() {
+        assert_eq!(
+            path_placeholders("/a/{orgId}/b/:item_id/{*rest}/{org_id}"),
+            vec![
+                ("orgId".to_string(), "org_id".to_string()),
+                ("item_id".to_string(), "item_id".to_string()),
+                ("rest".to_string(), "rest".to_string()),
+            ]
+        );
+        let rendered = render_params_struct("P", &path_placeholders("/x/{orgId}/{id}"));
+        assert!(rendered.contains("#[serde(rename = \"orgId\")]\n    pub org_id: String"));
+        assert!(rendered.contains("pub id: String"));
+        assert!(!rendered.contains("rename_all"));
+    }
+
+    #[test]
+    fn add_operation_deduplicates_error_statuses() {
+        let dir = env::temp_dir().join(format!("pactum-add-dedupe-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        init_project(&InitOptions {
+            dir: dir.clone(),
+            slug: "shop".into(),
+            with_logic: false,
+            targets: vec![],
+            install_agent_skill: false,
+            claude: false,
+        })
+        .unwrap();
+        let lib_rs = dir.join("contract/src/lib.rs");
+        add_operation(
+            &lib_rs,
+            "get_item",
+            "GET",
+            "/items",
+            None,
+            Some("ItemView"),
+            None,
+            &OpExtras {
+                errors: vec![404, 404, 409],
+                ..OpExtras::default()
+            },
+        )
+        .unwrap();
+        let content = fs::read_to_string(&lib_rs).unwrap();
+        assert!(content.contains("errors [404, 409]"), "{content}");
         let _ = fs::remove_dir_all(&dir);
     }
 }

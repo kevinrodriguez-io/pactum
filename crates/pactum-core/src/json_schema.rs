@@ -90,13 +90,8 @@ pub fn render_openapi_json(
         let (openapi_path, mut params) = openapi_path_and_params(&route.path, path_params_model);
 
         if let Some(query_model) = op.query.as_deref().and_then(|n| model_map.get(n).copied()) {
-            for f in &query_model.fields {
-                params.push(json!({
-                    "name": f.name,
-                    "in": "query",
-                    "required": !f.optional,
-                    "schema": field_to_schema(f, "#/components/schemas/"),
-                }));
+            for f in expand_model_fields(query_model, &model_map) {
+                params.push(param_json(&f, "query", "#/components/schemas/"));
             }
         }
         if let Some(headers_model) = op
@@ -104,18 +99,24 @@ pub fn render_openapi_json(
             .as_deref()
             .and_then(|n| model_map.get(n).copied())
         {
-            for f in &headers_model.fields {
-                params.push(json!({
-                    "name": f.name,
-                    "in": "header",
-                    "required": !f.optional,
-                    "schema": field_to_schema(f, "#/components/schemas/"),
-                }));
+            for f in expand_model_fields(headers_model, &model_map) {
+                params.push(param_json(&f, "header", "#/components/schemas/"));
             }
         }
 
         let mut op_obj = Map::new();
         op_obj.insert("operationId".to_string(), json!(op.name));
+        if let Some(doc) = op.doc.as_deref() {
+            if let Some(first) = doc.lines().next() {
+                op_obj.insert("summary".to_string(), json!(first));
+            }
+            if doc.lines().count() > 1 {
+                op_obj.insert("description".to_string(), json!(doc));
+            }
+        }
+        if op.deprecated {
+            op_obj.insert("deprecated".to_string(), json!(true));
+        }
         if !params.is_empty() {
             op_obj.insert("parameters".to_string(), Value::Array(params));
         }
@@ -210,12 +211,14 @@ pub fn render_agent_tools_json(catalog: &ContractCatalog) -> Result<String, Erro
     let mut tools = Vec::new();
     for cmd in &catalog.commands {
         let input_schema = fields_object_schema(&cmd.fields, &cmd.invariants, "#/$defs/");
-        tools.push(json!({
+        let mut tool = json!({
             "name": cmd.name,
             "kind": "command",
             "reply": cmd.reply,
             "input_schema": input_schema,
-        }));
+        });
+        annotate(&mut tool, cmd.doc.as_deref(), cmd.deprecated);
+        tools.push(tool);
     }
     for op in &catalog.operations {
         let input_schema = operation_input_schema(op, &model_map, &defs);
@@ -230,11 +233,31 @@ pub fn render_agent_tools_json(catalog: &ContractCatalog) -> Result<String, Erro
             tool.insert("path".to_string(), json!(p));
         }
         tool.insert("input_schema".to_string(), input_schema);
-        tools.push(Value::Object(tool));
+        let mut tool = Value::Object(tool);
+        annotate(&mut tool, op.doc.as_deref(), op.deprecated);
+        tools.push(tool);
     }
     serde_json::to_string_pretty(&tools).map_err(|err| Error::Codec {
         reason: err.to_string(),
     })
+}
+
+fn param_json(f: &FieldSchema, location: &str, ref_prefix: &str) -> Value {
+    let mut param = json!({
+        "name": f.name,
+        "in": location,
+        "required": !f.optional,
+        "schema": field_to_schema(f, ref_prefix),
+    });
+    if let Value::Object(map) = &mut param {
+        if let Some(d) = f.doc.as_deref() {
+            map.insert("description".to_string(), json!(d));
+        }
+        if f.deprecated {
+            map.insert("deprecated".to_string(), json!(true));
+        }
+    }
+    param
 }
 
 fn http_error_description(code: u16) -> String {
@@ -251,6 +274,48 @@ fn http_error_description(code: u16) -> String {
     }
 }
 
+/// Fields of `model` with `#[serde(flatten)]` members replaced by the fields of the
+/// flattened model (cycle-safe). Optional flattened members make their fields optional.
+fn expand_model_fields(
+    model: &ModelSchema,
+    model_map: &BTreeMap<&str, &ModelSchema>,
+) -> Vec<FieldSchema> {
+    let mut visited = std::collections::BTreeSet::new();
+    visited.insert(model.name.clone());
+    expand_model_fields_inner(model, model_map, false, &mut visited)
+}
+
+fn expand_model_fields_inner(
+    model: &ModelSchema,
+    model_map: &BTreeMap<&str, &ModelSchema>,
+    inherited_optional: bool,
+    visited: &mut std::collections::BTreeSet<String>,
+) -> Vec<FieldSchema> {
+    let mut out = Vec::new();
+    for f in &model.fields {
+        if f.flatten {
+            let inner = unwrap_option(&f.type_name);
+            let short = inner.rsplit("::").next().unwrap_or(inner);
+            if let Some(target) = model_map.get(short).copied() {
+                if target.kind == ModelKind::Struct && visited.insert(target.name.clone()) {
+                    out.extend(expand_model_fields_inner(
+                        target,
+                        model_map,
+                        inherited_optional || f.optional,
+                        visited,
+                    ));
+                    visited.remove(&target.name);
+                }
+            }
+            continue;
+        }
+        let mut field = f.clone();
+        field.optional = field.optional || inherited_optional;
+        out.push(field);
+    }
+    out
+}
+
 fn find_field_schema<'a>(model: Option<&'a ModelSchema>, name: &str) -> Option<&'a FieldSchema> {
     model.and_then(|m| m.fields.iter().find(|f| f.name == name))
 }
@@ -260,9 +325,28 @@ fn operation_input_schema(
     model_map: &BTreeMap<&str, &ModelSchema>,
     defs: &Map<String, Value>,
 ) -> Value {
+    let has_extra_inputs = op
+        .path
+        .as_deref()
+        .is_some_and(|p| !extract_path_params(p).is_empty())
+        || op.query.is_some()
+        || op.headers.is_some();
     let mut obj = if let Some(body) = &op.body {
         if let Some(model) = model_map.get(body.as_str()) {
-            fields_object_schema(&model.fields, &model.invariants, "#/$defs/")
+            if model.kind == ModelKind::Struct {
+                fields_object_schema(&model.fields, &model.invariants, "#/$defs/")
+            } else {
+                let inner = model_to_schema(model, "#/$defs/");
+                if has_extra_inputs {
+                    json!({
+                        "type": "object",
+                        "properties": { "body": inner },
+                        "required": ["body"],
+                    })
+                } else {
+                    inner
+                }
+            }
         } else if let Some(def) = defs.get(body) {
             def.clone()
         } else {
@@ -335,7 +419,7 @@ fn operation_input_schema(
                 .entry("properties")
                 .or_insert_with(|| Value::Object(Map::new()));
             if let Value::Object(ref mut prop_map) = props {
-                for f in &model.fields {
+                for f in &expand_model_fields(model, model_map) {
                     if prop_map.contains_key(&f.name) {
                         continue;
                     }
@@ -370,12 +454,32 @@ fn openapi_path_and_params(
     raw_path: &str,
     path_params_model: Option<&ModelSchema>,
 ) -> (String, Vec<Value>) {
-    let param_schema = |name: &str| -> Value {
-        if let Some(f) = find_field_schema(path_params_model, name) {
-            field_to_schema(f, "#/components/schemas/")
-        } else {
-            json!({ "type": "string" })
+    let build_param = |name: &str, is_wildcard: bool| -> Value {
+        let field = find_field_schema(path_params_model, name);
+        let schema = match field {
+            Some(f) => field_to_schema(f, "#/components/schemas/"),
+            None => json!({ "type": "string" }),
+        };
+        let mut obj = json!({
+            "name": name,
+            "in": "path",
+            "required": true,
+            "schema": schema,
+        });
+        if let Value::Object(ref mut m) = obj {
+            if let Some(f) = field {
+                if let Some(d) = f.doc.as_deref() {
+                    m.insert("description".to_string(), json!(d));
+                }
+                if f.deprecated {
+                    m.insert("deprecated".to_string(), json!(true));
+                }
+            }
+            if is_wildcard {
+                m.insert("x-pactum-wildcard".to_string(), json!(true));
+            }
         }
+        obj
     };
     if let Ok(segs) = parse_path_template(raw_path) {
         let openapi_path = render_owned_segments(&segs, PathStyle::Brace);
@@ -383,25 +487,8 @@ fn openapi_path_and_params(
             .into_iter()
             .filter_map(|seg| match seg {
                 PathSegment::Static(_) => None,
-                PathSegment::Param(name) => {
-                    let schema = param_schema(&name);
-                    Some(json!({
-                        "name": name,
-                        "in": "path",
-                        "required": true,
-                        "schema": schema,
-                    }))
-                }
-                PathSegment::Wildcard(name) => {
-                    let schema = param_schema(&name);
-                    Some(json!({
-                        "name": name,
-                        "in": "path",
-                        "required": true,
-                        "schema": schema,
-                        "x-pactum-wildcard": true
-                    }))
-                }
+                PathSegment::Param(name) => Some(build_param(&name, false)),
+                PathSegment::Wildcard(name) => Some(build_param(&name, true)),
             })
             .collect();
         return (openapi_path, params);
@@ -409,21 +496,7 @@ fn openapi_path_and_params(
 
     let params = extract_path_params(raw_path)
         .into_iter()
-        .map(|(name, is_wildcard)| {
-            let schema = param_schema(&name);
-            let mut obj = json!({
-                "name": name,
-                "in": "path",
-                "required": true,
-                "schema": schema,
-            });
-            if is_wildcard {
-                if let Value::Object(ref mut m) = obj {
-                    m.insert("x-pactum-wildcard".to_string(), json!(true));
-                }
-            }
-            obj
-        })
+        .map(|(name, is_wildcard)| build_param(&name, is_wildcard))
         .collect();
     (raw_path.to_string(), params)
 }
@@ -469,9 +542,47 @@ fn build_defs(catalog: &ContractCatalog, ref_prefix: &str) -> Map<String, Value>
     defs
 }
 
+fn annotate(value: &mut Value, doc: Option<&str>, deprecated: bool) {
+    if let Value::Object(map) = value {
+        if let Some(d) = doc {
+            map.insert("description".to_string(), json!(d));
+        }
+        if deprecated {
+            map.insert("deprecated".to_string(), json!(true));
+        }
+    }
+}
+
 fn model_to_schema(model: &ModelSchema, ref_prefix: &str) -> Value {
+    let mut value = model_to_schema_inner(model, ref_prefix);
+    annotate(&mut value, model.doc.as_deref(), model.deprecated);
+    value
+}
+
+fn model_to_schema_inner(model: &ModelSchema, ref_prefix: &str) -> Value {
     match model.kind {
         ModelKind::Struct => fields_object_schema(&model.fields, &model.invariants, ref_prefix),
+        ModelKind::Newtype => {
+            let mut value = model
+                .fields
+                .first()
+                .map(|f| {
+                    let inner = field_to_schema(f, ref_prefix);
+                    if strip_generic(&f.type_name, OPTION_NAMES).is_some() {
+                        json!({ "anyOf": [inner, { "type": "null" }] })
+                    } else {
+                        inner
+                    }
+                })
+                .unwrap_or_else(|| json!({}));
+            let constraints = constraint_values(&model.invariants);
+            if !constraints.is_empty() {
+                if let Value::Object(map) = &mut value {
+                    map.insert("x-pactum-constraints".to_string(), Value::Array(constraints));
+                }
+            }
+            value
+        }
         ModelKind::CommandEnum => {
             let tag = model.tag.as_deref().unwrap_or("command");
             let variants: Vec<Value> = model
@@ -513,6 +624,7 @@ fn model_to_schema(model: &ModelSchema, ref_prefix: &str) -> Value {
                     if let Value::Object(ref mut map) = obj {
                         map.insert("x-pactum-reply".to_string(), json!(c.reply));
                     }
+                    annotate(&mut obj, c.doc.as_deref(), c.deprecated);
                     obj
                 })
                 .collect();
@@ -526,13 +638,15 @@ fn model_to_schema(model: &ModelSchema, ref_prefix: &str) -> Value {
                 .variants
                 .iter()
                 .map(|v| {
-                    variant_to_schema(
+                    let mut vs = variant_to_schema(
                         v,
                         model.tag.as_deref(),
                         model.content.as_deref(),
                         model.untagged,
                         ref_prefix,
-                    )
+                    );
+                    annotate(&mut vs, v.doc.as_deref(), v.deprecated);
+                    vs
                 })
                 .collect();
             json!({ "oneOf": variants })
@@ -653,7 +767,17 @@ fn fields_object_schema(
 ) -> Value {
     let mut props = Map::new();
     let mut required = Vec::new();
+    let mut flattened: Vec<Value> = Vec::new();
     for f in fields {
+        if f.flatten {
+            let schema = field_to_schema(f, ref_prefix);
+            if f.optional {
+                flattened.push(json!({ "anyOf": [schema, { "type": "object" }] }));
+            } else {
+                flattened.push(schema);
+            }
+            continue;
+        }
         props.insert(f.name.clone(), field_to_schema(f, ref_prefix));
         if !f.optional {
             required.push(json!(f.name));
@@ -664,8 +788,20 @@ fn fields_object_schema(
     obj.insert("type".to_string(), json!("object"));
     obj.insert("properties".to_string(), Value::Object(props));
     obj.insert("required".to_string(), Value::Array(required));
+    if !flattened.is_empty() {
+        obj.insert("allOf".to_string(), Value::Array(flattened));
+    }
 
-    let constraints: Vec<Value> = all_invariants
+    let constraints = constraint_values(all_invariants);
+    if !constraints.is_empty() {
+        obj.insert("x-pactum-constraints".to_string(), Value::Array(constraints));
+    }
+
+    Value::Object(obj)
+}
+
+fn constraint_values(all_invariants: &[InvariantSpec]) -> Vec<Value> {
+    all_invariants
         .iter()
         .filter(|i| i.kind == "constraint" || i.kind == "async_constraint")
         .map(|i| {
@@ -681,12 +817,37 @@ fn fields_object_schema(
             }
             Value::Object(m)
         })
-        .collect();
-    if !constraints.is_empty() {
-        obj.insert("x-pactum-constraints".to_string(), Value::Array(constraints));
-    }
+        .collect()
+}
 
-    Value::Object(obj)
+/// Insert an `anyOf`; when one already exists, conjoin both via `allOf` instead of clobbering.
+fn insert_any_of(map: &mut Map<String, Value>, incoming: Value) {
+    match map.remove("anyOf") {
+        None => {
+            map.insert("anyOf".to_string(), incoming);
+        }
+        Some(prev) => {
+            let entry = map
+                .entry("allOf".to_string())
+                .or_insert_with(|| Value::Array(Vec::new()));
+            if let Value::Array(arr) = entry {
+                arr.push(json!({ "anyOf": prev }));
+                arr.push(json!({ "anyOf": incoming }));
+            }
+        }
+    }
+}
+
+fn merge_existing_keys(target: &mut Map<String, Value>, existing: &Map<String, Value>) {
+    for (k, v) in existing {
+        if k == "anyOf" && target.contains_key("anyOf") {
+            if target.get("anyOf") != Some(v) {
+                insert_any_of(target, v.clone());
+            }
+        } else {
+            target.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
 }
 
 fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
@@ -700,9 +861,7 @@ fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
                 // Keep outer item type from Vec<Inner> if item type_name was generic "item"
                 if items.type_name == "item" {
                     if let Some(existing) = map.get("items").and_then(|v| v.as_object()) {
-                        for (k, v) in existing {
-                            item_map.entry(k.clone()).or_insert_with(|| v.clone());
-                        }
+                        merge_existing_keys(&mut item_map, existing);
                     }
                 }
                 map.insert("items".to_string(), Value::Object(item_map));
@@ -721,9 +880,7 @@ fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
                 if vals.type_name == "value" {
                     if let Some(existing) = map.get("additionalProperties").and_then(|v| v.as_object())
                     {
-                        for (k, v) in existing {
-                            val_map.entry(k.clone()).or_insert_with(|| v.clone());
-                        }
+                        merge_existing_keys(&mut val_map, existing);
                     }
                 }
                 map.insert("additionalProperties".to_string(), Value::Object(val_map));
@@ -744,13 +901,19 @@ fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
             map.insert("pattern".to_string(), json!(patterns[0]));
         } else if patterns.len() > 1 {
             let all_of: Vec<Value> = patterns.into_iter().map(|p| json!({ "pattern": p })).collect();
-            map.insert("allOf".to_string(), Value::Array(all_of));
+            match map.get_mut("allOf") {
+                Some(Value::Array(existing)) => existing.extend(all_of),
+                _ => {
+                    map.insert("allOf".to_string(), Value::Array(all_of));
+                }
+            }
         }
         if !rules_meta.is_empty() {
             map.insert("x-pactum-rules".to_string(), Value::Array(rules_meta));
         }
     }
 
+    annotate(&mut schema, field.doc.as_deref(), field.deprecated);
     schema
 }
 
@@ -801,6 +964,20 @@ fn apply_invariant(
         "uuid" => {
             map.insert("format".to_string(), json!("uuid"));
         }
+        "ipv4" => {
+            map.insert("format".to_string(), json!("ipv4"));
+        }
+        "ipv6" => {
+            map.insert("format".to_string(), json!("ipv6"));
+        }
+        "ip" => {
+            insert_any_of(map, json!([{ "format": "ipv4" }, { "format": "ipv6" }]));
+        }
+        "hostname" => {
+            map.insert("format".to_string(), json!("hostname"));
+        }
+        "semver" => patterns.push(SEMVER_PATTERN.to_string()),
+        "hex" => patterns.push("^[0-9a-fA-F]+$".to_string()),
         "url" => {
             map.insert("format".to_string(), json!("uri"));
             patterns.push("^https?://".to_string());
@@ -889,7 +1066,7 @@ fn apply_invariant(
                         Value::Object(b_map)
                     })
                     .collect();
-                map.insert("anyOf".to_string(), Value::Array(any_of));
+                insert_any_of(map, Value::Array(any_of));
             }
         }
         "not" => {
@@ -942,6 +1119,8 @@ fn apply_invariant(
     }
 }
 
+const SEMVER_PATTERN: &str = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$";
+
 #[derive(Deserialize)]
 struct MiniInv {
     code: String,
@@ -949,10 +1128,78 @@ struct MiniInv {
     detail: String,
 }
 
+fn strip_generic<'a>(ty: &'a str, names: &[&str]) -> Option<&'a str> {
+    let ty = ty.trim().trim_start_matches("::");
+    for name in names {
+        if let Some(rest) = ty.strip_prefix(name) {
+            if let Some(inner) = rest.strip_prefix('<').and_then(|s| s.strip_suffix('>')) {
+                return Some(inner.trim());
+            }
+        }
+    }
+    None
+}
+
+fn split_top_level_comma(s: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut start = 0;
+    for (i, ch) in s.char_indices() {
+        match ch {
+            '<' | '(' | '[' => depth += 1,
+            '>' | ')' | ']' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(s[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(s[start..].trim());
+    parts
+}
+
+const OPTION_NAMES: &[&str] = &["Option", "std::option::Option", "core::option::Option"];
+const BOX_NAMES: &[&str] = &[
+    "Box",
+    "std::boxed::Box",
+    "alloc::boxed::Box",
+    "Arc",
+    "std::sync::Arc",
+    "alloc::sync::Arc",
+    "Rc",
+    "std::rc::Rc",
+    "alloc::rc::Rc",
+];
+const VEC_NAMES: &[&str] = &[
+    "Vec",
+    "std::vec::Vec",
+    "alloc::vec::Vec",
+    "VecDeque",
+    "std::collections::VecDeque",
+    "alloc::collections::VecDeque",
+];
+const SET_NAMES: &[&str] = &[
+    "HashSet",
+    "std::collections::HashSet",
+    "BTreeSet",
+    "std::collections::BTreeSet",
+    "alloc::collections::BTreeSet",
+    "IndexSet",
+    "indexmap::IndexSet",
+];
+const MAP_NAMES: &[&str] = &[
+    "HashMap",
+    "std::collections::HashMap",
+    "BTreeMap",
+    "std::collections::BTreeMap",
+    "alloc::collections::BTreeMap",
+    "IndexMap",
+    "indexmap::IndexMap",
+];
+
 fn unwrap_option(ty: &str) -> &str {
-    ty.strip_prefix("Option<")
-        .and_then(|s| s.strip_suffix('>'))
-        .unwrap_or(ty)
+    strip_generic(ty, OPTION_NAMES).unwrap_or(ty)
 }
 
 fn type_to_base_schema(ty: &str, ref_prefix: &str) -> Value {
@@ -964,21 +1211,33 @@ fn type_to_base_schema(ty: &str, ref_prefix: &str) -> Value {
         | "u128" | "usize" => json!({ "type": "integer" }),
         "item" | "value" => json!({}),
         _ => {
-            if let Some(inner) = ty.strip_prefix("Vec<").and_then(|s| s.strip_suffix('>')) {
+            if let Some(inner) = strip_generic(ty, OPTION_NAMES) {
+                return json!({
+                    "anyOf": [type_to_base_schema(inner, ref_prefix), { "type": "null" }]
+                });
+            }
+            if let Some(inner) = strip_generic(ty, BOX_NAMES) {
+                return type_to_base_schema(inner, ref_prefix);
+            }
+            if let Some(inner) = strip_generic(ty, VEC_NAMES) {
                 return json!({
                     "type": "array",
                     "items": type_to_base_schema(inner, ref_prefix)
                 });
             }
-            if let Some(inner) = ty
-                .strip_prefix("BTreeMap<")
-                .or_else(|| ty.strip_prefix("HashMap<"))
-                .and_then(|s| s.strip_suffix('>'))
-            {
-                if let Some((_k, v)) = inner.split_once(',') {
+            if let Some(inner) = strip_generic(ty, SET_NAMES) {
+                return json!({
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": type_to_base_schema(inner, ref_prefix)
+                });
+            }
+            if let Some(inner) = strip_generic(ty, MAP_NAMES) {
+                let parts = split_top_level_comma(inner);
+                if parts.len() >= 2 {
                     return json!({
                         "type": "object",
-                        "additionalProperties": type_to_base_schema(v.trim(), ref_prefix)
+                        "additionalProperties": type_to_base_schema(parts[1], ref_prefix)
                     });
                 }
             }
@@ -1016,6 +1275,34 @@ fn regex_escape(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn any_of_collisions_are_conjoined_not_clobbered() {
+        let mut map = Map::new();
+        insert_any_of(&mut map, json!([{ "type": "string" }, { "type": "null" }]));
+        insert_any_of(&mut map, json!([{ "format": "ipv4" }, { "format": "ipv6" }]));
+        let all_of = map["allOf"].as_array().unwrap();
+        assert_eq!(all_of.len(), 2);
+        assert!(map.get("anyOf").is_none());
+
+        let mut target = Map::new();
+        target.insert("anyOf".into(), json!([{ "format": "ipv4" }]));
+        let mut existing = Map::new();
+        existing.insert("anyOf".into(), json!([{ "type": "string" }, { "type": "null" }]));
+        existing.insert("type".into(), json!("string"));
+        merge_existing_keys(&mut target, &existing);
+        assert_eq!(target["type"], "string");
+        assert_eq!(target["allOf"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn generic_parsing_handles_leading_colons_and_extra_map_args() {
+        let schema = type_to_base_schema("::std::collections::HashMap<String, Vec<i32>, RandomState>", "#/$defs/");
+        assert_eq!(schema["additionalProperties"]["type"], "array");
+        assert_eq!(unwrap_option("::core::option::Option<String>"), "String");
+        let dq = type_to_base_schema("alloc::collections::VecDeque<u8>", "#/$defs/");
+        assert_eq!(dq["type"], "array");
+    }
+
     use pactum_annotations::DescribeModel;
     use pactum_annotations::Model;
 

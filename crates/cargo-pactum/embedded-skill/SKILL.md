@@ -2,10 +2,10 @@
 name: pactum
 description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, standardizing or migrating existing shared Rust cores (rust-domain, hand-rolled UniFFI, NAPI-RS, wasm-bindgen, or serde DTO crates), adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
 license: Apache-2.0
-compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.4"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
+compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.5"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
 metadata:
-  version: "0.4.3"
-  verified-on: "2026-11-29"
+  version: "0.5.0"
+  verified-on: "2026-11-30"
 ---
 
 # Pactum contracts & shared business logic
@@ -28,7 +28,7 @@ Rust owns the values that cross the wire, the invariants on those values, and **
 Install the CLI once: `cargo install cargo-pactum` (installs both `cargo pactum` and `pactum`).
 
 - **Greenfield or existing non-Rust repo (Python, Go, Node, .NET, React, mobile):**
-  `cargo pactum init my-app [--with-logic] [--targets wasm,node]` creates a workspace `Cargo.toml`, `contract/` (`cdylib`/`staticlib`/`rlib` + feature-gated `uniffi`), starter `src/logic.rs`, round-trip test, and installs this skill.
+  `cargo pactum init my-app [--with-logic] [--targets wasm,node]` creates a workspace `Cargo.toml`, `contract/` (`cdylib`/`staticlib`/`rlib` + feature-gated `uniffi`), starter `src/logic.rs`, round-trip test, a `pactum.toml` with one `[[target]]` per requested target (when `--targets` is set), and installs this skill.
 - **Existing Rust workspace or single crate:**
   `cargo pactum init my-app` inside the repo root creates `crates/my-app-contract` (plus `*-logic` with `--with-logic`) and wires it into `[workspace].members` without clobbering existing crates.
 - **Existing shared Rust core (`rust-domain`, hand-rolled UniFFI / NAPI-RS / `wasm-bindgen`):**
@@ -40,7 +40,7 @@ See [references/setup-and-adoption.md](references/setup-and-adoption.md) for man
 
 Use `cargo pactum add` or edit `src/lib.rs` / `src/logic.rs` directly:
 
-- **HTTP operation:** `cargo pactum add operation create_item --method POST --path "/api/items" --body CreateItemBody --response ItemView --status 201` -> bind host route from `Endpoint::CreateItem` / `route_of(Endpoint.CREATE_ITEM)`.
+- **HTTP operation:** `cargo pactum add operation create_item --method POST --path "/api/items" --body CreateItemBody --response ItemView --status 201 [--params <T>] [--query <T>] [--headers <T>] [--errors 404,409]` -> bind host route from `Endpoint::CreateItem` / `route_of(Endpoint.CREATE_ITEM)`. Document operations with leading `///` comments (and `#[deprecated]` / `#[pactum(deprecated)]`) inside `contract! { operations: [...] }`.
 - **WebSocket command:** `cargo pactum add command SendPing --reply PongView` -> add `#[serde(rename_all = "camelCase")]` on struct variants so field wire keys match schemas.
 - **Model / field:** `cargo pactum add model ItemView --fields "id:String,title:String"` -> for non-breaking evolution on existing payloads, add `Option<T>` with `#[serde(default)]`.
 - **Rule or pure logic:** `cargo pactum add rule slug_label` / `cargo pactum add logic quote_total` / `cargo pactum add logic validate_draft`.

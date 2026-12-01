@@ -856,6 +856,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -1125,6 +1127,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_kanban_contract_fn_func_contract_operations_host(ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_kanban_contract_fn_func_contract_typescript_host(ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -2048,6 +2061,17 @@ static class _UniFFILib {
     [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_kanban_contract_checksum_func_contract_typescript_host(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("kanban_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("kanban_contract", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_kanban_contract_checksum_func_format_path(
     );
 
@@ -2279,6 +2303,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_operations_host();
             if (checksum != 62098) {
                 throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_operations_host` checksum `62098`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_kanban_contract_checksum_func_contract_typescript_host();
+            if (checksum != 57295) {
+                throw new UniffiContractChecksumException($"uniffi.kanban_contract: uniffi bindings expected function `uniffi_kanban_contract_checksum_func_contract_typescript_host` checksum `57295`, library returned `{checksum}`");
             }
         }
         {
@@ -2699,6 +2729,8 @@ class FfiConverterTypeOkView: FfiConverterRustBuffer<OkView> {
 internal record PactumCommandSpec (
     string Name, 
     string Reply, 
+    string? Doc, 
+    bool Deprecated, 
     PactumFieldSchema[] Fields, 
     PactumInvariantSpec[] Invariants
 ) {
@@ -2711,6 +2743,8 @@ class FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCommandSpe
         return new PactumCommandSpec(
             Name: FfiConverterString.INSTANCE.Read(stream),
             Reply: FfiConverterString.INSTANCE.Read(stream),
+            Doc: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Deprecated: FfiConverterBoolean.INSTANCE.Read(stream),
             Fields: FfiConverterSequenceTypePactumFieldSchema.INSTANCE.Read(stream),
             Invariants: FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Read(stream)
         );
@@ -2720,6 +2754,8 @@ class FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCommandSpe
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Name)
             + FfiConverterString.INSTANCE.AllocationSize(value.Reply)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Doc)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Deprecated)
             + FfiConverterSequenceTypePactumFieldSchema.INSTANCE.AllocationSize(value.Fields)
             + FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.AllocationSize(value.Invariants);
     }
@@ -2727,6 +2763,8 @@ class FfiConverterTypePactumCommandSpec: FfiConverterRustBuffer<PactumCommandSpe
     public override void Write(PactumCommandSpec value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Name, stream);
             FfiConverterString.INSTANCE.Write(value.Reply, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Doc, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Deprecated, stream);
             FfiConverterSequenceTypePactumFieldSchema.INSTANCE.Write(value.Fields, stream);
             FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Write(value.Invariants, stream);
     }
@@ -2741,6 +2779,9 @@ internal record PactumFieldSchema (
     string Name, 
     string TypeName, 
     bool Optional, 
+    string? Doc, 
+    bool Deprecated, 
+    bool Flatten, 
     string[] Normalizers, 
     PactumInvariantSpec[] Invariants
 ) {
@@ -2754,6 +2795,9 @@ class FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFieldSchem
             Name: FfiConverterString.INSTANCE.Read(stream),
             TypeName: FfiConverterString.INSTANCE.Read(stream),
             Optional: FfiConverterBoolean.INSTANCE.Read(stream),
+            Doc: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Deprecated: FfiConverterBoolean.INSTANCE.Read(stream),
+            Flatten: FfiConverterBoolean.INSTANCE.Read(stream),
             Normalizers: FfiConverterSequenceString.INSTANCE.Read(stream),
             Invariants: FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Read(stream)
         );
@@ -2764,6 +2808,9 @@ class FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFieldSchem
             + FfiConverterString.INSTANCE.AllocationSize(value.Name)
             + FfiConverterString.INSTANCE.AllocationSize(value.TypeName)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Optional)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Doc)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Deprecated)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Flatten)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Normalizers)
             + FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.AllocationSize(value.Invariants);
     }
@@ -2772,6 +2819,9 @@ class FfiConverterTypePactumFieldSchema: FfiConverterRustBuffer<PactumFieldSchem
             FfiConverterString.INSTANCE.Write(value.Name, stream);
             FfiConverterString.INSTANCE.Write(value.TypeName, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Optional, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Doc, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Deprecated, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Flatten, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.Normalizers, stream);
             FfiConverterSequenceTypePactumInvariantSpec.INSTANCE.Write(value.Invariants, stream);
     }
@@ -2786,7 +2836,8 @@ internal record PactumInvariantSpec (
     string Code, 
     string? Field, 
     string Kind, 
-    string Detail
+    string Detail, 
+    string? Scope
 ) {
 }
 
@@ -2798,7 +2849,8 @@ class FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<PactumInvarian
             Code: FfiConverterString.INSTANCE.Read(stream),
             Field: FfiConverterOptionalString.INSTANCE.Read(stream),
             Kind: FfiConverterString.INSTANCE.Read(stream),
-            Detail: FfiConverterString.INSTANCE.Read(stream)
+            Detail: FfiConverterString.INSTANCE.Read(stream),
+            Scope: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -2807,7 +2859,8 @@ class FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<PactumInvarian
             + FfiConverterString.INSTANCE.AllocationSize(value.Code)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Field)
             + FfiConverterString.INSTANCE.AllocationSize(value.Kind)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Detail);
+            + FfiConverterString.INSTANCE.AllocationSize(value.Detail)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Scope);
     }
 
     public override void Write(PactumInvariantSpec value, BigEndianStream stream) {
@@ -2815,6 +2868,7 @@ class FfiConverterTypePactumInvariantSpec: FfiConverterRustBuffer<PactumInvarian
             FfiConverterOptionalString.INSTANCE.Write(value.Field, stream);
             FfiConverterString.INSTANCE.Write(value.Kind, stream);
             FfiConverterString.INSTANCE.Write(value.Detail, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Scope, stream);
     }
 }
 
@@ -2866,7 +2920,13 @@ internal record PactumOperationSpec (
     string Response, 
     string? Method, 
     string? Path, 
-    ushort? Status
+    ushort? Status, 
+    string? PathParams, 
+    string? Query, 
+    string? Headers, 
+    ushort[] Errors, 
+    string? Doc, 
+    bool Deprecated
 ) {
 }
 
@@ -2880,7 +2940,13 @@ class FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<PactumOperatio
             Response: FfiConverterString.INSTANCE.Read(stream),
             Method: FfiConverterOptionalString.INSTANCE.Read(stream),
             Path: FfiConverterOptionalString.INSTANCE.Read(stream),
-            Status: FfiConverterOptionalUInt16.INSTANCE.Read(stream)
+            Status: FfiConverterOptionalUInt16.INSTANCE.Read(stream),
+            PathParams: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Query: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Headers: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Errors: FfiConverterSequenceUInt16.INSTANCE.Read(stream),
+            Doc: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Deprecated: FfiConverterBoolean.INSTANCE.Read(stream)
         );
     }
 
@@ -2891,7 +2957,13 @@ class FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<PactumOperatio
             + FfiConverterString.INSTANCE.AllocationSize(value.Response)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Method)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Path)
-            + FfiConverterOptionalUInt16.INSTANCE.AllocationSize(value.Status);
+            + FfiConverterOptionalUInt16.INSTANCE.AllocationSize(value.Status)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PathParams)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Query)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Headers)
+            + FfiConverterSequenceUInt16.INSTANCE.AllocationSize(value.Errors)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Doc)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Deprecated);
     }
 
     public override void Write(PactumOperationSpec value, BigEndianStream stream) {
@@ -2901,6 +2973,12 @@ class FfiConverterTypePactumOperationSpec: FfiConverterRustBuffer<PactumOperatio
             FfiConverterOptionalString.INSTANCE.Write(value.Method, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Path, stream);
             FfiConverterOptionalUInt16.INSTANCE.Write(value.Status, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.PathParams, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Query, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Headers, stream);
+            FfiConverterSequenceUInt16.INSTANCE.Write(value.Errors, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Doc, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Deprecated, stream);
     }
 }
 
@@ -3394,6 +3472,25 @@ internal class PactumBindException: UniffiException {
         }
     }
     
+    
+    public class Host : PactumBindException {
+        // Members
+        public string @code;
+        public string @reason;
+
+        // Constructor
+        public Host(
+                string @code, 
+                string @reason) : base(
+                "@code" + "=" + @code+ ", " +
+                "@reason" + "=" + @reason) {
+
+            this.@code = @code;
+
+            this.@reason = @reason;
+        }
+    }
+    
 
     
 }
@@ -3417,6 +3514,10 @@ class FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBindExcepti
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterSequenceTypePactumIssue.INSTANCE.Read(stream));
+            case 4:
+                return new PactumBindException.Host(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypePactumBindError.Read()", value));
         }
@@ -3440,6 +3541,11 @@ class FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBindExcepti
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@code)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.@reason)
                     + FfiConverterSequenceTypePactumIssue.INSTANCE.AllocationSize(variant_value.@issues);
+
+            case PactumBindException.Host variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.@code)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.@reason);
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypePactumBindError.AllocationSize()", value));
         }
@@ -3462,6 +3568,11 @@ class FfiConverterTypePactumBindError : FfiConverterRustBuffer<PactumBindExcepti
                 FfiConverterString.INSTANCE.Write(variant_value.@code, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.@reason, stream);
                 FfiConverterSequenceTypePactumIssue.INSTANCE.Write(variant_value.@issues, stream);
+                break;
+            case PactumBindException.Host variant_value:
+                stream.WriteInt(4);
+                FfiConverterString.INSTANCE.Write(variant_value.@code, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.@reason, stream);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypePactumBindError.Write()", value));
@@ -3668,6 +3779,52 @@ class FfiConverterOptionalString: FfiConverterRustBuffer<string?> {
             stream.WriteByte(1);
             FfiConverterString.INSTANCE.Write((string)value, stream);
         }
+    }
+}
+
+
+
+
+class FfiConverterSequenceUInt16: FfiConverterRustBuffer<ushort[]> {
+    public static FfiConverterSequenceUInt16 INSTANCE = new FfiConverterSequenceUInt16();
+
+    public override ushort[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ushort[length];
+        var readFn = FfiConverterUInt16.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ushort[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterUInt16.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ushort[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterUInt16.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
     }
 }
 
@@ -4250,6 +4407,15 @@ internal static class KanbanContractMethods {
         return FfiConverterSequenceTypePactumOperationSpec.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_kanban_contract_fn_func_contract_operations_host( ref _status)
+));
+    }
+
+
+    /// <exception cref="PactumBindException"></exception>
+    public static string ContractTypescriptHost() {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypePactumBindError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_kanban_contract_fn_func_contract_typescript_host( ref _status)
 ));
     }
 

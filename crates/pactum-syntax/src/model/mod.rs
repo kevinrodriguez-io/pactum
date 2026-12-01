@@ -37,6 +37,7 @@ pub(crate) struct PactumContainerOpts {
     pub unscoped_resolver: Option<Vec<syn::TypeParamBound>>,
     pub scopes: Vec<ScopeConfig>,
     pub ts_type: Option<String>,
+    pub deprecated: bool,
 }
 
 #[derive(Clone)]
@@ -108,17 +109,52 @@ pub(crate) struct SerdeAttrs {
     pub content: Option<String>,
     pub untagged: bool,
     pub skip_serializing_if: bool,
+    pub default: bool,
+    pub flatten: bool,
 }
 
 #[derive(Clone)]
 pub(crate) struct FieldInfo {
     pub ident: Option<Ident>,
+    pub tuple_index: Option<usize>,
     pub wire_name: String,
     pub ty: Type,
     pub skip_serializing_if: bool,
+    pub has_default: bool,
+    pub flatten: bool,
+    pub doc: Option<String>,
+    pub deprecated: bool,
     pub ts_type: Option<String>,
     pub norms: Vec<Norm>,
     pub checks: Vec<Check>,
+}
+
+impl FieldInfo {
+    /// `self.field` / `self.0` accessor for struct fields (None for enum bindings).
+    pub(crate) fn member_access(&self) -> Option<TokenStream> {
+        if let Some(ident) = &self.ident {
+            Some(quote! { self.#ident })
+        } else {
+            self.tuple_index.map(|i| {
+                let idx = syn::Index::from(i);
+                quote! { self.#idx }
+            })
+        }
+    }
+
+    /// Field name used when reporting validation issues. Flattened fields and
+    /// newtype payloads report issues at the parent level.
+    pub(crate) fn issue_name(&self) -> &str {
+        if self.flatten {
+            ""
+        } else {
+            &self.wire_name
+        }
+    }
+
+    pub(crate) fn schema_optional(&self) -> bool {
+        parse::is_option(&self.ty) || self.skip_serializing_if || self.has_default
+    }
 }
 
 #[derive(Clone)]
@@ -151,6 +187,12 @@ pub(crate) enum Check {
     Uuid,
     Url { require_https: bool },
     Slug,
+    Ipv4,
+    Ipv6,
+    Ip,
+    Hostname,
+    Semver,
+    Hex,
     Charset(String),
     Number {
         min: Option<f64>,
@@ -377,6 +419,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                 &constraints,
                 &scope_feats,
                 opts.ts_type.as_deref(),
+                parse::extract_doc(&input.attrs).as_deref(),
+                opts.deprecated || parse::is_deprecated(&input.attrs),
                 &krate,
             )?;
 
@@ -585,6 +629,9 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                 if reply.is_some() {
                     is_command_enum = true;
                 }
+                let v_doc_expr =
+                    schema::opt_str_tokens(parse::extract_doc(&variant.attrs).as_deref());
+                let v_dep = parse::is_deprecated(&variant.attrs);
 
                 match cv.kind {
                     VariantFieldsKind::Unit => {
@@ -596,6 +643,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             command_specs.push(quote! {
                                 #krate::CommandSpec {
                                     name: #wire_vname.to_string(),
+                                    doc: #v_doc_expr,
+                                    deprecated: #v_dep,
                                     reply: #reply_name.to_string(),
                                     fields: ::std::vec::Vec::new(),
                                     invariants: {
@@ -609,6 +658,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             variant_schemas.push(quote! {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
+                                    doc: #v_doc_expr,
+                                    deprecated: #v_dep,
                                     fields: ::std::vec::Vec::new(),
                                     tuple: false,
                                     invariants: {
@@ -639,6 +690,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             command_specs.push(quote! {
                                 #krate::CommandSpec {
                                     name: #wire_vname.to_string(),
+                                    doc: #v_doc_expr,
+                                    deprecated: #v_dep,
                                     reply: #reply_name.to_string(),
                                     fields: vec![#(#field_schemas),*],
                                     invariants: {
@@ -652,6 +705,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             variant_schemas.push(quote! {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
+                                    doc: #v_doc_expr,
+                                    deprecated: #v_dep,
                                     fields: vec![#(#field_schemas),*],
                                     tuple: false,
                                     invariants: {
@@ -681,6 +736,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             command_specs.push(quote! {
                                 #krate::CommandSpec {
                                     name: #wire_vname.to_string(),
+                                    doc: #v_doc_expr,
+                                    deprecated: #v_dep,
                                     reply: #reply_name.to_string(),
                                     fields: vec![#(#field_schemas),*],
                                     invariants: {
@@ -694,6 +751,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             variant_schemas.push(quote! {
                                 #krate::VariantSchema {
                                     name: #wire_vname.to_string(),
+                                    doc: #v_doc_expr,
+                                    deprecated: #v_dep,
                                     fields: vec![#(#field_schemas),*],
                                     tuple: true,
                                     invariants: {
@@ -835,6 +894,9 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                 None => quote! { ::core::option::Option::None },
             };
             let untagged_lit = container_serde.untagged;
+            let model_doc_expr =
+                schema::opt_str_tokens(parse::extract_doc(&input.attrs).as_deref());
+            let model_dep = opts.deprecated || parse::is_deprecated(&input.attrs);
             let ts_type_expr = match &opts.ts_type {
                 Some(t) => quote! { ::core::option::Option::Some(#t.to_string()) },
                 None => quote! { ::core::option::Option::None },
@@ -850,6 +912,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                         __schema.content = #content_expr;
                         __schema.untagged = #untagged_lit;
                         __schema.ts_type = #ts_type_expr;
+                        __schema.doc = #model_doc_expr;
+                        __schema.deprecated = #model_dep;
                         let mut __inv: ::std::vec::Vec<#krate::InvariantSpec> = ::std::vec::Vec::new();
                         #(#enum_constraint_specs)*
                         __schema.invariants.extend(__inv);
@@ -872,6 +936,8 @@ pub fn expand(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
                             content: #content_expr,
                             untagged: #untagged_lit,
                             ts_type: #ts_type_expr,
+                            doc: #model_doc_expr,
+                            deprecated: #model_dep,
                             fields: ::std::vec::Vec::new(),
                             invariants: __inv,
                             variants: __variants,

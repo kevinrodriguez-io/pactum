@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use pactum_annotations::{CommandSpec, ModelSchema};
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// Whole-contract discovery surface a host framework can walk at startup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContractCatalog {
@@ -33,6 +37,10 @@ pub struct OperationSpec {
     pub headers: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub errors: Vec<u16>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub doc: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub deprecated: bool,
 }
 
 /// Compile-time HTTP route metadata emitted for `operations` with `@ METHOD "/path"`.
@@ -67,6 +75,8 @@ impl OperationSpec {
             query: None,
             headers: None,
             errors: Vec::new(),
+            doc: None,
+            deprecated: false,
         }
     }
 
@@ -99,6 +109,16 @@ impl OperationSpec {
 
     pub fn with_errors(mut self, errors: Vec<u16>) -> Self {
         self.errors = errors;
+        self
+    }
+
+    pub fn with_doc(mut self, doc: impl Into<String>) -> Self {
+        self.doc = Some(doc.into());
+        self
+    }
+
+    pub fn with_deprecated(mut self, deprecated: bool) -> Self {
+        self.deprecated = deprecated;
         self
     }
 }

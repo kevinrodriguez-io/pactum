@@ -276,4 +276,31 @@ mod tests {
             "got: {err}"
         );
     }
+
+    fn expand_ok(attr: TokenStream, item: TokenStream) -> String {
+        let parsed_item: Item = syn::parse2(item).expect("valid Item");
+        expand(attr, parsed_item)
+            .expect("expected #[pactum::export] to succeed")
+            .to_string()
+    }
+
+    #[test]
+    fn newtype_struct_uses_custom_newtype_instead_of_record_derive() {
+        let out = expand_ok(
+            quote! {},
+            quote! { pub struct HostId(pub String); },
+        );
+        assert!(out.contains("custom_newtype"), "got: {out}");
+        assert!(!out.contains("uniffi :: Record"), "got: {out}");
+    }
+
+    #[test]
+    fn named_struct_still_derives_uniffi_record() {
+        let out = expand_ok(
+            quote! {},
+            quote! { pub struct Named { pub name: String } },
+        );
+        assert!(out.contains("uniffi :: Record"), "got: {out}");
+        assert!(!out.contains("custom_newtype"), "got: {out}");
+    }
 }

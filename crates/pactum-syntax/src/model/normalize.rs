@@ -8,9 +8,11 @@ use super::{companion_path, Check, FieldInfo, Norm};
 pub(crate) fn normalize_fields(fields: &[FieldInfo], krate: &Path) -> TokenStream {
     let mut stmts = Vec::new();
     for field in fields {
-        let Some(ident) = &field.ident else { continue };
+        let Some(access) = field.member_access() else {
+            continue;
+        };
         stmts.push(normalize_value(
-            quote! { self.#ident },
+            access,
             is_option(&field.ty),
             &field.norms,
             &field.checks,

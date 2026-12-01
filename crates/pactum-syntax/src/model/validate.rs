@@ -13,10 +13,12 @@ pub(crate) fn validate_fields_for_scope(
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for field in fields {
-        let Some(ident) = &field.ident else { continue };
+        let Some(access) = field.member_access() else {
+            continue;
+        };
         stmts.push(validate_value_for_scope(
-            quote! { self.#ident },
-            &field.wire_name,
+            access,
+            field.issue_name(),
             is_option(&field.ty),
             &field.checks,
             Some(quote! { self }),
@@ -42,7 +44,7 @@ pub(crate) fn validate_binding_fields_for_scope(
     for (field, ident) in fields.iter().zip(idents) {
         stmts.push(validate_value_for_scope(
             quote! { #ident },
-            &field.wire_name,
+            field.issue_name(),
             is_option(&field.ty),
             &field.checks,
             None,
@@ -258,6 +260,30 @@ fn check_tokens_with_scope(
             let __r = #krate::check_slug(#field_expr, #access);
             #push
         },
+        Check::Ipv4 => quote! {
+            let __r = #krate::check_ipv4(#field_expr, #access);
+            #push
+        },
+        Check::Ipv6 => quote! {
+            let __r = #krate::check_ipv6(#field_expr, #access);
+            #push
+        },
+        Check::Ip => quote! {
+            let __r = #krate::check_ip(#field_expr, #access);
+            #push
+        },
+        Check::Hostname => quote! {
+            let __r = #krate::check_hostname(#field_expr, #access);
+            #push
+        },
+        Check::Semver => quote! {
+            let __r = #krate::check_semver(#field_expr, #access);
+            #push
+        },
+        Check::Hex => quote! {
+            let __r = #krate::check_hex(#field_expr, #access);
+            #push
+        },
         Check::Charset(spec) => quote! {
             let __r = #krate::check_charset(#field_expr, #access, #spec);
             #push
@@ -364,7 +390,12 @@ fn check_tokens_with_scope(
             }
             quote! {
                 for (__k, _) in (#access).iter() {
-                    let __key_field = ::std::format!("{}.{__k}", #field_expr);
+                    let __prefix: &str = #field_expr;
+                    let __key_field = if __prefix.is_empty() {
+                        ::std::format!("{__k}")
+                    } else {
+                        ::std::format!("{__prefix}.{__k}")
+                    };
                     #(#inner_stmts)*
                 }
             }
@@ -383,7 +414,12 @@ fn check_tokens_with_scope(
             }
             quote! {
                 for (__k, __v_item) in (#access).iter() {
-                    let __val_field = ::std::format!("{}.{__k}", #field_expr);
+                    let __prefix: &str = #field_expr;
+                    let __val_field = if __prefix.is_empty() {
+                        ::std::format!("{__k}")
+                    } else {
+                        ::std::format!("{__prefix}.{__k}")
+                    };
                     #(#inner_stmts)*
                 }
             }

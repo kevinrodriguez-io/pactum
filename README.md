@@ -105,7 +105,7 @@ my-app/
     └── tests/roundtrip.rs
 ```
 
-Pass `--targets wasm,node` if you also want a `bindings-node/` NAPI-RS addon crate (`pactum::setup_napi!()`).
+Pass `--targets wasm,node` if you also want a `bindings-node/` NAPI-RS addon crate (`pactum::setup_napi!()`). Whenever `--targets` is non-empty (`python`, `swift`, `kotlin`, `go`, `cs`, `node`, `wasm`), `init` also writes a ready-to-run `pactum.toml` with one `[[target]]` per requested target so `cargo pactum bindgen --all` works immediately.
 
 #### Option B — Existing Rust workspace or single-crate repo
 
@@ -135,6 +135,7 @@ See [docs/existing-rust-cores.md](docs/existing-rust-cores.md) for the step-by-s
 cargo pactum add rule handle
 cargo pactum add model BookingView --fields "id:i64,hostHandle:String"
 cargo pactum add operation create_booking --method POST --path "/api/bookings" --body CreateBookingBody --response BookingView --status 201
+cargo pactum add operation get_booking --method GET --path "/api/bookings/{id}" --response BookingView --params BookingParams --query BookingQuery --headers BookingHeaders --errors 404,409
 cargo pactum add command SendPing --reply OkView
 cargo pactum add logic quote_booking_cents
 cargo pactum add logic validate_booking_draft
@@ -169,7 +170,7 @@ edition = "2021"
 rust-version = "1.90"
 
 [dependencies]
-pactum = "0.4"
+pactum = "0.5"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -193,7 +194,7 @@ client = [] # Optional compile-time scope gate (`--features client`)
 
 [dependencies]
 async-trait = "0.1"
-pactum = "0.4"
+pactum = "0.5"
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
@@ -321,6 +322,13 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 
 > **Strict separation:** Validators (`email`, `phone`, `date(rfc3339)`, etc.) do not implicitly trim whitespace. Pair them with `#[norm(trim)]` (or `norm(trim)` in `define_rule!`) whenever leading/trailing whitespace should be stripped before validation.
 
+### Docs, Deprecation, Newtypes, `default` & `flatten`
+
+- **Rust docs become contract docs:** `///` comments on models, fields, enum variants, command variants, and `contract!` operations flow into `contract_catalog()` / IDL (`doc`), JSON Schema `description`, OpenAPI `summary` / `description` / parameter descriptions, Agent Tools `description`, and TypeScript JSDoc (`*/` is escaped). Operations take docs as leading `///` comments inside `operations: [ ... ]`.
+- **Deprecation:** `#[deprecated]` or `#[pactum(deprecated)]` on models, fields, variants, commands, and operations emits `deprecated: true` in JSON Schema / OpenAPI / Agent Tools and an `@deprecated` JSDoc tag. `cargo pactum diff` reports newly deprecated items as non-breaking.
+- **Newtypes:** single-field tuple structs (`struct HostId(#[norm(trim)] #[check(hostname)] String);`) derive `Model` like any other struct. They validate/normalize their payload, report issues at the parent field (`host`, `replicas[1]`), render as the inner JSON Schema type, and export as `export type HostId = string;` in TypeScript. IDL `kind` is `newtype`.
+- **`#[serde(default)]` / `#[serde(flatten)]`:** defaulted fields are optional in the IDL, JSON Schema `required`, and TypeScript (`retries?: number`). Flattened fields merge into the parent (`allOf` in JSON Schema, `{ ... } & Inner` in TypeScript), and nested validation issues use flat wire keys. List flattened inner models in `contract!`'s `models: [...]` so OpenAPI/Agent Tools can expand them. `cargo pactum diff` treats toggling `flatten` as breaking.
+
 ### Rules, Normalizers & Checks
 
 | Category | Syntax & Examples |
@@ -328,6 +336,7 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 | **Normalizers (`#[norm(...)]`)** | `trim`, `lowercase`, `uppercase`, `strip_whitespace`, `clamp(min = …, max = …)` (any int/float via `ClampNum`), `with = fn_or_closure` (`Fn(&mut T)`), `rule = path` |
 | **Strings & text shapes** | `string(min = 1, max = 32, unit = "chars" \| "bytes" \| "utf16")`, `non_empty`, `ascii`, `alphanumeric`, `digits`, `slug`, `charset("a-z0-9_-")`, `starts_with("x")`, `ends_with("y")`, `one_of("a", "b")` |
 | **Identifiers, web & phone** | `uuid`, `url`, `https_url`, `email`, `phone`, `phone(locale = "US")`, `phone(locale = self.country_code)` |
+| **Network, versions & encodings** | `ipv4`, `ipv6`, `ip`, `hostname` (RFC 1123), `semver` (strict SemVer 2.0.0), `hex` — zero-dependency, IO-free checks that map to JSON Schema / OpenAPI `format` or `pattern` |
 | **Numbers & booleans** | `number(min, max, gt, lt, multiple_of)`, `positive`, `non_negative`, `finite` (all signed/unsigned integer and float primitives), `bool(is_true)` |
 | **Dates & timestamps** | `date(ymd)` (`CivilDate`), `date(rfc3339)` (strict `Z` or `±HH:MM` offset), `timestamp_ms(after_now, before_now, min, max)` (checked against `ValidationContext`) |
 | **Collections & maps** | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested` |
@@ -590,10 +599,11 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 
 ```bash
 # Scaffold a contract workspace (or add to an existing Rust/polyglot repo) + agent skill
-cargo pactum init [name] [--with-logic] [--targets wasm,node]
+cargo pactum init [name] [--with-logic] [--targets wasm,node]   # also writes pactum.toml for the chosen targets
 
 # Add a model, operation, command, rule, or pure logic function
 cargo pactum add operation create_item --method POST --path "/api/items" --body CreateItemBody --response ItemView --status 201
+cargo pactum add operation get_item --method GET --path "/api/items/{id}" --response ItemView --params ItemParams --query ItemQuery --headers ItemHeaders --errors 404,409
 
 # Build & generate bindings (single target or all `[[target]]` entries in `pactum.toml`)
 cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <csv>] [--out <dir>] [--lib-out <dir>] [--no-format]
