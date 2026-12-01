@@ -32,8 +32,8 @@ homepage = "https://github.com/kevinrodriguez-io/pactum"
 pactum-syntax = { path = "crates/pactum-syntax", version = "0.4.0" }
 pactum-annotations-macros = { path = "crates/pactum-annotations-macros", version = "0.4.0" }
 pactum-annotations = { path = "crates/pactum-annotations", version = "0.4.0" }
-pactum-core = { path = "crates/pactum-core", version = "0.4.0" }
-pactum-macros = { path = "crates/pactum-macros", version = "0.4.0" }
+pactum-core = { path = "crates/pactum-core", version = "0.4.0", default-features = false }
+pactum-macros = { path = "crates/pactum-macros", version = "0.4.0", default-features = false }
 pactum = { path = "crates/pactum", version = "0.4.0" }
 
 serde = { version = "1.0", features = ["derive"] }

@@ -24,12 +24,14 @@ impl Format {
     }
 }
 
+#[allow(unused_variables)]
+#[cfg_attr(not(any(feature = "json", feature = "msgpack")), allow(unreachable_code))]
 fn serialize_framed<T: Serialize>(
     value: &T,
     format: Format,
     max_frame_bytes: usize,
 ) -> Result<Vec<u8>, Error> {
-    let bytes = match format {
+    let bytes: Vec<u8> = match format {
         #[cfg(feature = "msgpack")]
         Format::Binary => rmp_serde::to_vec_named(value).map_err(|err| Error::Codec {
             reason: err.to_string(),
@@ -64,6 +66,7 @@ fn serialize_framed<T: Serialize>(
     Ok(bytes)
 }
 
+#[allow(unused_variables)]
 fn deserialize_framed<T: DeserializeOwned>(
     bytes: &[u8],
     format: Format,

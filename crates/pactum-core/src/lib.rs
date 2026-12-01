@@ -35,4 +35,4 @@ pub use path::{
     format_segments, parse_path_template, render_owned_segments, render_segments, PathSegment,
     PathSegmentMeta, PathStyle,
 };
-pub use peek::peek_string_field;
+pub use peek::{peek_string_field, peek_string_field_bounded, DEFAULT_PEEK_MAX_BYTES};

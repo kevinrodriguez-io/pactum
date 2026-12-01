@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-test-and-lint:
+    name: Rust test, clippy, check & doc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test workspace
+        run: cargo test --workspace
+      - name: Test scoped features
+        run: cargo test -p todos-contract --features server,client
+      - name: Contract purity & skill spec check
+        run: cargo run -p cargo-pactum -- check
+      - name: Rustdoc
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc -p pactum -p pactum-core -p pactum-annotations -p pactum-syntax -p pactum-macros -p pactum-annotations-macros --no-deps
+
+  feature-isolation-wasm:
+    name: Feature isolation & WASM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Feature isolation checks
+        run: |
+          cargo check -p pactum-core --no-default-features
+          cargo check -p pactum-core --no-default-features --features json
+          cargo check -p pactum-core --no-default-features --features msgpack
+          cargo check -p pactum --no-default-features
+          cargo check -p pactum --no-default-features --features json
+          cargo check -p pactum --no-default-features --features msgpack
+          cargo test -p pactum --no-default-features --features json
+          cargo test -p pactum --no-default-features --features msgpack --test msgpack_only
+          if cargo tree -p pactum --no-default-features --features msgpack -e normal | grep -q "serde_json"; then
+            echo "error: msgpack-only pactum build unexpectedly depends on serde_json" >&2
+            exit 1
+          fi
+          if cargo tree -p pactum --no-default-features --features json -e normal | grep -q "rmp-serde"; then
+            echo "error: json-only pactum build unexpectedly depends on rmp-serde" >&2
+            exit 1
+          fi
+      - name: Check wasm32-unknown-unknown
+        run: |
+          cargo check -p pactum --target wasm32-unknown-unknown
+          cargo check -p todos-contract --features uniffi,client --target wasm32-unknown-unknown
+
+  msrv:
+    name: MSRV (1.90.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Check MSRV
+        run: cargo check -p pactum -p pactum-core -p pactum-annotations -p cargo-pactum
+
+  packaging-dry-run:
+    name: Packaging dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dry-run crate packaging
+        run: bash scripts/publish.sh --dry-run

@@ -68,21 +68,28 @@ fn days_in_month(year: i32, month: u32) -> u32 {
 
 /// Parse `YYYY-MM-DD`.
 pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldIssue> {
-    let parts: Vec<&str> = value.split('-').collect();
-    if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
+    let bytes = value.as_bytes();
+    if !value.is_ascii()
+        || bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes[0..4].iter().all(u8::is_ascii_digit)
+        || !bytes[5..7].iter().all(u8::is_ascii_digit)
+        || !bytes[8..10].iter().all(u8::is_ascii_digit)
+    {
         return Err(FieldIssue::new(
             field,
             "INVALID_DATE",
             "date must be YYYY-MM-DD",
         ));
     }
-    let year: i32 = parts[0]
+    let year: i32 = value[0..4]
         .parse()
         .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
-    let month: u32 = parts[1]
+    let month: u32 = value[5..7]
         .parse()
         .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
-    let day: u32 = parts[2]
+    let day: u32 = value[8..10]
         .parse()
         .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
     CivilDate::new(year, month, day).map_err(|mut err| {
@@ -93,8 +100,7 @@ pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldIssue> {
 
 /// RFC 3339 timestamp: `YYYY-MM-DDTHH:MM:SS` + optional `.frac` + `Z` or `±HH:MM`.
 pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldIssue> {
-    let value = value.trim();
-    if value.len() < 20 {
+    if !value.is_ascii() || value.len() < 20 {
         return Err(FieldIssue::new(
             field,
             "INVALID_DATE",
@@ -106,7 +112,10 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldIssue> {
         && bytes[7] == b'-'
         && (bytes[10] == b'T' || bytes[10] == b't')
         && bytes[13] == b':'
-        && bytes[16] == b':';
+        && bytes[16] == b':'
+        && bytes[11..13].iter().all(u8::is_ascii_digit)
+        && bytes[14..16].iter().all(u8::is_ascii_digit)
+        && bytes[17..19].iter().all(u8::is_ascii_digit);
     if !looks_like {
         return Err(FieldIssue::new(
             field,
@@ -153,7 +162,12 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldIssue> {
         return Ok(());
     }
     let tz_bytes = rest.as_bytes();
-    if tz_bytes.len() == 6 && (tz_bytes[0] == b'+' || tz_bytes[0] == b'-') && tz_bytes[3] == b':' {
+    if tz_bytes.len() == 6
+        && (tz_bytes[0] == b'+' || tz_bytes[0] == b'-')
+        && tz_bytes[3] == b':'
+        && tz_bytes[1..3].iter().all(u8::is_ascii_digit)
+        && tz_bytes[4..6].iter().all(u8::is_ascii_digit)
+    {
         let tz_h: u32 = rest[1..3].parse().map_err(|_| {
             FieldIssue::new(field, "INVALID_DATE", "timestamp offset is invalid")
         })?;
@@ -189,5 +203,15 @@ mod tests {
         assert!(check_rfc3339("when", "2024-01-02T03:04:05").is_err());
         assert!(check_rfc3339("when", "2024-01-02T03:04:05Zgarbage").is_err());
         assert!(check_rfc3339("when", "2024-01-02T03:04:05+25:00").is_err());
+    }
+
+    #[test]
+    fn rejects_non_ascii_signed_and_untrimmed_dates() {
+        assert!(check_rfc3339("when", "2024-01-02T03:04:🔥Z").is_err());
+        assert!(check_ymd("date", "+024-+1-+2").is_err());
+        assert!(check_rfc3339("when", "2024-01-02T+1:+2:+3Z").is_err());
+        assert!(check_rfc3339("when", "2024-01-02T03:04:05++1:00").is_err());
+        assert!(check_rfc3339("when", " 2024-01-02T03:04:05Z").is_err());
+        assert!(check_rfc3339("when", "2024-01-02T03:04:05Z ").is_err());
     }
 }

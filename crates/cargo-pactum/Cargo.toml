@@ -27,7 +27,7 @@ bindgen = ["dep:uniffi"]
 [dependencies]
 heck = { workspace = true }
 pactum-annotations = { workspace = true }
-pactum-core = { workspace = true }
+pactum-core = { workspace = true, features = ["json", "msgpack"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uniffi = { workspace = true, optional = true }

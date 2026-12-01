@@ -85,16 +85,14 @@ pub fn dial_plan(locale: &str) -> Option<&'static DialPlan> {
 
 /// Strict E.164: leading `+`, 7..=15 digits after the plus.
 pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldIssue> {
-    let value = value.trim();
-    if !value.starts_with('+') {
+    let Some(digits) = value.strip_prefix('+') else {
         return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
             "phone must be E.164 with a leading +",
         ));
-    }
-    let digits: String = value.chars().skip(1).filter(|ch| ch.is_ascii_digit()).collect();
-    if digits.len() != value.len() - 1 {
+    };
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
         return Err(FieldIssue::new(
             field,
             "INVALID_PHONE",
@@ -121,7 +119,7 @@ pub fn check_phone_locale(field: &str, value: &str, locale: &str) -> Result<(), 
             format!("unknown phone locale {locale}"),
         ));
     };
-    let digits: String = value.chars().skip(1).filter(|ch| ch.is_ascii_digit()).collect();
+    let digits = &value[1..];
     if !digits.starts_with(plan.country_code) {
         return Err(FieldIssue::new(
             field,
@@ -155,5 +153,11 @@ mod tests {
     #[test]
     fn rejects_short_e164() {
         assert!(check_phone_e164("phone", "+123").is_err());
+    }
+
+    #[test]
+    fn rejects_untrimmed_e164() {
+        assert!(check_phone_e164("phone", "+14155552671 ").is_err());
+        assert!(check_phone_e164("phone", " +14155552671").is_err());
     }
 }

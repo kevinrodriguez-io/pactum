@@ -14,7 +14,7 @@ categories = ["encoding", "data-structures", "web-programming"]
 [features]
 default = ["msgpack", "json"]
 msgpack = ["pactum-core/msgpack"]
-json = ["pactum-core/json"]
+json = ["pactum-core/json", "pactum-macros/json", "dep:serde_json"]
 
 [dependencies]
 async-trait = { workspace = true }
@@ -22,7 +22,7 @@ pactum-annotations = { workspace = true }
 pactum-core = { workspace = true }
 pactum-macros = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 rmp-serde = { workspace = true }
