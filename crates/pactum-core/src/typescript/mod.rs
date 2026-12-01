@@ -17,7 +17,7 @@ pub use types::{
 };
 
 /// Default runtime package imported by generated TypeScript clients.
-pub const DEFAULT_TS_RUNTIME_IMPORT: &str = "@pactum/client";
+pub const DEFAULT_TS_RUNTIME_IMPORT: &str = "pactum-client";
 
 const RESERVED_SHARED_CLIENT_EXPORTS: &[&str] = &["PactumFieldIssue", "PactumErrorBody"];
 
@@ -29,12 +29,12 @@ pub struct TypeScriptClientOptions {
     /// Optional module specifier (e.g. `"./types"`) to `import type { ... }` from instead of
     /// inlining all contract type declarations into the client file.
     pub types_import: Option<String>,
-    /// Optional runtime package specifier imported by generated clients (defaults to `"@pactum/client"`).
+    /// Optional runtime package specifier imported by generated clients (defaults to `"pactum-client"`).
     pub runtime_import: Option<String>,
 }
 
 /// Render a thin, transport-agnostic typed TypeScript client for routed HTTP operations and/or
-/// WebSocket commands and events in `catalog`, importing runtime helpers from `@pactum/client`
+/// WebSocket commands and events in `catalog`, importing runtime helpers from `pactum-client`
 /// and inlining all contract type declarations.
 pub fn render_typescript_client(catalog: &ContractCatalog) -> Result<String, Error> {
     render_typescript_client_with(catalog, &TypeScriptClientOptions::default())
@@ -43,7 +43,7 @@ pub fn render_typescript_client(catalog: &ContractCatalog) -> Result<String, Err
 /// Render a thin, transport-agnostic typed TypeScript client covering routed HTTP operations
 /// (`PactumTransport` + default `createFetchTransport` + `createClient`) and/or WebSocket
 /// commands & events (`PactumWsTransport` + default `createWebSocketTransport` + `createWsClient`),
-/// importing runtime helpers from `runtime_import` (default `"@pactum/client"`) and optionally
+/// importing runtime helpers from `runtime_import` (default `"pactum-client"`) and optionally
 /// importing contract types from `types_import`.
 pub fn render_typescript_client_with(
     catalog: &ContractCatalog,

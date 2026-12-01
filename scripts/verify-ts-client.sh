@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Typecheck, build, and test @pactum/client, then generate and verify real
+# Typecheck, build, and test pactum-client, then generate and verify real
 # workspace contract clients end-to-end against it.
 set -euo pipefail
 
@@ -31,7 +31,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== Typecheck, build & unit test @pactum/client ==="
+echo "=== Typecheck, build & unit test pactum-client ==="
 "$TSC" -p "$pkg_dir/tsconfig.json" --noEmit
 "$TSC" -p "$pkg_dir/tsconfig.build.json"
 node --test "$pkg_dir/test/http.test.mjs" "$pkg_dir/test/ws.test.mjs"
@@ -54,7 +54,7 @@ cargo_ts -p group-chat-contract --out "$gen_dir/group-chat-types.d.ts"
 cargo_ts -p group-chat-contract --client --types-import ./group-chat-types --out "$gen_dir/group-chat-split.ts"
 cargo_ts -p kanban-contract --client --out "$gen_dir/kanban-client.ts"
 
-echo "=== Strict typecheck generated clients against @pactum/client ==="
+echo "=== Strict typecheck generated clients against pactum-client ==="
 "$TSC" -p "$pkg_dir/test/tsconfig.e2e.json"
 
 echo "=== Emit & run Node.js end-to-end tests ==="

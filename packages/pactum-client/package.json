@@ -1,6 +1,6 @@
 {
-  "name": "@pactum/client",
-  "version": "0.6.0",
+  "name": "pactum-client",
+  "version": "0.6.1",
   "description": "Transport-agnostic TypeScript HTTP and WebSocket runtime for pactum contracts",
   "license": "Apache-2.0",
   "type": "module",

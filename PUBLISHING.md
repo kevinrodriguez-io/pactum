@@ -81,7 +81,7 @@ bash scripts/publish.sh --from cargo-pactum
 
 ---
 
-## 4. Publish `@pactum/client` to npm
+## 4. Publish `pactum-client` to npm
 
 Keep `packages/pactum-client/package.json` `"version"` aligned with `[workspace.package].version` in root `Cargo.toml`, then verify and publish:
 
@@ -89,5 +89,5 @@ Keep `packages/pactum-client/package.json` `"version"` aligned with `[workspace.
 cd packages/pactum-client
 npm install
 npm test
-npm publish --access public
+npm publish
 ```

@@ -4,7 +4,7 @@ import { createClient } from "../.e2e-dist/todos-e2e.js";
 import { createWsClient } from "../.e2e-dist/group-chat-e2e.js";
 
 describe("generated client end-to-end smoke", () => {
-  it("runs generated HTTP client against @pactum/client fetch transport and rejects path traversal", async () => {
+  it("runs generated HTTP client against pactum-client fetch transport and rejects path traversal", async () => {
     const api = createClient({
       baseUrl: "https://api.example.test",
       fetch: async (url) => {
@@ -20,7 +20,7 @@ describe("generated client end-to-end smoke", () => {
     );
   });
 
-  it("runs generated WS client against @pactum/client bindWsClient with tag-overwrite protection", async () => {
+  it("runs generated WS client against pactum-client bindWsClient with tag-overwrite protection", async () => {
     const sent = [];
     let onFrameCb;
     const ws = createWsClient({

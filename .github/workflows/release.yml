@@ -32,7 +32,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      - name: Resolve tag & verify workspace and @pactum/client versions
+      - name: Resolve tag & verify workspace and pactum-client versions
         id: meta
         env:
           INPUT_TAG: ${{ inputs.tag }}
@@ -60,7 +60,7 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Install @pactum/client devDependencies
+      - name: Install pactum-client devDependencies
         working-directory: packages/pactum-client
         run: npm install --no-audit --no-fund
 

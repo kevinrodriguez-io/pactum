@@ -129,11 +129,11 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
         "{client}"
     );
 
-    // Runtime imports/re-exports from @pactum/client & routes
+    // Runtime imports/re-exports from pactum-client & routes
     assert!(client.contains("import {\n  bindHttpClient,\n  bindWsClient,\n  type PactumClientOptions,"), "{client}");
-    assert!(client.contains("} from \"@pactum/client\";"), "{client}");
+    assert!(client.contains("} from \"pactum-client\";"), "{client}");
     assert!(
-        client.contains("export { createFetchTransport, PactumHttpError, createWebSocketTransport, PactumWsError } from \"@pactum/client\";"),
+        client.contains("export { createFetchTransport, PactumHttpError, createWebSocketTransport, PactumWsError } from \"pactum-client\";"),
         "{client}"
     );
     assert!(!client.contains("export class PactumHttpError"), "{client}");

@@ -13,7 +13,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "paths": {
-      "@pactum/client": ["../../../packages/pactum-client/src/index.ts"]
+      "pactum-client": ["../../../packages/pactum-client/src/index.ts"]
     }
   },
   "include": ["*.ts"]
