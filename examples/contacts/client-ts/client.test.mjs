@@ -32,7 +32,7 @@ await assert.rejects(
         tags: ["ok"],
       },
     }),
-  (err: unknown) => {
+  (err) => {
     if (!(err instanceof PactumHttpError)) return false;
     assert.equal(err.status, 422);
     assert.equal(err.code, "PLACEHOLDER_NAME");

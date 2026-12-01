@@ -8,6 +8,6 @@
   },
   "scripts": {
     "generate": "cargo run -q -p cargo-pactum -- ts -p contacts-contract --client --out client.generated.ts",
-    "test": "node client.test.ts"
+    "test": "node client.test.mjs"
   }
 }

@@ -145,7 +145,7 @@ if [ ! -e examples/contacts/client-ts/node_modules/@pactum/client ]; then
   ln -s "$root/packages/pactum-client" examples/contacts/client-ts/node_modules/@pactum/client
   created_ts_link=true
 fi
-CONTACTS_URL=http://127.0.0.1:3195 node examples/contacts/client-ts/client.test.ts
+CONTACTS_URL=http://127.0.0.1:3195 node examples/contacts/client-ts/client.test.mjs
 if [ "$created_ts_link" = "true" ]; then
   rm -rf examples/contacts/client-ts/node_modules
 fi
