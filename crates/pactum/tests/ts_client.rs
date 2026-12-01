@@ -129,22 +129,22 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
         "{client}"
     );
 
-    // Runtime helpers, transport abstraction & routes
-    assert!(client.contains("export class PactumHttpError"), "{client}");
-    assert!(client.contains("export type PactumTransport<RequestOptions = PactumRequestOptions> = ("), "{client}");
-    assert!(client.contains("export function createFetchTransport("), "{client}");
+    // Runtime imports/re-exports from @pactum/client & routes
+    assert!(client.contains("import {\n  encodePathParam,\n  encodeWildcard,\n  normalizeHeaders,\n  resolveHttpTransport,\n  createWsSession,"), "{client}");
+    assert!(client.contains("} from \"@pactum/client\";"), "{client}");
+    assert!(
+        client.contains("export { createFetchTransport, PactumHttpError, createWebSocketTransport, PactumWsError } from \"@pactum/client\";"),
+        "{client}"
+    );
+    assert!(!client.contains("export class PactumHttpError"), "{client}");
+    assert!(!client.contains("export class PactumWsError"), "{client}");
     assert!(client.contains("export const CONTRACT_ROUTES = {"), "{client}");
+    assert!(client.contains("export type ContractRouteName = keyof typeof CONTRACT_ROUTES;"), "{client}");
     assert!(
         client.contains("read_file: { method: \"GET\", path: \"/orgs/{org_id}/files/{*filepath}\", status: 200 },"),
         "{client}"
     );
-    assert!(client.contains("function encodeWildcard("), "{client}");
-    assert!(client.contains("function appendQuery("), "{client}");
-    assert!(client.contains("function applyHeadersInit("), "{client}");
-    assert!(
-        client.contains("options.fetch ?? ((input, init) => globalThis.fetch(input, init));"),
-        "{client}"
-    );
+    assert!(client.contains("const transport = resolveHttpTransport(options);"), "{client}");
 
     // Typed client interface & method signatures
     assert!(
@@ -186,10 +186,8 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
     );
 
     // WebSocket client (hybrid HTTP + WS contract)
-    assert!(client.contains("export type PactumClientEnvelope<C> = {"), "{client}");
-    assert!(client.contains("export type PactumServerEnvelope<R, E> ="), "{client}");
-    assert!(client.contains("export class PactumWsError extends Error"), "{client}");
-    assert!(client.contains("export function createWebSocketTransport("), "{client}");
+    assert!(client.contains("  PactumClientEnvelope,\n"), "{client}");
+    assert!(client.contains("  PactumServerEnvelope,\n"), "{client}");
     assert!(
         client.contains("export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"),
         "{client}"
@@ -201,6 +199,7 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
         "{client}"
     );
     assert!(client.contains("  unwatchAll(init?: SendOptions): Promise<EmptyAck>;"), "{client}");
+    assert!(client.contains("const { base, sendEnvelope } = createWsSession<FileEvent, SendOptions>(options);"), "{client}");
     assert!(client.contains("export function createWsClient("), "{client}");
 
     // Split types_import mode

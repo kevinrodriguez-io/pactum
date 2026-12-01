@@ -55,12 +55,15 @@ pub(crate) struct TypescriptArgs {
     /// Pass `--offline` to Cargo when extracting directly
     #[arg(long)]
     pub offline: bool,
-    /// Generate a zero-dependency typed `fetch` client instead of `.d.ts` declarations only
+    /// Generate a thin, transport-agnostic typed TypeScript HTTP/WebSocket client importing runtime helpers from `@pactum/client` instead of `.d.ts` declarations only
     #[arg(long)]
     pub client: bool,
     /// Import contract types from this module specifier (e.g. `./types.ts`) instead of inlining them (requires `--client`)
     #[arg(long = "types-import", requires = "client")]
     pub types_import: Option<String>,
+    /// Override the runtime package specifier imported by `--client` (defaults to `@pactum/client`)
+    #[arg(long = "runtime-import", requires = "client")]
+    pub runtime_import: Option<String>,
     /// Output file path (prints to stdout if omitted)
     #[arg(long, short = 'o')]
     pub out: Option<String>,
@@ -167,6 +170,7 @@ pub(crate) fn run_typescript_args(args: TypescriptArgs) -> Result<i32, String> {
     let output = if args.client {
         let opts = TypeScriptClientOptions {
             types_import: args.types_import,
+            runtime_import: args.runtime_import,
             ..Default::default()
         };
         render_typescript_client_with(&catalog, &opts).map_err(|e| e.to_string())?
@@ -1183,6 +1187,7 @@ mod tests {
             offline: false,
             client: false,
             types_import: None,
+            runtime_import: None,
             out: Some(ts_out_1.to_str().unwrap().to_string()),
         })
         .unwrap();
@@ -1219,6 +1224,7 @@ mod tests {
                 offline: false,
                 client: true,
                 types_import: None,
+                runtime_import: None,
                 out: Some(client_out_1.to_str().unwrap().to_string()),
             })
             .unwrap(),
@@ -1246,6 +1252,7 @@ mod tests {
                 offline: false,
                 client: true,
                 types_import: Some("./types.ts".to_string()),
+                runtime_import: Some("./vendor/pactum-client".to_string()),
                 out: Some(client_out_3.to_str().unwrap().to_string()),
             })
             .unwrap(),
@@ -1256,9 +1263,11 @@ mod tests {
         let client_2 = fs::read_to_string(&client_out_2).unwrap();
         let client_3 = fs::read_to_string(&client_out_3).unwrap();
         assert_eq!(client_1, client_2);
-        assert!(client_1.contains("export function createFetchTransport("));
+        assert!(client_1.contains("} from \"@pactum/client\";"));
+        assert!(client_1.contains("export { createFetchTransport, PactumHttpError } from \"@pactum/client\";"));
         assert!(client_1.contains("export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;"));
         assert!(client_1.contains("async health(init?: RequestOptions): Promise<OkView>"));
+        assert!(client_3.contains("} from \"./vendor/pactum-client\";"));
         assert!(client_3.contains("import type { OkView } from \"./types.ts\";"));
         assert!(!client_3.contains("export type OkView = {"));
 

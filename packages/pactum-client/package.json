@@ -1,0 +1,37 @@
+{
+  "name": "@pactum/client",
+  "version": "0.5.0",
+  "description": "Transport-agnostic TypeScript HTTP and WebSocket runtime for pactum contracts",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kevinrodriguez-io/pactum",
+    "directory": "packages/pactum-client"
+  },
+  "homepage": "https://github.com/kevinrodriguez-io/pactum",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run typecheck && npm run build && node --test test/*.test.mjs",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

@@ -472,25 +472,14 @@ fn renders_typed_fetch_client_inline_and_with_types_import() {
         ]);
 
     let inline = render_typescript_client(&catalog).unwrap();
-    assert!(inline.contains("export class PactumHttpError"), "{inline}");
-    assert!(inline.contains("export type PactumRequestOptions = Omit<RequestInit"), "{inline}");
-    assert!(inline.contains("export type PactumFetchOptions = {"), "{inline}");
-    assert!(inline.contains("  baseUrl: string;"), "{inline}");
-    assert!(inline.contains("  requestInit?: Omit<RequestInit"), "{inline}");
-    assert!(inline.contains("export type PactumRequest = {"), "{inline}");
-    assert!(inline.contains("export type PactumTransport<RequestOptions = PactumRequestOptions> = ("), "{inline}");
-    assert!(inline.contains("export function createFetchTransport("), "{inline}");
-    assert!(inline.contains("  const fetcher: PactumFetch ="), "{inline}");
-    assert!(
-        inline.contains("    if (!res.ok) {\n      throw new PactumHttpError"),
-        "{inline}"
-    );
-    assert!(inline.contains("      await res.body?.cancel();\n      return undefined;\n"), "{inline}");
-    assert!(inline.contains("function encodePathParam("), "{inline}");
-    assert!(inline.contains("function encodeWildcard("), "{inline}");
-    assert!(inline.contains("function normalizeHeaders("), "{inline}");
-    assert!(inline.contains("function appendQuery("), "{inline}");
-    assert!(inline.contains("function applyHeadersInit("), "{inline}");
+    assert!(inline.contains("import {\n  encodePathParam,\n  encodeWildcard,\n  normalizeHeaders,\n  resolveHttpTransport,"), "{inline}");
+    assert!(inline.contains("} from \"@pactum/client\";"), "{inline}");
+    assert!(inline.contains("export { createFetchTransport, PactumHttpError } from \"@pactum/client\";"), "{inline}");
+    assert!(inline.contains("export type ContractRouteName = keyof typeof CONTRACT_ROUTES;"), "{inline}");
+    assert!(!inline.contains("function encodePathParam("), "{inline}");
+    assert!(!inline.contains("function appendQuery("), "{inline}");
+    assert!(!inline.contains("export class PactumHttpError"), "{inline}");
+    assert!(inline.contains("const transport = resolveHttpTransport(options);"), "{inline}");
     assert!(inline.contains("export type ContractClient<RequestOptions = PactumRequestOptions> = {"), "{inline}");
     assert!(inline.contains("  health(init?: RequestOptions): Promise<FileView>;"), "{inline}");
     assert!(
@@ -529,12 +518,14 @@ fn renders_typed_fetch_client_inline_and_with_types_import() {
     );
 
     let empty = render_typescript_client(&ContractCatalog::new("empty", "0.1.0")).unwrap();
+    assert!(empty.contains("import type {"), "{empty}");
+    assert!(!empty.contains("resolveHttpTransport"), "{empty}");
     assert!(
         empty.contains("export type ContractClient<_RequestOptions = PactumRequestOptions> = Record<string, never>;"),
         "{empty}"
     );
     assert!(
-        empty.contains("_options: PactumClientOptions<RequestOptions>,\n): ContractClient<RequestOptions> {\n  return {};\n}"),
+        empty.contains("_options: PactumClientOptions<RequestOptions, ContractRouteName>,\n): ContractClient<RequestOptions> {\n  return {};\n}"),
         "{empty}"
     );
 
@@ -542,10 +533,16 @@ fn renders_typed_fetch_client_inline_and_with_types_import() {
         &catalog,
         &TypeScriptClientOptions {
             types_import: Some("./types".into()),
+            runtime_import: Some("./vendor/pactum-client".into()),
             ..Default::default()
         },
     )
     .unwrap();
+    assert!(imported.contains("} from \"./vendor/pactum-client\";"), "{imported}");
+    assert!(
+        imported.contains("export { createFetchTransport, PactumHttpError } from \"./vendor/pactum-client\";"),
+        "{imported}"
+    );
     assert!(
         imported.contains("import type { FileParams, FileView, OptionalQuery, RequiredHeaders, UploadBody } from \"./types\";"),
         "{imported}"
@@ -625,7 +622,8 @@ fn client_codegen_hardens_paths_collisions_casing_and_strict_types() {
     assert!(split.contains("async listAll(_input: { params: EmptyParams }, init?: RequestOptions)"), "{split}");
     assert!(split.contains("encodePathParam(\"org_id\", input.params[\"org-id\"])"), "{split}");
     assert!(split.contains("encodeWildcard(\"filepath\", input.params.filepath)"), "{split}");
-    assert!(split.contains("const { headers: _ignoredHeaders, ...perCallInit } = init ?? {};"), "{split}");
+    assert!(split.contains("const transport = resolveHttpTransport(options);"), "{split}");
+    assert!(!split.contains("normalizeHeaders"), "{split}");
 
     // Reject empty types_import
     let empty_import_err = render_typescript_client_with(
@@ -637,6 +635,30 @@ fn client_codegen_hardens_paths_collisions_casing_and_strict_types() {
     )
     .unwrap_err();
     assert_eq!(empty_import_err.code(), "INVALID_TYPES_IMPORT");
+
+    // Reject empty runtime_import
+    let empty_runtime_err = render_typescript_client_with(
+        &catalog,
+        &TypeScriptClientOptions {
+            runtime_import: Some("   ".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap_err();
+    assert_eq!(empty_runtime_err.code(), "INVALID_RUNTIME_IMPORT");
+
+    // Reject model colliding with ContractRouteName
+    #[derive(Serialize, Deserialize, Model)]
+    #[allow(dead_code)]
+    struct ContractRouteName {
+        name: String,
+    }
+    let col_route_name = ContractCatalog::new("col-route", "0.1.0")
+        .with_models(vec![ContractRouteName::model_schema()]);
+    assert_eq!(
+        render_typescript_client(&col_route_name).unwrap_err().code(),
+        "TYPESCRIPT_CLIENT_COLLISION"
+    );
 
     // Reject duplicate routed operations
     let dup_catalog = ContractCatalog::new("dup", "0.1.0").with_operations(vec![
@@ -724,24 +746,22 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
         ]);
     let ws_ts = render_typescript_client(&ws_only).unwrap();
     assert!(!ws_ts.contains("export function createClient("), "{ws_ts}");
-    assert!(!ws_ts.contains("export function createFetchTransport("), "{ws_ts}");
-    assert!(ws_ts.contains("export type PactumClientEnvelope<C> = {"), "{ws_ts}");
-    assert!(ws_ts.contains("export type PactumServerEnvelope<R, E> ="), "{ws_ts}");
-    assert!(ws_ts.contains("export class PactumWsError extends Error"), "{ws_ts}");
-    assert!(ws_ts.contains("export type PactumWsTransport<SendOptions = PactumWsSendOptions> = {"), "{ws_ts}");
-    assert!(ws_ts.contains("export function createWebSocketTransport("), "{ws_ts}");
+    assert!(!ws_ts.contains("createFetchTransport"), "{ws_ts}");
+    assert!(ws_ts.contains("  createWsSession,\n"), "{ws_ts}");
+    assert!(ws_ts.contains("export { createWebSocketTransport, PactumWsError } from \"@pactum/client\";"), "{ws_ts}");
+    assert!(ws_ts.contains("  PactumClientEnvelope,\n"), "{ws_ts}");
+    assert!(ws_ts.contains("  PactumServerEnvelope,\n"), "{ws_ts}");
+    assert!(ws_ts.contains("  PactumWsTransport,\n"), "{ws_ts}");
+    assert!(!ws_ts.contains("export class PactumWsError extends Error"), "{ws_ts}");
     assert!(ws_ts.contains("export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"), "{ws_ts}");
     assert!(ws_ts.contains("  send(command: ChatCmd, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
     assert!(ws_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"), "{ws_ts}");
     assert!(ws_ts.contains("  sendCommand(input: { roomId: string; body: string }, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
     assert!(ws_ts.contains("  closeCommand(init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
     assert!(ws_ts.contains("  list(input?: FilterOpts, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
+    assert!(ws_ts.contains("const { base, sendEnvelope } = createWsSession<ChatEvent, SendOptions>(options);"), "{ws_ts}");
     assert!(ws_ts.contains("sendEnvelope({ ...input, command: \"send\" }, init)"), "{ws_ts}");
     assert!(ws_ts.contains("sendEnvelope({ command: \"close\" }, init)"), "{ws_ts}");
-    assert!(ws_ts.contains("addEventListener(type: \"open\", listener: (event: unknown) => void): void;"), "{ws_ts}");
-    assert!(ws_ts.contains("(globalThis as { WebSocket?: unknown }).WebSocket"), "{ws_ts}");
-    assert!(ws_ts.contains("Number.isFinite(timeoutMs) && timeoutMs > 0"), "{ws_ts}");
-    assert!(ws_ts.contains("if (pending.get(id) === pendingEntry)"), "{ws_ts}");
 
     // Model overrides prevent emitting `input?: FilterOpts` / `= {}` when FilterOpts is overridden
     let mut override_opts = TypeScriptClientOptions::default();
@@ -777,7 +797,9 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
     let ev_ts = render_typescript_client(&events_only).unwrap();
     assert!(ev_ts.contains("export type ContractWsClient<_SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"), "{ev_ts}");
     assert!(ev_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"), "{ev_ts}");
-    assert!(!ev_ts.contains("const pending = new Map"), "{ev_ts}");
+    assert!(ev_ts.contains("  createWsEventSession,\n"), "{ev_ts}");
+    assert!(ev_ts.contains("return createWsEventSession<ChatEvent, SendOptions>(options);"), "{ev_ts}");
+    assert!(!ev_ts.contains("createWsSession"), "{ev_ts}");
     assert!(!ev_ts.contains("sendEnvelope"), "{ev_ts}");
 
     // 4. Adjacently-tagged AND untagged commands (unit + struct) + unit `()` reply

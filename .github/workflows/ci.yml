@@ -106,6 +106,84 @@ jobs:
       - name: Dry-run crate packaging
         run: bash scripts/publish.sh --dry-run
 
+  typescript-client:
+    name: TypeScript client runtime & codegen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install @pactum/client devDependencies
+        working-directory: packages/pactum-client
+        run: npm install --no-audit --no-fund
+      - name: Typecheck, build & test @pactum/client
+        working-directory: packages/pactum-client
+        run: npm test
+      - name: Typecheck & smoke-test generated clients end-to-end
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          mkdir -p "$TMP/dist"
+          cargo run -q -p cargo-pactum -- ts -p todos-contract --client --out "$TMP/todos-client.ts"
+          cargo run -q -p cargo-pactum -- ts -p peer-chat-contract --client --out "$TMP/peer-chat-client.ts"
+          cargo run -q -p cargo-pactum -- ts -p peer-chat-contract --out "$TMP/peer-chat-types.d.ts"
+          cargo run -q -p cargo-pactum -- ts -p peer-chat-contract --client --types-import ./peer-chat-types --out "$TMP/peer-chat-split.ts"
+          cargo run -q -p cargo-pactum -- ts -p group-chat-contract --client --out "$TMP/group-chat-client.ts"
+          cargo run -q -p cargo-pactum -- ts -p group-chat-contract --out "$TMP/group-chat-types.d.ts"
+          cargo run -q -p cargo-pactum -- ts -p group-chat-contract --client --types-import ./group-chat-types --out "$TMP/group-chat-split.ts"
+          cargo run -q -p cargo-pactum -- ts -p kanban-contract --client --out "$TMP/kanban-client.ts"
+          cat > "$TMP/tsconfig.json" <<JSON
+          {
+            "compilerOptions": {
+              "target": "ES2022",
+              "module": "ESNext",
+              "moduleResolution": "Bundler",
+              "lib": ["ES2022", "DOM"],
+              "strict": true,
+              "exactOptionalPropertyTypes": true,
+              "noUnusedLocals": true,
+              "noUnusedParameters": true,
+              "verbatimModuleSyntax": true,
+              "skipLibCheck": true,
+              "noEmit": true,
+              "paths": {
+                "@pactum/client": ["$PWD/packages/pactum-client/dist/index.d.ts"]
+              }
+            },
+            "include": ["*.ts"]
+          }
+          JSON
+          ./packages/pactum-client/node_modules/.bin/tsc -p "$TMP/tsconfig.json"
+          cargo run -q -p cargo-pactum -- ts -p todos-contract --client --runtime-import "$PWD/packages/pactum-client/dist/index.js" --out "$TMP/todos-e2e.ts"
+          cargo run -q -p cargo-pactum -- ts -p group-chat-contract --client --runtime-import "$PWD/packages/pactum-client/dist/index.js" --out "$TMP/group-chat-e2e.ts"
+          ./packages/pactum-client/node_modules/.bin/tsc --outDir "$TMP/dist" --target ES2022 --module ESNext --moduleResolution Bundler --lib ES2022,DOM --strict --exactOptionalPropertyTypes --verbatimModuleSyntax --skipLibCheck "$TMP/todos-e2e.ts" "$TMP/group-chat-e2e.ts"
+          echo '{"type":"module"}' > "$TMP/dist/package.json"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { createClient } from "'"$TMP/dist/todos-e2e.js"'";
+            import { createWsClient } from "'"$TMP/dist/group-chat-e2e.js"'";
+            const api = createClient({
+              baseUrl: "https://api.example.test",
+              fetch: async (url) => {
+                assert.equal(url, "https://api.example.test/api/users/u1/todos");
+                return new Response(JSON.stringify({ todos: [] }), { status: 200 });
+              },
+            });
+            assert.deepEqual(await api.listTodos({ params: { user_id: "u1" } }), { todos: [] });
+            const ws = createWsClient({
+              transport: {
+                send() {},
+                onFrame(h) { queueMicrotask(() => h({ frame: "reply", id: "r1", reply: { ok: true } })); return () => {}; },
+              },
+            });
+            assert.deepEqual(await ws.leaveGroup({ id: "r1" }), { ok: true });
+            ws.close();
+          '
+
   cross-platform:
     name: Cross-platform (${{ matrix.os }})
     strategy:

@@ -28,12 +28,25 @@ pub fn render_typescript_with(
 ) -> Result<String, Error> {
     let mut out = String::new();
     write_banner(&mut out, catalog, opts.header.as_deref());
+    render_typescript_body(&mut out, catalog, opts);
 
+    while out.ends_with("\n\n") {
+        out.pop();
+    }
+
+    Ok(out)
+}
+
+pub(super) fn render_typescript_body(
+    out: &mut String,
+    catalog: &ContractCatalog,
+    opts: &TypeScriptOptions,
+) {
     let existing_names: BTreeSet<&str> = catalog.models.iter().map(|m| m.name.as_str()).collect();
     let mut has_command_enum = false;
 
     for model in &catalog.models {
-        write_jsdoc(&mut out, "", model.doc.as_deref(), model.deprecated);
+        write_jsdoc(out, "", model.doc.as_deref(), model.deprecated);
         if let Some(override_ty) = opts
             .model_overrides
             .get(&model.name)
@@ -51,13 +64,13 @@ pub fn render_typescript_with(
             writeln!(out, "export type {} = {override_ty};\n", model.name).expect("write override");
             if model.kind == ModelKind::CommandEnum {
                 has_command_enum = true;
-                emit_command_companions(&mut out, model, &existing_names, true);
+                emit_command_companions(out, model, &existing_names, true);
             }
             continue;
         }
 
         match model.kind {
-            ModelKind::Struct => render_struct_model(&mut out, model),
+            ModelKind::Struct => render_struct_model(out, model),
             ModelKind::Newtype => {
                 let inner = model
                     .fields
@@ -68,9 +81,9 @@ pub fn render_typescript_with(
             }
             ModelKind::CommandEnum => {
                 has_command_enum = true;
-                render_command_enum(&mut out, model, &existing_names);
+                render_command_enum(out, model, &existing_names);
             }
-            ModelKind::Enum => render_enum_model(&mut out, model, &existing_names),
+            ModelKind::Enum => render_enum_model(out, model, &existing_names),
         }
     }
 
@@ -90,19 +103,13 @@ pub fn render_typescript_with(
             commands: catalog.commands.clone(),
         };
         if !existing_names.contains("ContractCommand") {
-            render_command_enum(&mut out, &synthetic, &existing_names);
+            render_command_enum(out, &synthetic, &existing_names);
         }
     }
 
     if !catalog.operations.is_empty() {
-        render_operations(&mut out, &catalog.operations, &existing_names);
+        render_operations(out, &catalog.operations, &existing_names);
     }
-
-    while out.ends_with("\n\n") {
-        out.pop();
-    }
-
-    Ok(out)
 }
 
 fn render_struct_model(out: &mut String, model: &ModelSchema) {

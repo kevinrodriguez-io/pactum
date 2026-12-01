@@ -6,18 +6,11 @@ use pactum_annotations::ModelSchema;
 use crate::catalog::OperationSpec;
 use crate::path::{parse_path_template, PathSegment};
 
-use super::push_template;
 use super::types::{
     escape_js_template_literal, format_ts_key, format_ts_prop_access, json_literal,
     model_all_fields_optional, normalize_ident_key, rust_type_to_ts, strip_generic_wrapper,
     to_lower_camel_case, write_method_jsdoc,
 };
-
-const HTTP_PRELUDE_TS: &str = include_str!("templates/http_prelude.ts");
-const HTTP_RUNTIME_TS: &str = include_str!("templates/http_runtime.ts");
-const HTTP_ENCODE_PARAM_TS: &str = include_str!("templates/http_encode_param.ts");
-const HTTP_ENCODE_WILDCARD_TS: &str = include_str!("templates/http_encode_wildcard.ts");
-const HTTP_NORMALIZE_HEADERS_TS: &str = include_str!("templates/http_normalize_headers.ts");
 
 pub(super) const RESERVED_HTTP_CLIENT_EXPORTS: &[&str] = &[
     "PactumFetch",
@@ -28,24 +21,53 @@ pub(super) const RESERVED_HTTP_CLIENT_EXPORTS: &[&str] = &[
     "PactumClientOptions",
     "PactumHttpError",
     "CONTRACT_ROUTES",
+    "ContractRouteName",
     "ContractClient",
     "createFetchTransport",
     "createClient",
 ];
 
+pub(super) struct HttpSurface<'a> {
+    pub(super) routed_ops: Vec<&'a OperationSpec>,
+    pub(super) parsed_paths: Vec<Vec<PathSegment>>,
+    pub(super) uses_param: bool,
+    pub(super) uses_wildcard: bool,
+    pub(super) uses_headers: bool,
+}
+
+pub(super) fn discover_http_surface<'a>(routed_ops: &[&'a OperationSpec]) -> HttpSurface<'a> {
+    let parsed_paths: Vec<Vec<PathSegment>> = routed_ops
+        .iter()
+        .map(|op| parse_client_path_segments(op.path.as_deref().unwrap_or("/")))
+        .collect();
+    let uses_param = parsed_paths
+        .iter()
+        .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Param(_))));
+    let uses_wildcard = parsed_paths
+        .iter()
+        .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Wildcard(_))));
+    let uses_headers = routed_ops.iter().any(|op| op.headers.is_some());
+
+    HttpSurface {
+        routed_ops: routed_ops.to_vec(),
+        parsed_paths,
+        uses_param,
+        uses_wildcard,
+        uses_headers,
+    }
+}
+
 pub(super) fn render_http_client_section(
     out: &mut String,
-    routed_ops: &[&OperationSpec],
+    surface: &HttpSurface<'_>,
     model_map: &BTreeMap<&str, &ModelSchema>,
     model_overrides: &BTreeMap<String, String>,
 ) {
-    push_template(out, HTTP_PRELUDE_TS);
-
-    if routed_ops.is_empty() {
+    if surface.routed_ops.is_empty() {
         out.push_str("export const CONTRACT_ROUTES = {} as const;\n\n");
     } else {
         out.push_str("export const CONTRACT_ROUTES = {\n");
-        for op in routed_ops {
+        for op in &surface.routed_ops {
             let key = format_ts_key(&op.name);
             let method = json_literal(&op.method.as_deref().unwrap_or("GET").to_ascii_uppercase());
             let path = json_literal(op.path.as_deref().unwrap_or("/"));
@@ -59,34 +81,13 @@ pub(super) fn render_http_client_section(
         out.push_str("} as const;\n\n");
     }
 
-    push_template(out, HTTP_RUNTIME_TS);
+    out.push_str("export type ContractRouteName = keyof typeof CONTRACT_ROUTES;\n\n");
 
-    let parsed_paths: Vec<Vec<PathSegment>> = routed_ops
+    let method_names = resolve_client_method_names(&surface.routed_ops);
+    let methods: Vec<ClientMethodMeta<'_>> = surface
+        .routed_ops
         .iter()
-        .map(|op| parse_client_path_segments(op.path.as_deref().unwrap_or("/")))
-        .collect();
-    let uses_param = parsed_paths
-        .iter()
-        .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Param(_))));
-    let uses_wildcard = parsed_paths
-        .iter()
-        .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Wildcard(_))));
-    let uses_headers = routed_ops.iter().any(|op| op.headers.is_some());
-
-    if uses_param {
-        push_template(out, HTTP_ENCODE_PARAM_TS);
-    }
-    if uses_wildcard {
-        push_template(out, HTTP_ENCODE_WILDCARD_TS);
-    }
-    if uses_headers {
-        push_template(out, HTTP_NORMALIZE_HEADERS_TS);
-    }
-
-    let method_names = resolve_client_method_names(routed_ops);
-    let methods: Vec<ClientMethodMeta<'_>> = routed_ops
-        .iter()
-        .zip(parsed_paths.iter())
+        .zip(surface.parsed_paths.iter())
         .zip(method_names.iter())
         .map(|((op, segs), method_name)| {
             build_client_method_meta(op, segs, method_name, model_map, model_overrides)
@@ -99,13 +100,13 @@ pub(super) fn render_http_client_section(
 
 export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;
 export function createClient<RequestOptions = PactumRequestOptions>(
-  options: { transport: PactumTransport<RequestOptions> },
+  options: { transport: PactumTransport<RequestOptions, ContractRouteName> },
 ): ContractClient<RequestOptions>;
 export function createClient<RequestOptions = PactumRequestOptions>(
-  options: PactumClientOptions<RequestOptions>,
+  options: PactumClientOptions<RequestOptions, ContractRouteName>,
 ): ContractClient<RequestOptions>;
 export function createClient<RequestOptions = PactumRequestOptions>(
-  _options: PactumClientOptions<RequestOptions>,
+  _options: PactumClientOptions<RequestOptions, ContractRouteName>,
 ): ContractClient<RequestOptions> {
   return {};
 }
@@ -121,18 +122,15 @@ export function createClient<RequestOptions = PactumRequestOptions>(
         out.push_str(
             r#"export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;
 export function createClient<RequestOptions = PactumRequestOptions>(
-  options: { transport: PactumTransport<RequestOptions> },
+  options: { transport: PactumTransport<RequestOptions, ContractRouteName> },
 ): ContractClient<RequestOptions>;
 export function createClient<RequestOptions = PactumRequestOptions>(
-  options: PactumClientOptions<RequestOptions>,
+  options: PactumClientOptions<RequestOptions, ContractRouteName>,
 ): ContractClient<RequestOptions>;
 export function createClient<RequestOptions = PactumRequestOptions>(
-  options: PactumClientOptions<RequestOptions>,
+  options: PactumClientOptions<RequestOptions, ContractRouteName>,
 ): ContractClient<RequestOptions> {
-  const transport: PactumTransport<RequestOptions> =
-    "transport" in options
-      ? options.transport
-      : (createFetchTransport(options) as unknown as PactumTransport<RequestOptions>);
+  const transport = resolveHttpTransport(options);
   return {
 "#,
         );

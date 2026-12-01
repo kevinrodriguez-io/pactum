@@ -6,15 +6,10 @@ use pactum_annotations::{CommandSpec, ModelKind, ModelSchema};
 use crate::catalog::ContractCatalog;
 use crate::error::Error;
 
-use super::push_template;
 use super::types::{
     collect_referenced_models, field_ts_type, fields_all_optional, format_ts_key, json_literal,
     render_inline_object_type, rust_type_to_ts, to_lower_camel_case, write_jsdoc,
 };
-
-const WS_RUNTIME_TS: &str = include_str!("templates/ws_runtime.ts");
-const WS_SESSION_TS: &str = include_str!("templates/ws_session.ts");
-const WS_EVENT_SESSION_TS: &str = include_str!("templates/ws_event_session.ts");
 
 pub(super) const RESERVED_WS_CLIENT_EXPORTS: &[&str] = &[
     "PactumClientEnvelope",
@@ -273,14 +268,7 @@ pub(super) fn render_ws_client_section(
     model_map: &BTreeMap<&str, &ModelSchema>,
     model_overrides: &BTreeMap<String, String>,
 ) {
-    push_template(out, WS_RUNTIME_TS);
-
     let has_commands = !surface.commands.is_empty();
-    if has_commands {
-        push_template(out, WS_SESSION_TS);
-    } else {
-        push_template(out, WS_EVENT_SESSION_TS);
-    }
 
     let event_ts = if !surface.event_enum_names.is_empty() {
         if surface.has_uncovered_events {
@@ -407,7 +395,7 @@ export function createWsClient<SendOptions extends PactumWsSendOptions = PactumW
     if !has_commands {
         writeln!(
             out,
-            "  return __pactumCreateWsEventSession<{event_ts}, SendOptions>(options);\n}}"
+            "  return createWsEventSession<{event_ts}, SendOptions>(options);\n}}"
         )
         .expect("write events-only ws client");
         return;
@@ -415,7 +403,7 @@ export function createWsClient<SendOptions extends PactumWsSendOptions = PactumW
 
     writeln!(
         out,
-        "  const {{ base, sendEnvelope }} = __pactumCreateWsSession<{event_ts}, SendOptions>(options);\n  return {{\n    ...base,"
+        "  const {{ base, sendEnvelope }} = createWsSession<{event_ts}, SendOptions>(options);\n  return {{\n    ...base,"
     )
     .expect("write ws session binding");
     writeln!(

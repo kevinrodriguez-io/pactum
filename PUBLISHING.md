@@ -78,3 +78,16 @@ bash scripts/publish.sh --from cargo-pactum
    # Or offline via the CLI:
    cargo pactum skill --global
    ```
+
+---
+
+## 4. Publish `@pactum/client` to npm
+
+Keep `packages/pactum-client/package.json` `"version"` aligned with `[workspace.package].version` in root `Cargo.toml`, then verify and publish:
+
+```bash
+cd packages/pactum-client
+npm install
+npm test
+npm publish --access public
+```

@@ -1,5 +1,20 @@
-export type PactumRequest = {
-  operation: keyof typeof CONTRACT_ROUTES;
+import type { PactumErrorBody, PactumFieldIssue } from "./shared.js";
+
+export type PactumFetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+export type PactumRequestOptions = Omit<RequestInit, "method" | "body" | "headers"> & {
+  headers?: HeadersInit | undefined;
+};
+
+export type PactumFetchOptions = {
+  baseUrl: string;
+  fetch?: PactumFetch | undefined;
+  headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>) | undefined;
+  requestInit?: Omit<RequestInit, "method" | "body" | "headers"> | undefined;
+};
+
+export type PactumRequest<Operation extends string = string> = {
+  operation: Operation;
   method: string;
   path: string;
   status: number;
@@ -9,13 +24,16 @@ export type PactumRequest = {
   body?: unknown;
 };
 
-export type PactumTransport<RequestOptions = PactumRequestOptions> = (
-  request: PactumRequest,
-  options?: RequestOptions,
-) => Promise<unknown>;
+export type PactumTransport<
+  RequestOptions = PactumRequestOptions,
+  Operation extends string = string,
+> = (request: PactumRequest<Operation>, options?: RequestOptions) => Promise<unknown>;
 
-export type PactumClientOptions<RequestOptions = PactumRequestOptions> =
-  | { transport: PactumTransport<RequestOptions> }
+export type PactumClientOptions<
+  RequestOptions = PactumRequestOptions,
+  Operation extends string = string,
+> =
+  | { transport: PactumTransport<RequestOptions, Operation> }
   | (RequestOptions extends PactumRequestOptions ? PactumFetchOptions : never);
 
 export class PactumHttpError<Status extends number = number> extends Error {
@@ -47,6 +65,39 @@ export class PactumHttpError<Status extends number = number> extends Error {
     this.response = response;
     Object.setPrototypeOf(this, new.target.prototype);
   }
+}
+
+export function encodePathParam(name: string, value: unknown): string {
+  const str = String(value);
+  if (str === "" || str === "." || str === "..") {
+    throw new Error(`Invalid path parameter "${name}": ${JSON.stringify(str)}`);
+  }
+  return encodeURIComponent(str);
+}
+
+export function encodeWildcard(name: string, value: unknown): string {
+  const raw = String(value);
+  const trimmed = raw.startsWith("/") ? raw.slice(1) : raw;
+  const segments = trimmed.split("/");
+  if (segments.length === 0 || segments.some((seg) => seg === "" || seg === "." || seg === "..")) {
+    throw new Error(`Invalid wildcard parameter "${name}": ${JSON.stringify(raw)}`);
+  }
+  return segments.map((seg) => encodeURIComponent(seg)).join("/");
+}
+
+export function normalizeHeaders(
+  src: Record<string, unknown> | undefined,
+): Record<string, string> | undefined {
+  if (!src) return undefined;
+  const out: Record<string, string> = {};
+  let hasAny = false;
+  for (const [k, v] of Object.entries(src)) {
+    if (v !== undefined && v !== null) {
+      out[k] = String(v);
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
 }
 
 function joinUrl(baseUrl: string, path: string): string {
@@ -132,10 +183,10 @@ async function parseErrorBody(res: Response): Promise<PactumErrorBody | string |
 
 export function createFetchTransport(
   options: PactumFetchOptions,
-): PactumTransport<PactumRequestOptions> {
+): PactumTransport<PactumRequestOptions, string> {
   const fetcher: PactumFetch =
     options.fetch ?? ((input, init) => globalThis.fetch(input, init));
-  return async (req: PactumRequest, init?: PactumRequestOptions): Promise<unknown> => {
+  return async (req: PactumRequest<string>, init?: PactumRequestOptions): Promise<unknown> => {
     const url = appendQuery(joinUrl(options.baseUrl, req.path), req.query);
     const hasBody = req.body !== undefined;
     const headers = await resolveHeaders(options.headers, req.headers, init?.headers, hasBody);
@@ -160,4 +211,15 @@ export function createFetchTransport(
     const text = await res.text();
     return text ? JSON.parse(text) : undefined;
   };
+}
+
+export function resolveHttpTransport<
+  RequestOptions = PactumRequestOptions,
+  Operation extends string = string,
+>(
+  options: PactumClientOptions<RequestOptions, Operation>,
+): PactumTransport<RequestOptions, Operation> {
+  return "transport" in options
+    ? options.transport
+    : (createFetchTransport(options) as unknown as PactumTransport<RequestOptions, Operation>);
 }
