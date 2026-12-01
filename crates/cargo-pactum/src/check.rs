@@ -57,7 +57,12 @@ pub(crate) struct CheckArgs {
     pub packages: Vec<String>,
 }
 
-fn check_cargo_tree_args(root: &Path, pkg: &str, extra: &[&str]) -> Result<(), String> {
+fn check_cargo_tree_args(
+    root: &Path,
+    pkg: &str,
+    extra: &[&str],
+    banned_crates: &[String],
+) -> Result<(), String> {
     let mut cmd_args = vec!["tree", "-p", pkg, "-e", "normal"];
     cmd_args.extend_from_slice(extra);
     let out = Command::new("cargo")
@@ -73,7 +78,7 @@ fn check_cargo_tree_args(root: &Path, pkg: &str, extra: &[&str]) -> Result<(), S
         ));
     }
     let tree = String::from_utf8_lossy(&out.stdout);
-    for banned in BANNED_IO_CRATES {
+    for banned in banned_crates {
         if tree.lines().any(|line| {
             line.contains(&format!(" {banned} v"))
                 || line.starts_with(&format!("{banned} v"))
@@ -82,6 +87,19 @@ fn check_cargo_tree_args(root: &Path, pkg: &str, extra: &[&str]) -> Result<(), S
         }
     }
     Ok(())
+}
+
+pub(crate) fn effective_banned_crates(cfg: Option<&crate::config::CheckConfig>) -> Vec<String> {
+    let mut banned: Vec<String> = BANNED_IO_CRATES.iter().map(|s| (*s).to_string()).collect();
+    if let Some(cfg) = cfg {
+        for extra in &cfg.extra_banned_io_crates {
+            if !banned.iter().any(|b| b == extra) {
+                banned.push(extra.clone());
+            }
+        }
+        banned.retain(|b| !cfg.allow_io_crates.iter().any(|a| a == b));
+    }
+    banned
 }
 
 pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
@@ -106,10 +124,17 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     let skill_dir = args
         .skill
         .unwrap_or_else(|| root.join(".agents/skills/pactum"));
+    let pactum_cfg = crate::config::load_optional_pactum_config(&root)?;
+    let check_cfg = pactum_cfg.as_ref().map(|c| &c.check);
+    let banned_crates = effective_banned_crates(check_cfg);
     let mut crates = args.packages;
 
     if crates.is_empty() {
-        crates = discover_pactum_crates(&root)?;
+        if let Some(cfg_crates) = check_cfg.filter(|c| !c.crates.is_empty()) {
+            crates = cfg_crates.crates.clone();
+        } else {
+            crates = discover_pactum_crates(&root)?;
+        }
     }
     if crates.is_empty() {
         return Err("no contract (`*-contract` / `contract`) or logic (`*-logic` / `logic`) crates found".to_string());
@@ -117,17 +142,17 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
 
     for pkg in &crates {
         let dir = find_crate_dir(&root, pkg);
-        check_cargo_tree_args(&root, pkg, &[])?;
+        check_cargo_tree_args(&root, pkg, &[], &banned_crates)?;
         match dir.as_deref() {
             Some(crate_dir) => {
                 let feats = extract_non_napi_features(crate_dir);
                 if !feats.is_empty() {
                     let joined = feats.join(",");
-                    check_cargo_tree_args(&root, pkg, &["--features", &joined])?;
+                    check_cargo_tree_args(&root, pkg, &["--features", &joined], &banned_crates)?;
                 }
             }
             None => {
-                check_cargo_tree_args(&root, pkg, &["--all-features"])?;
+                check_cargo_tree_args(&root, pkg, &["--all-features"], &banned_crates)?;
             }
         }
         if let Some(crate_dir) = dir {
@@ -739,6 +764,19 @@ mod tests {
         assert_eq!(feats, vec!["uniffi", "server", "client"]);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn check_config_allows_and_extends_banned_io_crates() {
+        let cfg = crate::config::CheckConfig {
+            allow_io_crates: vec!["ureq".to_string()],
+            extra_banned_io_crates: vec!["custom-io".to_string()],
+            crates: vec![],
+        };
+        let eff = effective_banned_crates(Some(&cfg));
+        assert!(!eff.iter().any(|b| b == "ureq"));
+        assert!(eff.iter().any(|b| b == "custom-io"));
+        assert!(eff.iter().any(|b| b == "tokio"));
     }
 
     #[test]

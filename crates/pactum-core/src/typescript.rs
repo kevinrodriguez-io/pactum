@@ -392,6 +392,27 @@ fn render_operations(
             let resp_ty = rust_type_to_ts(&op.response);
             writeln!(out, "    body: {body_ty};").expect("write op body");
             writeln!(out, "    response: {resp_ty};").expect("write op response");
+            if let Some(params_ty) = op.path_params.as_deref() {
+                let ts = rust_type_to_ts(params_ty);
+                writeln!(out, "    params: {ts};").expect("write op params");
+            }
+            if let Some(query_ty) = op.query.as_deref() {
+                let ts = rust_type_to_ts(query_ty);
+                writeln!(out, "    query: {ts};").expect("write op query");
+            }
+            if let Some(headers_ty) = op.headers.as_deref() {
+                let ts = rust_type_to_ts(headers_ty);
+                writeln!(out, "    headers: {ts};").expect("write op headers");
+            }
+            if !op.errors.is_empty() {
+                let codes: BTreeSet<u16> = op.errors.iter().copied().collect();
+                let union = codes
+                    .into_iter()
+                    .map(|c| c.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                writeln!(out, "    errors: {union};").expect("write op errors");
+            }
             out.push_str("  };\n");
         }
         out.push_str("};\n\n");

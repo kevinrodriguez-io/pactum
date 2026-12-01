@@ -3,6 +3,22 @@
 //! Rust owns annotated models, command invariants, **any pure business logic** shared across
 //! surfaces (calculations, state machines, permissions, derived view state, parsers, and validation),
 //! and encode/decode. The host owns routing, processing, the database, and tooling.
+//!
+//! ```rust
+//! use pactum::{validate_model, Model};
+//! use serde::{Deserialize, Serialize};
+//!
+//! #[derive(Debug, Serialize, Deserialize, Model)]
+//! struct Signup {
+//!     #[norm(trim, lowercase)]
+//!     #[check(email)]
+//!     email: String,
+//! }
+//!
+//! let form = Signup { email: "  Alice@Example.COM ".into() };
+//! let form = validate_model(form).unwrap();
+//! assert_eq!(form.email, "alice@example.com");
+//! ```
 
 #[doc(hidden)]
 pub use pactum_annotations as __annotations;

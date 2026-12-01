@@ -32,14 +32,17 @@ use clap::Args;
 pub(crate) struct BindgenArgs {
     /// Target binding language (python|kotlin|swift|wasm|node|go|cs)
     #[arg(long)]
-    pub lang: String,
-    /// Contract crate package name
+    pub lang: Option<String>,
+    /// Contract or NAPI crate package name
     #[arg(long = "crate", short = 'p')]
     pub pkg: Option<String>,
     /// Output directory for generated bindings
     #[arg(long)]
     pub out: Option<PathBuf>,
-    /// Config path (for wasm or uniffi.toml)
+    /// Separate output directory for compiled native library (defaults to `--out`)
+    #[arg(long = "lib-out")]
+    pub lib_out: Option<PathBuf>,
+    /// Config path (`ubrn.config.yaml` for `--lang wasm`, or `pactum.toml` for `--all`)
     #[arg(long)]
     pub config: Option<PathBuf>,
     /// Workspace directory
@@ -54,16 +57,109 @@ pub(crate) struct BindgenArgs {
     /// Skip copying compiled native library next to generated bindings
     #[arg(long = "no-copy-lib")]
     pub no_copy_lib: bool,
+    /// Pass `--no-format` to external bindgen drivers (e.g. `uniffi-bindgen-cs`)
+    #[arg(long = "no-format")]
+    pub no_format: bool,
+    /// Run every `[[target]]` configured in `pactum.toml`
+    #[arg(long)]
+    pub all: bool,
+    /// Filter `--all` targets by language or crate name (comma-separated)
+    #[arg(long, value_delimiter = ',')]
+    pub only: Vec<String>,
+}
+
+struct SingleBindgenOpts {
+    lang: String,
+    pkg: Option<String>,
+    out: Option<PathBuf>,
+    lib_out: Option<PathBuf>,
+    config: Option<PathBuf>,
+    dir: PathBuf,
+    extra_features: Vec<String>,
+    release: bool,
+    copy_lib: bool,
+    no_format: bool,
+}
+
+fn resolve_from_base(base: &Path, p: Option<&Path>) -> Option<PathBuf> {
+    p.map(|path| {
+        if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            base.join(path)
+        }
+    })
 }
 
 pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
-    let lang = args.lang.to_ascii_lowercase();
-    let crate_name = args.pkg;
-    let out_dir = args.out;
-    let config_path = args.config;
-    let dir = args.dir;
-    let release = args.release;
-    let copy_lib = !args.no_copy_lib;
+    if args.all {
+        let cfg_path = match args.config.as_deref() {
+            Some(p) => p.to_path_buf(),
+            None => args.dir.join("pactum.toml"),
+        };
+        let cfg = crate::config::load_pactum_config(&cfg_path)?;
+        if cfg.targets.is_empty() {
+            return Err(format!("{} defines no `[[target]]` entries", cfg_path.display()));
+        }
+        let base_dir = match args.config.as_deref() {
+            Some(p) => match p.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+                Some(parent) => parent,
+                None => Path::new("."),
+            },
+            None => args.dir.as_path(),
+        };
+        let only_filter: Vec<String> = args
+            .only
+            .iter()
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        let mut ran = 0usize;
+        for t in &cfg.targets {
+            if !only_filter.is_empty() {
+                let lang_match = only_filter.iter().any(|f| f == &t.lang);
+                let crate_match = t
+                    .crate_name
+                    .as_deref()
+                    .is_some_and(|c| only_filter.iter().any(|f| f == &c.to_ascii_lowercase()));
+                if !lang_match && !crate_match {
+                    continue;
+                }
+            }
+            let eff_dir = resolve_from_base(base_dir, t.dir.as_deref())
+                .unwrap_or_else(|| base_dir.to_path_buf());
+            let mut extra_features = t.features.clone();
+            for f in &args.features {
+                let trimmed = f.trim();
+                if !trimmed.is_empty() && !extra_features.iter().any(|x| x == trimmed) {
+                    extra_features.push(trimmed.to_string());
+                }
+            }
+            run_single_bindgen(SingleBindgenOpts {
+                lang: t.lang.clone(),
+                pkg: t.crate_name.clone(),
+                out: resolve_from_base(base_dir, t.out.as_deref()),
+                lib_out: resolve_from_base(base_dir, t.lib_out.as_deref()),
+                config: t.config.clone(),
+                dir: eff_dir,
+                extra_features,
+                release: t.release || args.release,
+                copy_lib: !(t.no_copy_lib || args.no_copy_lib),
+                no_format: t.no_format || args.no_format,
+            })?;
+            ran += 1;
+        }
+        if ran == 0 {
+            return Err("no `[[target]]` entries matched `--only` filter".to_string());
+        }
+        println!("generated {ran} configured binding target(s)");
+        return Ok(0);
+    }
+
+    let Some(lang_raw) = args.lang else {
+        return Err("missing `--lang <lang>` (or pass `--all` with a `pactum.toml`)".to_string());
+    };
     let mut extra_features: Vec<String> = Vec::new();
     for feat in args
         .features
@@ -75,6 +171,44 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
             extra_features.push(feat);
         }
     }
+
+    run_single_bindgen(SingleBindgenOpts {
+        lang: lang_raw.to_ascii_lowercase(),
+        pkg: args.pkg,
+        out: args.out,
+        lib_out: args.lib_out,
+        config: args.config,
+        dir: args.dir,
+        extra_features,
+        release: args.release,
+        copy_lib: !args.no_copy_lib,
+        no_format: args.no_format,
+    })
+}
+
+fn make_abs_dir(path: &Path) -> Result<PathBuf, String> {
+    fs::create_dir_all(path).map_err(|e| format!("failed to create {}: {e}", path.display()))?;
+    let joined = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        env::current_dir()
+            .map_err(|e| format!("failed to determine current directory: {e}"))?
+            .join(path)
+    };
+    Ok(fs::canonicalize(&joined).unwrap_or(joined))
+}
+
+fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
+    let lang = opts.lang;
+    let crate_name = opts.pkg;
+    let out_dir = opts.out;
+    let lib_out_dir = opts.lib_out;
+    let config_path = opts.config;
+    let dir = opts.dir;
+    let release = opts.release;
+    let copy_lib = opts.copy_lib;
+    let no_format = opts.no_format;
+    let extra_features = opts.extra_features;
 
     if lang == "wasm" || lang == "wasm2" {
         return run_wasm_bindgen(&dir, config_path.as_deref(), release);
@@ -123,8 +257,7 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
 
     let profile_dir = target_dir.join(if release { "release" } else { "debug" });
     let cdylib = find_cdylib(&profile_dir, &lib_name)?;
-    let out = out_dir.unwrap_or_else(|| dir.join("generated").join(&lang));
-    fs::create_dir_all(&out).map_err(|e| format!("failed to create {}: {e}", out.display()))?;
+    let out = make_abs_dir(&out_dir.unwrap_or_else(|| dir.join("generated").join(&lang)))?;
 
     let self_exe = env::current_exe().map_err(|e| format!("failed to locate current exe: {e}"))?;
 
@@ -148,7 +281,8 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
                 return Err(format!("uniffi-bindgen ({lang}) failed"));
             }
             if lang == "python" && copy_lib {
-                let dest = out.join(cdylib.file_name().ok_or("missing cdylib file name")?);
+                let lib_dest_dir = make_abs_dir(lib_out_dir.as_deref().unwrap_or(&out))?;
+                let dest = lib_dest_dir.join(cdylib.file_name().ok_or("missing cdylib file name")?);
                 fs::copy(&cdylib, &dest)
                     .map_err(|e| format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display()))?;
             }
@@ -184,23 +318,23 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
             )?;
         }
         "cs" | "csharp" => {
+            let out_str = out.to_str().ok_or("non-UTF-8 output path")?;
+            let cdylib_str = cdylib.to_str().ok_or("non-UTF-8 cdylib path")?;
+            let mut cs_args = vec!["--library", "--crate", &lib_name];
+            if no_format {
+                cs_args.push("--no-format");
+            }
+            cs_args.extend(["--out-dir", out_str, cdylib_str]);
             run_external_bindgen(
                 &dir,
                 "uniffi-bindgen-cs",
                 "https://github.com/NordSecurity/uniffi-bindgen-cs",
                 "v0.11.1+v0.31.0",
-                &[
-                    "--library",
-                    "--crate",
-                    &lib_name,
-                    "--no-format",
-                    "--out-dir",
-                    out.to_str().ok_or("non-UTF-8 output path")?,
-                    cdylib.to_str().ok_or("non-UTF-8 cdylib path")?,
-                ],
+                &cs_args,
             )?;
             if copy_lib {
-                let dest = out.join(cdylib.file_name().ok_or("missing cdylib file name")?);
+                let lib_dest_dir = make_abs_dir(lib_out_dir.as_deref().unwrap_or(&out))?;
+                let dest = lib_dest_dir.join(cdylib.file_name().ok_or("missing cdylib file name")?);
                 fs::copy(&cdylib, &dest)
                     .map_err(|e| format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display()))?;
             }
@@ -299,6 +433,31 @@ fn find_cdylib(profile_dir: &Path, lib_name: &str) -> Result<PathBuf, String> {
     ))
 }
 
+fn extract_ubrn_ts_dir(yaml: &str) -> PathBuf {
+    let mut in_wasm2 = false;
+    for raw_line in yaml.lines() {
+        let no_comment = raw_line.split('#').next().unwrap_or("");
+        let trimmed = no_comment.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let indent = raw_line.len() - raw_line.trim_start_matches([' ', '\t']).len();
+        if indent == 0 {
+            in_wasm2 = trimmed == "wasm2:" || trimmed.starts_with("wasm2:");
+            continue;
+        }
+        if in_wasm2 && indent <= 4 {
+            if let Some(rest) = trimmed.strip_prefix("ts:") {
+                let cleaned = rest.trim().trim_matches('"').trim_matches('\'').trim();
+                if !cleaned.is_empty() {
+                    return PathBuf::from(cleaned);
+                }
+            }
+        }
+    }
+    PathBuf::from("src/generated")
+}
+
 fn run_wasm_bindgen(dir: &Path, config: Option<&Path>, release: bool) -> Result<i32, String> {
     let cfg = config
         .map(Path::to_path_buf)
@@ -316,7 +475,19 @@ fn run_wasm_bindgen(dir: &Path, config: Option<&Path>, release: bool) -> Result<
         return Err("`npx ubrn build wasm2` failed".to_string());
     }
     if release && which_in_path("wasm-opt") {
-        let gen_dir = dir.join("src/generated");
+        let cfg_file = if cfg.is_absolute() {
+            cfg.clone()
+        } else {
+            dir.join(&cfg)
+        };
+        let ts_rel = fs::read_to_string(&cfg_file)
+            .map(|y| extract_ubrn_ts_dir(&y))
+            .unwrap_or_else(|_| PathBuf::from("src/generated"));
+        let gen_dir = if ts_rel.is_absolute() {
+            ts_rel
+        } else {
+            dir.join(ts_rel)
+        };
         if let Ok(entries) = fs::read_dir(&gen_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
@@ -328,13 +499,15 @@ fn run_wasm_bindgen(dir: &Path, config: Option<&Path>, release: bool) -> Result<
                             "--enable-bulk-memory",
                             "--enable-sign-ext",
                             "--enable-nontrapping-float-to-int",
-                            path.to_str().unwrap(),
-                            "-o",
-                            opt.to_str().unwrap(),
                         ])
+                        .arg(&path)
+                        .arg("-o")
+                        .arg(&opt)
                         .status();
                     if st.is_ok_and(|s| s.success()) {
                         let _ = fs::rename(&opt, &path);
+                    } else {
+                        let _ = fs::remove_file(&opt);
                     }
                 }
             }
@@ -342,6 +515,20 @@ fn run_wasm_bindgen(dir: &Path, config: Option<&Path>, release: bool) -> Result<
     }
     println!("generated wasm2 bindings");
     Ok(0)
+}
+
+fn node_addon_suffix(os: &str, arch: &str) -> String {
+    let node_arch = match arch {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        "x86" => "ia32",
+        other => other,
+    };
+    match os {
+        "linux" => format!("{os}-{node_arch}-gnu.node"),
+        "win32" => format!("{os}-{node_arch}-msvc.node"),
+        _ => format!("{os}-{node_arch}.node"),
+    }
 }
 
 fn run_node_bindgen(
@@ -378,15 +565,7 @@ fn run_node_bindgen(
     } else {
         "linux"
     };
-    let arch = env::consts::ARCH;
-    let suffix = if os == "linux" {
-        format!("{os}-{arch}-gnu.node")
-    } else if os == "win32" {
-        format!("{os}-{arch}-msvc.node")
-    } else {
-        let darwin_arch = if arch == "aarch64" { "arm64" } else { arch };
-        format!("{os}-{darwin_arch}.node")
-    };
+    let suffix = node_addon_suffix(os, env::consts::ARCH);
     let dest = out_dir.join(format!("{pkg}.{suffix}"));
     fs::copy(&cdylib, &dest)
         .map_err(|e| format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display()))?;
@@ -442,5 +621,49 @@ fn which_in_path(bin: &str) -> bool {
     let Some(paths) = env::var_os("PATH") else {
         return false;
     };
-    env::split_paths(&paths).any(|p| p.join(bin).is_file())
+    let has_ext = Path::new(bin).extension().is_some();
+    env::split_paths(&paths).any(|p| {
+        if p.join(bin).is_file() {
+            return true;
+        }
+        if cfg!(windows) && !has_ext {
+            return p.join(format!("{bin}.exe")).is_file()
+                || p.join(format!("{bin}.cmd")).is_file();
+        }
+        false
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_custom_ubrn_ts_dir_scoped_to_wasm2() {
+        assert_eq!(
+            extract_ubrn_ts_dir("rust:\n  directory: .\nwasm2:\n  ts: \"app/bindings/generated\" # out\n"),
+            PathBuf::from("app/bindings/generated")
+        );
+        assert_eq!(
+            extract_ubrn_ts_dir(
+                "bindings:\n  ts: src/rn-generated\nwasm2:\n  features:\n    - client\n  ts: src/wasm-generated\n"
+            ),
+            PathBuf::from("src/wasm-generated")
+        );
+        assert_eq!(
+            extract_ubrn_ts_dir("bindings:\n  ts: src/rn-generated\nrust:\n  directory: .\n"),
+            PathBuf::from("src/generated")
+        );
+    }
+
+    #[test]
+    fn maps_rust_arch_to_node_process_arch_for_all_platforms() {
+        assert_eq!(node_addon_suffix("darwin", "aarch64"), "darwin-arm64.node");
+        assert_eq!(node_addon_suffix("darwin", "x86_64"), "darwin-x64.node");
+        assert_eq!(node_addon_suffix("linux", "x86_64"), "linux-x64-gnu.node");
+        assert_eq!(node_addon_suffix("linux", "aarch64"), "linux-arm64-gnu.node");
+        assert_eq!(node_addon_suffix("win32", "x86_64"), "win32-x64-msvc.node");
+        assert_eq!(node_addon_suffix("win32", "aarch64"), "win32-arm64-msvc.node");
+        assert_eq!(node_addon_suffix("win32", "x86"), "win32-ia32-msvc.node");
+    }
 }

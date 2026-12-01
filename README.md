@@ -308,7 +308,7 @@ contract! {
 - **Per `#[export]` pure/async function or resolver trait:**
   - `#[export] pub fn` keeps its idiomatic Rust signature (`&str`, `&[T]`, `&T`, `Result<T, Error>`) while exporting UniFFI/WASM2 and Node.js NAPI (`<fn>_napi`) bindings.
   - `#[export] pub trait` + `#[export] pub async fn(..., r: &dyn Resolver)` lets contract crates declare host-resolved async interfaces (DB uniqueness, permission/policy lookups) with zero IO or Tokio dependencies inside the contract crate, generating UniFFI `with_foreign` async callbacks and NAPI `ThreadsafeFunction` JS-object adapters.
-- **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, `contract_agent_tools_json()`, and `contract_typescript()` (plus `*_host` / `*_napi` wrappers).
+- **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, `contract_agent_tools_json()`, and `contract_typescript()` (plus `*_host` / `*_napi` wrappers). Operations also accept optional `params <Type>`, `query <Type>`, `headers <Type>`, and `errors [404, 409]` clauses after `@ METHOD "/path" = status` to emit typed OpenAPI/Agent-Tools parameters, error responses, and TypeScript `ContractOperations` metadata.
 
 ---
 
@@ -595,25 +595,28 @@ cargo pactum init [name] [--with-logic] [--targets wasm,node]
 # Add a model, operation, command, rule, or pure logic function
 cargo pactum add operation create_item --method POST --path "/api/items" --body CreateItemBody --response ItemView --status 201
 
-# Build & generate bindings (Python/Kotlin/Swift built-in; WASM2/Node/Go/C# drivers)
-cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <csv>] [--out <dir>]
+# Build & generate bindings (single target or all `[[target]]` entries in `pactum.toml`)
+cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <csv>] [--out <dir>] [--lib-out <dir>] [--no-format]
+cargo pactum bindgen --all [--only <csv>]
 
 # Install the `.agents/skills/pactum/` skill offline
 cargo pactum skill [--dir <path>] [--global] [--claude]
 
 # Expand globbed workspace members (honoring exclude), check default + non-NAPI features
-# dep trees for banned IO crates, and AST-check .rs files (ignoring #[cfg(test)]/comments/strings)
+# dep trees for banned IO crates (with `[check]` overrides in `pactum.toml`), and AST-check .rs files
 cargo pactum check [--dir <path>] [--skill <dir>] [-p <crate>]
 
-# Detect breaking vs non-breaking contract changes between two IDL snapshots (exits 1 on breaking)
+# Extract ContractCatalog IDL JSON directly from a contract crate
+cargo pactum idl [-p <crate>] [--features <csv>] [--out contract.idl.json]
+
+# Detect breaking vs non-breaking changes (file-to-file or against a git branch/tag/commit; exits 1 on breaking)
 cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>
+cargo pactum diff --against <git-ref> [<tracked.idl.json> | -p <crate>]
 
-# Render JSON Schema (Draft 2020-12), function-schema JSON, or TypeScript declarations from an IDL snapshot
-cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]
-cargo pactum typescript <idl.json> [--out <file>]   # alias: `ts`
-
-# Render OpenAPI 3.1.0 from an IDL snapshot (with optional route overrides JSON)
-cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]
+# Render JSON Schema, Agent Tools, TypeScript, or OpenAPI 3.1 (from an IDL file OR directly via `-p <crate>`)
+cargo pactum schema [<idl.json> | -p <crate>] [--format json-schema|agent-tools|typescript] [--out <file>]
+cargo pactum typescript [<idl.json> | -p <crate>] [--out <file>]   # alias: `ts`
+cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out <file>]
 ```
 
 ---
@@ -630,7 +633,7 @@ cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]
 | `crates/pactum-annotations-macros` | `#[derive(Model)]`, `#[pactum_rule]`, `define_rule!` |
 | `crates/pactum-core` | MessagePack/JSON codec (`msgpack` / `json` features), envelopes, path AST, catalog, IDL, JSON Schema, OpenAPI 3.1 |
 | `crates/pactum-macros` | `#[export]`, `#[describe]`, and `pactum::contract!` |
-| `crates/cargo-pactum` | `cargo-pactum` / `pactum` CLI (`init`, `add`, `bindgen`, `skill`, `check`, `diff`, `schema`, `typescript`/`ts`, `openapi`) |
+| `crates/cargo-pactum` | `cargo-pactum` / `pactum` CLI (`init`, `add`, `bindgen`, `skill`, `check`, `idl`, `diff`, `schema`, `typescript`/`ts`, `openapi`) |
 | `uniffi-bindgen` | Standalone excluded UniFFI (`=0.31.2`) CLI wrapper (`cargo run --manifest-path uniffi-bindgen/Cargo.toml`) for external bindgens |
 
 ### Examples
@@ -650,16 +653,16 @@ cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]
 
 - **Toolchain:** Rust `1.90+` (`rust-version = "1.90"`).
 - **Dependency policy:** FFI crates use exact `=` pins (`uniffi = "=0.31.2"`, `uniffi-runtime-wasm = "=0.31.0-8"`, `napi = "=3.16.3"`) so scaffolding matches bindgen; pure-Rust dependencies use standard SemVer ranges.
-- **Publishing to crates.io:** See [PUBLISHING.md](PUBLISHING.md) and [scripts/publish.sh](scripts/publish.sh).
+- **Docs & policies:** See [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [PUBLISHING.md](PUBLISHING.md) (automated publishing via [scripts/publish.sh](scripts/publish.sh)).
 
 ```bash
 # Run workspace unit and doc tests
-cargo test --workspace
+cargo test --workspace && cargo test --doc --workspace
 
 # Check contract crate isolation
 cargo run -p cargo-pactum -- check
 
-# Regenerate UniFFI (Python, Go, C#, Swift, Kotlin), Node NAPI, and WASM2 React bindings
+# Regenerate all targets declared in pactum.toml (UniFFI, Node NAPI, WASM2)
 bash scripts/generate-bindings.sh
 
 # Verify Rust tests, clippy, feature isolation, Python FastAPI tests, and TS typechecks

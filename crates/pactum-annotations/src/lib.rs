@@ -2,6 +2,15 @@
 //!
 //! This crate is IO-free. Hosts and codecs call `Normalize` and `Validate` around
 //! serialization; they do not live here.
+//!
+//! ```rust
+//! use pactum_annotations::{trim, check_email};
+//!
+//! let mut email = "  User@Example.com ".to_string();
+//! trim(&mut email);
+//! assert_eq!(email, "User@Example.com");
+//! assert!(check_email("email", &email).is_ok());
+//! ```
 
 mod checks;
 mod civil_date;
