@@ -1005,22 +1005,6 @@ pub(super) fn model_all_fields_optional(
     true
 }
 
-pub(super) fn escape_js_template_literal(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('`', "\\`")
-        .replace("${", "\\${")
-}
-
-
-pub(super) fn format_ts_prop_access(obj: &str, key: &str) -> String {
-    if is_valid_ts_ident(key) {
-        format!("{obj}.{key}")
-    } else {
-        format!("{obj}[{}]", json_literal(key))
-    }
-}
-
-
 pub(super) fn write_method_jsdoc(
     out: &mut String,
     indent: &str,

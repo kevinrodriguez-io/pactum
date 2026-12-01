@@ -7,9 +7,8 @@ use crate::catalog::OperationSpec;
 use crate::path::{parse_path_template, PathSegment};
 
 use super::types::{
-    escape_js_template_literal, format_ts_key, format_ts_prop_access, json_literal,
-    model_all_fields_optional, normalize_ident_key, rust_type_to_ts, strip_generic_wrapper,
-    to_lower_camel_case, write_method_jsdoc,
+    format_ts_key, json_literal, model_all_fields_optional, normalize_ident_key, rust_type_to_ts,
+    strip_generic_wrapper, to_lower_camel_case, write_method_jsdoc,
 };
 
 pub(super) const RESERVED_HTTP_CLIENT_EXPORTS: &[&str] = &[
@@ -27,47 +26,17 @@ pub(super) const RESERVED_HTTP_CLIENT_EXPORTS: &[&str] = &[
     "createClient",
 ];
 
-pub(super) struct HttpSurface<'a> {
-    pub(super) routed_ops: Vec<&'a OperationSpec>,
-    pub(super) parsed_paths: Vec<Vec<PathSegment>>,
-    pub(super) uses_param: bool,
-    pub(super) uses_wildcard: bool,
-    pub(super) uses_headers: bool,
-}
-
-pub(super) fn discover_http_surface<'a>(routed_ops: &[&'a OperationSpec]) -> HttpSurface<'a> {
-    let parsed_paths: Vec<Vec<PathSegment>> = routed_ops
-        .iter()
-        .map(|op| parse_client_path_segments(op.path.as_deref().unwrap_or("/")))
-        .collect();
-    let uses_param = parsed_paths
-        .iter()
-        .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Param(_))));
-    let uses_wildcard = parsed_paths
-        .iter()
-        .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Wildcard(_))));
-    let uses_headers = routed_ops.iter().any(|op| op.headers.is_some());
-
-    HttpSurface {
-        routed_ops: routed_ops.to_vec(),
-        parsed_paths,
-        uses_param,
-        uses_wildcard,
-        uses_headers,
-    }
-}
-
 pub(super) fn render_http_client_section(
     out: &mut String,
-    surface: &HttpSurface<'_>,
+    routed_ops: &[&OperationSpec],
     model_map: &BTreeMap<&str, &ModelSchema>,
     model_overrides: &BTreeMap<String, String>,
 ) {
-    if surface.routed_ops.is_empty() {
+    if routed_ops.is_empty() {
         out.push_str("export const CONTRACT_ROUTES = {} as const;\n\n");
     } else {
         out.push_str("export const CONTRACT_ROUTES = {\n");
-        for op in &surface.routed_ops {
+        for op in routed_ops {
             let key = format_ts_key(&op.name);
             let method = json_literal(&op.method.as_deref().unwrap_or("GET").to_ascii_uppercase());
             let path = json_literal(op.path.as_deref().unwrap_or("/"));
@@ -83,11 +52,14 @@ pub(super) fn render_http_client_section(
 
     out.push_str("export type ContractRouteName = keyof typeof CONTRACT_ROUTES;\n\n");
 
-    let method_names = resolve_client_method_names(&surface.routed_ops);
-    let methods: Vec<ClientMethodMeta<'_>> = surface
-        .routed_ops
+    let parsed_paths: Vec<Vec<PathSegment>> = routed_ops
         .iter()
-        .zip(surface.parsed_paths.iter())
+        .map(|op| parse_client_path_segments(op.path.as_deref().unwrap_or("/")))
+        .collect();
+    let method_names = resolve_client_method_names(routed_ops);
+    let methods: Vec<ClientMethodMeta<'_>> = routed_ops
+        .iter()
+        .zip(parsed_paths.iter())
         .zip(method_names.iter())
         .map(|((op, segs), method_name)| {
             build_client_method_meta(op, segs, method_name, model_map, model_overrides)
@@ -96,49 +68,29 @@ pub(super) fn render_http_client_section(
 
     if methods.is_empty() {
         out.push_str(
-            r#"export type ContractClient<_RequestOptions = PactumRequestOptions> = Record<string, never>;
-
-export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;
-export function createClient<RequestOptions = PactumRequestOptions>(
-  options: { transport: PactumTransport<RequestOptions, ContractRouteName> },
-): ContractClient<RequestOptions>;
-export function createClient<RequestOptions = PactumRequestOptions>(
-  options: PactumClientOptions<RequestOptions, ContractRouteName>,
-): ContractClient<RequestOptions>;
-export function createClient<RequestOptions = PactumRequestOptions>(
-  _options: PactumClientOptions<RequestOptions, ContractRouteName>,
-): ContractClient<RequestOptions> {
-  return {};
-}
-"#,
+            "export type ContractClient<_RequestOptions = PactumRequestOptions> = Record<string, never>;\n\n",
         );
-    } else {
-        out.push_str("export type ContractClient<RequestOptions = PactumRequestOptions> = {\n");
-        for meta in &methods {
-            render_client_method_sig(out, meta);
-        }
-        out.push_str("};\n\n");
-
         out.push_str(
-            r#"export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;
-export function createClient<RequestOptions = PactumRequestOptions>(
-  options: { transport: PactumTransport<RequestOptions, ContractRouteName> },
-): ContractClient<RequestOptions>;
-export function createClient<RequestOptions = PactumRequestOptions>(
-  options: PactumClientOptions<RequestOptions, ContractRouteName>,
-): ContractClient<RequestOptions>;
-export function createClient<RequestOptions = PactumRequestOptions>(
-  options: PactumClientOptions<RequestOptions, ContractRouteName>,
-): ContractClient<RequestOptions> {
-  const transport = resolveHttpTransport(options);
-  return {
-"#,
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n  options: PactumClientOptions<RequestOptions, ContractRouteName>,\n): ContractClient<RequestOptions> {\n  return bindHttpClient<RequestOptions, ContractRouteName, ContractClient<RequestOptions>>(options, {});\n}\n",
         );
-        for meta in &methods {
-            render_client_method_impl(out, meta, model_map);
-        }
-        out.push_str("  };\n}\n");
+        return;
     }
+
+    out.push_str("export type ContractClient<RequestOptions = PactumRequestOptions> = {\n");
+    for meta in &methods {
+        render_client_method_sig(out, meta);
+    }
+    out.push_str("};\n\n");
+
+    out.push_str("const __PACTUM_HTTP_METHODS = {\n");
+    for meta in &methods {
+        render_client_method_spec(out, meta, model_map);
+    }
+    out.push_str("} as const;\n\n");
+
+    out.push_str(
+        "export function createClient<RequestOptions = PactumRequestOptions>(\n  options: PactumClientOptions<RequestOptions, ContractRouteName>,\n): ContractClient<RequestOptions> {\n  return bindHttpClient<RequestOptions, ContractRouteName, ContractClient<RequestOptions>>(options, __PACTUM_HTTP_METHODS);\n}\n",
+    );
 }
 
 fn parse_client_path_segments(raw_path: &str) -> Vec<PathSegment> {
@@ -380,7 +332,7 @@ fn render_client_method_sig(out: &mut String, meta: &ClientMethodMeta<'_>) {
     .expect("write client interface method");
 }
 
-fn render_client_method_impl(
+fn render_client_method_spec(
     out: &mut String,
     meta: &ClientMethodMeta<'_>,
     model_map: &BTreeMap<&str, &ModelSchema>,
@@ -388,38 +340,7 @@ fn render_client_method_impl(
     let op = meta.op;
     let op_lit = json_literal(&op.name);
     let method_lit = json_literal(&meta.method_upper);
-
-    let uses_input = !meta.placeholders.is_empty()
-        || op.query.is_some()
-        || op.headers.is_some()
-        || op.body.is_some();
-    let input_param_name = if uses_input { "input" } else { "_input" };
-
-    let params_sig = if meta.input_fields.is_empty() {
-        "init?: RequestOptions".to_string()
-    } else {
-        let all_opt = meta.input_fields.iter().all(|(_, opt)| *opt);
-        let inner = meta
-            .input_fields
-            .iter()
-            .map(|(decl, _)| decl.as_str())
-            .collect::<Vec<_>>()
-            .join("; ");
-        if all_opt {
-            format!("{input_param_name}: {{ {inner} }} = {{}}, init?: RequestOptions")
-        } else {
-            format!("{input_param_name}: {{ {inner} }}, init?: RequestOptions")
-        }
-    };
-
-    writeln!(
-        out,
-        "    async {}({params_sig}): Promise<{}> {{",
-        meta.method_key, meta.resp_ts
-    )
-    .expect("write method sig");
-
-    let path_expr = if meta.segs.is_empty() {
+    let path_lit = if meta.segs.is_empty() {
         "\"/\"".to_string()
     } else if meta.placeholders.is_empty() {
         let static_path = format!(
@@ -435,70 +356,58 @@ fn render_client_method_impl(
         );
         json_literal(&static_path)
     } else {
-        let mut tpl = String::from("`");
-        for seg in meta.segs {
-            tpl.push('/');
-            match seg {
-                PathSegment::Static(s) => tpl.push_str(&escape_js_template_literal(s)),
+        json_literal(op.path.as_deref().unwrap_or("/"))
+    };
+
+    let mut fields: Vec<String> = vec![
+        format!("operation: {op_lit}"),
+        format!("method: {method_lit}"),
+        format!("path: {path_lit}"),
+        format!("status: {}", meta.status),
+        format!("expectsBody: {}", !meta.is_unit_response),
+        format!("hasInput: {}", !meta.input_fields.is_empty()),
+    ];
+
+    if !meta.placeholders.is_empty() {
+        let seg_items: Vec<String> = meta
+            .segs
+            .iter()
+            .map(|seg| match seg {
+                PathSegment::Static(s) => {
+                    format!("{{ kind: \"static\", value: {} }}", json_literal(s))
+                }
                 PathSegment::Param(name) => {
                     let wire_key =
                         resolve_param_wire_key(name, op.path_params.as_deref(), model_map);
-                    let access = format_ts_prop_access("input.params", &wire_key);
-                    let name_lit = json_literal(name);
-                    write!(tpl, "${{encodePathParam({name_lit}, {access})}}")
-                        .expect("write param interp");
+                    format!(
+                        "{{ kind: \"param\", name: {}, key: {} }}",
+                        json_literal(name),
+                        json_literal(&wire_key)
+                    )
                 }
                 PathSegment::Wildcard(name) => {
                     let wire_key =
                         resolve_param_wire_key(name, op.path_params.as_deref(), model_map);
-                    let access = format_ts_prop_access("input.params", &wire_key);
-                    let name_lit = json_literal(name);
-                    write!(tpl, "${{encodeWildcard({name_lit}, {access})}}")
-                        .expect("write wildcard interp");
+                    format!(
+                        "{{ kind: \"wildcard\", name: {}, key: {} }}",
+                        json_literal(name),
+                        json_literal(&wire_key)
+                    )
                 }
-            }
-        }
-        tpl.push('`');
-        tpl
-    };
-
-    if op.headers.is_some() {
-        out.push_str(
-            "      const headers = normalizeHeaders(input.headers as unknown as Record<string, unknown> | undefined);\n",
-        );
+            })
+            .collect();
+        fields.push(format!("segments: [{}]", seg_items.join(", ")));
     }
-
-    let expects_body = !meta.is_unit_response;
-    let mut req_fields: Vec<String> = vec![
-        format!("operation: {op_lit}"),
-        format!("method: {method_lit}"),
-        format!("path: {path_expr}"),
-        format!("status: {}", meta.status),
-        format!("expectsBody: {expects_body}"),
-    ];
     if op.query.is_some() {
-        req_fields.push(
-            "...(input.query !== undefined ? { query: input.query as unknown as Record<string, unknown> } : {})"
-                .to_string(),
-        );
+        fields.push("hasQuery: true".to_string());
     }
     if op.headers.is_some() {
-        req_fields.push("...(headers !== undefined ? { headers } : {})".to_string());
+        fields.push("hasHeaders: true".to_string());
     }
     if op.body.is_some() {
-        req_fields.push("body: input.body".to_string());
+        fields.push("hasBody: true".to_string());
     }
-    let req_obj = format!("{{ {} }}", req_fields.join(", "));
 
-    if meta.is_unit_response {
-        writeln!(out, "      await transport({req_obj}, init);\n    }},")
-            .expect("write void transport call");
-    } else {
-        writeln!(
-            out,
-            "      return (await transport({req_obj}, init)) as {};\n    }},",
-            meta.resp_ts
-        )
-        .expect("write typed transport call");
-    }
+    writeln!(out, "  {}: {{ {} }},", meta.method_key, fields.join(", "))
+        .expect("write http method spec");
 }

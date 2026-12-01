@@ -20,6 +20,7 @@ pub(super) const RESERVED_WS_CLIENT_EXPORTS: &[&str] = &[
     "PactumWsSendOptions",
     "PactumWsTransport",
     "PactumWebSocketOptions",
+    "PactumWsBaseClient",
     "PactumWsClientOptions",
     "ContractWsClient",
     "createWebSocketTransport",
@@ -157,8 +158,6 @@ pub(super) fn discover_ws_surface<'a>(
             })
             .collect();
         let selected: Vec<&ModelSchema> = if candidates.len() > 1 {
-            // Avoid falsely pulling in domain field enums whose variants happen to be a subset
-            // of `catalog.events` when other non-field event enums already cover the same events.
             let mut field_referenced: BTreeSet<&str> = BTreeSet::new();
             for m in &catalog.models {
                 if m.kind == ModelKind::Struct {
@@ -268,8 +267,6 @@ pub(super) fn render_ws_client_section(
     model_map: &BTreeMap<&str, &ModelSchema>,
     model_overrides: &BTreeMap<String, String>,
 ) {
-    let has_commands = !surface.commands.is_empty();
-
     let event_ts = if !surface.event_enum_names.is_empty() {
         if surface.has_uncovered_events {
             format!("{} | unknown", surface.event_enum_names.join(" | "))
@@ -282,66 +279,53 @@ pub(super) fn render_ws_client_section(
         "never".to_string()
     };
 
+    if surface.commands.is_empty() {
+        writeln!(
+            out,
+            "export type ContractWsClient<_SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = PactumWsBaseClient<{event_ts}>;\n"
+        )
+        .expect("write events-only ContractWsClient");
+        writeln!(
+            out,
+            "export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(\n  options: PactumWsClientOptions<SendOptions>,\n): ContractWsClient<SendOptions> {{\n  return createWsEventSession<{event_ts}, SendOptions>(options);\n}}"
+        )
+        .expect("write events-only createWsClient");
+        return;
+    }
+
     let cmd_union_ts = if surface.command_enum_names.is_empty() {
         "never".to_string()
     } else {
         surface.command_enum_names.join(" | ")
     };
 
-    let reply_union_ts = if surface.commands.is_empty() {
-        "never".to_string()
-    } else {
-        let mut replies: Vec<String> = Vec::new();
-        for entry in &surface.commands {
-            let r = if entry.cmd.reply.trim() == "()" {
-                "void".to_string()
-            } else {
-                rust_type_to_ts(&entry.cmd.reply)
-            };
-            if !replies.contains(&r) {
-                replies.push(r);
-            }
+    let mut replies: Vec<String> = Vec::new();
+    for entry in &surface.commands {
+        let r = if entry.cmd.reply.trim() == "()" {
+            "void".to_string()
+        } else {
+            rust_type_to_ts(&entry.cmd.reply)
+        };
+        if !replies.contains(&r) {
+            replies.push(r);
         }
-        replies.join(" | ")
-    };
-
-    let send_opts_param = if has_commands {
-        "SendOptions"
-    } else {
-        "_SendOptions"
-    };
+    }
+    let reply_union_ts = replies.join(" | ");
 
     writeln!(
         out,
-        "export type ContractWsClient<{send_opts_param} extends PactumWsSendOptions = PactumWsSendOptions> = {{"
+        "export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = PactumWsBaseClient<{event_ts}> & {{"
     )
     .expect("write ContractWsClient start");
-    if has_commands {
-        writeln!(
-            out,
-            "  /** Send a raw typed command envelope and await its correlated reply. */\n  send(command: {cmd_union_ts}, init?: SendOptions): Promise<{reply_union_ts}>;"
-        )
-        .expect("write ws send sig");
-    }
     writeln!(
         out,
-        "  /** Subscribe to typed server-pushed events. Returns an unsubscribe function. */\n  onEvent(listener: (event: {event_ts}) => void): () => void;"
+        "  /** Send a raw typed command envelope and await its correlated reply. */\n  send(command: {cmd_union_ts}, init?: SendOptions): Promise<{reply_union_ts}>;"
     )
-    .expect("write ws onEvent sig");
-    out.push_str(
-        r#"  /** Subscribe to uncorrelated server errors (`PactumWsError`) or transport errors. Returns an unsubscribe function. */
-  onError(listener: (error: unknown) => void): () => void;
-  /** Subscribe to transport close notifications. Returns an unsubscribe function. */
-  onClose(listener: (reason?: unknown) => void): () => void;
-  /** Close the underlying transport and reject any pending commands. */
-  close(code?: number, reason?: string): void | Promise<void>;
-"#,
-    );
+    .expect("write ws send sig");
 
     for (entry, method_name) in surface.commands.iter().zip(ws_method_names.iter()) {
         let method_key = format_ts_key(method_name);
-        let is_unit_reply = entry.cmd.reply.trim() == "()";
-        let reply_ts = if is_unit_reply {
+        let reply_ts = if entry.cmd.reply.trim() == "()" {
             "void".to_string()
         } else {
             rust_type_to_ts(&entry.cmd.reply)
@@ -369,99 +353,31 @@ pub(super) fn render_ws_client_section(
     }
     out.push_str("};\n\n");
 
-    out.push_str(
-        r#"export function createWsClient(
-  options: PactumWebSocketOptions & {
-    defaultTimeoutMs?: number | undefined;
-    makeId?: (() => string) | undefined;
-  },
-): ContractWsClient<PactumWsSendOptions>;
-export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(
-  options: {
-    transport: PactumWsTransport<SendOptions>;
-    defaultTimeoutMs?: number | undefined;
-    makeId?: (() => string) | undefined;
-  },
-): ContractWsClient<SendOptions>;
-export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(
-  options: PactumWsClientOptions<SendOptions>,
-): ContractWsClient<SendOptions>;
-export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(
-  options: PactumWsClientOptions<SendOptions>,
-): ContractWsClient<SendOptions> {
-"#,
-    );
-
-    if !has_commands {
-        writeln!(
-            out,
-            "  return createWsEventSession<{event_ts}, SendOptions>(options);\n}}"
-        )
-        .expect("write events-only ws client");
-        return;
-    }
-
-    writeln!(
-        out,
-        "  const {{ base, sendEnvelope }} = createWsSession<{event_ts}, SendOptions>(options);\n  return {{\n    ...base,"
-    )
-    .expect("write ws session binding");
-    writeln!(
-        out,
-        "    async send(command: {cmd_union_ts}, init?: SendOptions): Promise<{reply_union_ts}> {{\n      return (await sendEnvelope(command, init)) as {reply_union_ts};\n    }},"
-    )
-    .expect("write ws send impl");
-
+    out.push_str("const __PACTUM_WS_COMMANDS = {\n");
     for (entry, method_name) in surface.commands.iter().zip(ws_method_names.iter()) {
         let method_key = format_ts_key(method_name);
-        let is_unit_reply = entry.cmd.reply.trim() == "()";
-        let reply_ts = if is_unit_reply {
-            "void".to_string()
-        } else {
-            rust_type_to_ts(&entry.cmd.reply)
-        };
-        let tag_key = format_ts_key(&entry.tag);
         let wire_lit = json_literal(&entry.cmd.name);
-
-        let (params_sig, payload_expr) = if entry.cmd.fields.is_empty() {
-            let expr = if entry.untagged {
-                "null".to_string()
-            } else {
-                format!("{{ {tag_key}: {wire_lit} }}")
-            };
-            ("init?: SendOptions".to_string(), expr)
+        let has_input = !entry.cmd.fields.is_empty();
+        let expects_reply = entry.cmd.reply.trim() != "()";
+        let mut fields = vec![format!("wire: {wire_lit}")];
+        if entry.untagged {
+            fields.push("untagged: true".to_string());
         } else {
-            let input_ty = render_inline_object_type(&entry.cmd.fields);
-            let default_eq = if fields_all_optional(&entry.cmd.fields, model_map, model_overrides) {
-                " = {}"
-            } else {
-                ""
-            };
-            let expr = if entry.untagged {
-                "input".to_string()
-            } else if let Some(ref content_key) = entry.content {
-                let content_prop = format_ts_key(content_key);
-                format!("{{ {tag_key}: {wire_lit}, {content_prop}: input }}")
-            } else {
-                format!("{{ ...input, {tag_key}: {wire_lit} }}")
-            };
-            (format!("input: {input_ty}{default_eq}, init?: SendOptions"), expr)
-        };
-
-        if is_unit_reply {
-            writeln!(
-                out,
-                "    async {method_key}({params_sig}): Promise<void> {{\n      await sendEnvelope({payload_expr}, init);\n    }},"
-            )
-            .expect("write void ws cmd impl");
-        } else {
-            writeln!(
-                out,
-                "    async {method_key}({params_sig}): Promise<{reply_ts}> {{\n      return (await sendEnvelope({payload_expr}, init)) as {reply_ts};\n    }},"
-            )
-            .expect("write typed ws cmd impl");
+            fields.push(format!("tag: {}", json_literal(&entry.tag)));
+            if let Some(ref content_key) = entry.content {
+                fields.push(format!("content: {}", json_literal(content_key)));
+            }
         }
+        fields.push(format!("hasInput: {has_input}"));
+        fields.push(format!("expectsReply: {expects_reply}"));
+        writeln!(out, "  {method_key}: {{ {} }},", fields.join(", "))
+            .expect("write ws cmd spec");
     }
+    out.push_str("} as const;\n\n");
 
-    out.push_str("  };\n}\n");
+    writeln!(
+        out,
+        "export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(\n  options: PactumWsClientOptions<SendOptions>,\n): ContractWsClient<SendOptions> {{\n  return bindWsClient<{event_ts}, SendOptions, ContractWsClient<SendOptions>>(options, __PACTUM_WS_COMMANDS);\n}}"
+    )
+    .expect("write createWsClient");
 }

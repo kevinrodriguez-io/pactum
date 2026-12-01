@@ -1,6 +1,7 @@
 export type { PactumErrorBody, PactumFieldIssue } from "./shared.js";
 
 export {
+  bindHttpClient,
   createFetchTransport,
   encodePathParam,
   encodeWildcard,
@@ -12,12 +13,15 @@ export type {
   PactumClientOptions,
   PactumFetch,
   PactumFetchOptions,
+  PactumHttpMethodSpec,
+  PactumHttpPathSegment,
   PactumRequest,
   PactumRequestOptions,
   PactumTransport,
 } from "./http.js";
 
 export {
+  bindWsClient,
   createWebSocketTransport,
   createWsEventSession,
   createWsSession,
@@ -29,6 +33,7 @@ export type {
   PactumWebSocketOptions,
   PactumWsBaseClient,
   PactumWsClientOptions,
+  PactumWsCommandSpec,
   PactumWsSendOptions,
   PactumWsSession,
   PactumWsSocketLike,

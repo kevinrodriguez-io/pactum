@@ -1265,8 +1265,8 @@ mod tests {
         assert_eq!(client_1, client_2);
         assert!(client_1.contains("} from \"@pactum/client\";"));
         assert!(client_1.contains("export { createFetchTransport, PactumHttpError } from \"@pactum/client\";"));
-        assert!(client_1.contains("export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;"));
-        assert!(client_1.contains("async health(init?: RequestOptions): Promise<OkView>"));
+        assert!(client_1.contains("return bindHttpClient<RequestOptions, ContractRouteName, ContractClient<RequestOptions>>(options, __PACTUM_HTTP_METHODS);"));
+        assert!(client_1.contains("  health(init?: RequestOptions): Promise<OkView>;"));
         assert!(client_3.contains("} from \"./vendor/pactum-client\";"));
         assert!(client_3.contains("import type { OkView } from \"./types.ts\";"));
         assert!(!client_3.contains("export type OkView = {"));

@@ -109,7 +109,6 @@ pub fn render_typescript_client_with(
         }
     }
 
-    let http_surface = http::discover_http_surface(&routed_ops);
     let ws_method_names = ws::resolve_ws_method_names(&ws_surface.commands)?;
 
     let mut out = String::new();
@@ -119,7 +118,6 @@ pub fn render_typescript_client_with(
         &mut out,
         runtime_spec,
         has_http,
-        &http_surface,
         has_ws,
         !ws_surface.commands.is_empty(),
     );
@@ -183,7 +181,7 @@ pub fn render_typescript_client_with(
     if has_http {
         http::render_http_client_section(
             &mut out,
-            &http_surface,
+            &routed_ops,
             &model_map,
             &opts.ts.model_overrides,
         );
@@ -213,7 +211,6 @@ fn write_runtime_imports_and_reexports(
     out: &mut String,
     runtime_spec: &str,
     has_http: bool,
-    http_surface: &http::HttpSurface<'_>,
     has_ws: bool,
     has_ws_commands: bool,
 ) {
@@ -223,55 +220,30 @@ fn write_runtime_imports_and_reexports(
     let mut type_imports: Vec<&str> = Vec::new();
 
     if has_http {
-        if http_surface.uses_param {
-            value_imports.push("encodePathParam");
-        }
-        if http_surface.uses_wildcard {
-            value_imports.push("encodeWildcard");
-        }
-        if http_surface.uses_headers {
-            value_imports.push("normalizeHeaders");
-        }
-        if !http_surface.routed_ops.is_empty() {
-            value_imports.push("resolveHttpTransport");
-        }
-        type_imports.extend([
-            "PactumClientOptions",
-            "PactumFetchOptions",
-            "PactumRequestOptions",
-            "PactumTransport",
-        ]);
+        value_imports.push("bindHttpClient");
+        type_imports.extend(["PactumClientOptions", "PactumRequestOptions"]);
     }
     if has_ws {
         if has_ws_commands {
-            value_imports.push("createWsSession");
+            value_imports.push("bindWsClient");
         } else {
             value_imports.push("createWsEventSession");
         }
         type_imports.extend([
-            "PactumWebSocketOptions",
+            "PactumWsBaseClient",
             "PactumWsClientOptions",
             "PactumWsSendOptions",
-            "PactumWsTransport",
         ]);
     }
 
-    if value_imports.is_empty() {
-        writeln!(out, "import type {{").expect("write type import start");
-        for ty in &type_imports {
-            writeln!(out, "  {ty},").expect("write type import item");
-        }
-        writeln!(out, "}} from {runtime_lit};").expect("write type import end");
-    } else {
-        writeln!(out, "import {{").expect("write runtime import start");
-        for val in &value_imports {
-            writeln!(out, "  {val},").expect("write runtime value import");
-        }
-        for ty in &type_imports {
-            writeln!(out, "  type {ty},").expect("write runtime type import");
-        }
-        writeln!(out, "}} from {runtime_lit};").expect("write runtime import end");
+    writeln!(out, "import {{").expect("write runtime import start");
+    for val in &value_imports {
+        writeln!(out, "  {val},").expect("write runtime value import");
     }
+    for ty in &type_imports {
+        writeln!(out, "  type {ty},").expect("write runtime type import");
+    }
+    writeln!(out, "}} from {runtime_lit};").expect("write runtime import end");
 
     let mut value_reexports: Vec<&str> = Vec::new();
     let mut type_reexports: Vec<&str> = vec!["PactumErrorBody", "PactumFieldIssue"];
@@ -293,6 +265,7 @@ fn write_runtime_imports_and_reexports(
             "PactumClientEnvelope",
             "PactumServerEnvelope",
             "PactumWebSocketOptions",
+            "PactumWsBaseClient",
             "PactumWsClientOptions",
             "PactumWsSendOptions",
             "PactumWsSocketLike",

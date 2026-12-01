@@ -472,14 +472,17 @@ fn renders_typed_fetch_client_inline_and_with_types_import() {
         ]);
 
     let inline = render_typescript_client(&catalog).unwrap();
-    assert!(inline.contains("import {\n  encodePathParam,\n  encodeWildcard,\n  normalizeHeaders,\n  resolveHttpTransport,"), "{inline}");
-    assert!(inline.contains("} from \"@pactum/client\";"), "{inline}");
+    assert!(
+        inline.contains("import {\n  bindHttpClient,\n  type PactumClientOptions,\n  type PactumRequestOptions,\n} from \"@pactum/client\";"),
+        "{inline}"
+    );
     assert!(inline.contains("export { createFetchTransport, PactumHttpError } from \"@pactum/client\";"), "{inline}");
     assert!(inline.contains("export type ContractRouteName = keyof typeof CONTRACT_ROUTES;"), "{inline}");
     assert!(!inline.contains("function encodePathParam("), "{inline}");
     assert!(!inline.contains("function appendQuery("), "{inline}");
     assert!(!inline.contains("export class PactumHttpError"), "{inline}");
-    assert!(inline.contains("const transport = resolveHttpTransport(options);"), "{inline}");
+    assert!(!inline.contains("async health("), "{inline}");
+    assert!(inline.contains("return bindHttpClient<RequestOptions, ContractRouteName, ContractClient<RequestOptions>>(options, __PACTUM_HTTP_METHODS);"), "{inline}");
     assert!(inline.contains("export type ContractClient<RequestOptions = PactumRequestOptions> = {"), "{inline}");
     assert!(inline.contains("  health(init?: RequestOptions): Promise<FileView>;"), "{inline}");
     assert!(
@@ -498,34 +501,26 @@ fn renders_typed_fetch_client_inline_and_with_types_import() {
         inline.contains("  deleteFile(input: { params: FileParams }, init?: RequestOptions): Promise<void>;"),
         "{inline}"
     );
-    assert!(inline.contains("async health(init?: RequestOptions): Promise<FileView>"), "{inline}");
     assert!(
-        inline.contains("async searchFiles(input: { query?: OptionalQuery } = {}, init?: RequestOptions): Promise<FileView[]>"),
+        inline.contains("segments: [{ kind: \"static\", value: \"orgs\" }, { kind: \"param\", name: \"org_id\", key: \"org_id\" }, { kind: \"static\", value: \"files\" }, { kind: \"wildcard\", name: \"filepath\", key: \"filepath\" }]"),
         "{inline}"
     );
-    assert!(
-        inline.contains("async deleteFile(input: { params: FileParams }, init?: RequestOptions): Promise<void>"),
-        "{inline}"
-    );
-    assert!(inline.contains("encodePathParam(\"org_id\", input.params.org_id)"), "{inline}");
-    assert!(inline.contains("encodeWildcard(\"filepath\", input.params.filepath)"), "{inline}");
     assert!(inline.contains("expectsBody: false"), "{inline}");
+    assert!(inline.contains("hasHeaders: true"), "{inline}");
     assert!(inline.contains("@throws {PactumHttpError<404 | 422>}"), "{inline}");
     assert!(inline.contains("@deprecated"), "{inline}");
     assert!(
-        inline.contains("export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;"),
+        inline.contains("export function createClient<RequestOptions = PactumRequestOptions>(\n  options: PactumClientOptions<RequestOptions, ContractRouteName>,\n): ContractClient<RequestOptions>"),
         "{inline}"
     );
 
     let empty = render_typescript_client(&ContractCatalog::new("empty", "0.1.0")).unwrap();
-    assert!(empty.contains("import type {"), "{empty}");
-    assert!(!empty.contains("resolveHttpTransport"), "{empty}");
     assert!(
         empty.contains("export type ContractClient<_RequestOptions = PactumRequestOptions> = Record<string, never>;"),
         "{empty}"
     );
     assert!(
-        empty.contains("_options: PactumClientOptions<RequestOptions, ContractRouteName>,\n): ContractClient<RequestOptions> {\n  return {};\n}"),
+        empty.contains("return bindHttpClient<RequestOptions, ContractRouteName, ContractClient<RequestOptions>>(options, {});"),
         "{empty}"
     );
 
@@ -618,12 +613,11 @@ fn client_codegen_hardens_paths_collisions_casing_and_strict_types() {
         split.contains("import type { EmptyParams, FlattenedParams, ItemView } from \"./edge-types\";"),
         "{split}"
     );
-    assert!(split.contains("async getItem("), "{split}");
-    assert!(split.contains("async listAll(_input: { params: EmptyParams }, init?: RequestOptions)"), "{split}");
-    assert!(split.contains("encodePathParam(\"org_id\", input.params[\"org-id\"])"), "{split}");
-    assert!(split.contains("encodeWildcard(\"filepath\", input.params.filepath)"), "{split}");
-    assert!(split.contains("const transport = resolveHttpTransport(options);"), "{split}");
-    assert!(!split.contains("normalizeHeaders"), "{split}");
+    assert!(split.contains("  getItem(input: { params: FlattenedParams }, init?: RequestOptions): Promise<ItemView>;"), "{split}");
+    assert!(split.contains("  listAll(input: { params: EmptyParams }, init?: RequestOptions): Promise<ItemView[]>;"), "{split}");
+    assert!(split.contains("{ kind: \"param\", name: \"org_id\", key: \"org-id\" }"), "{split}");
+    assert!(split.contains("{ kind: \"wildcard\", name: \"filepath\", key: \"filepath\" }"), "{split}");
+    assert!(split.contains("listAll: { operation: \"ListAll\", method: \"GET\", path: \"/items\", status: 200, expectsBody: true, hasInput: true }"), "{split}");
 
     // Reject empty types_import
     let empty_import_err = render_typescript_client_with(
@@ -747,21 +741,20 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
     let ws_ts = render_typescript_client(&ws_only).unwrap();
     assert!(!ws_ts.contains("export function createClient("), "{ws_ts}");
     assert!(!ws_ts.contains("createFetchTransport"), "{ws_ts}");
-    assert!(ws_ts.contains("  createWsSession,\n"), "{ws_ts}");
+    assert!(ws_ts.contains("  bindWsClient,\n"), "{ws_ts}");
     assert!(ws_ts.contains("export { createWebSocketTransport, PactumWsError } from \"@pactum/client\";"), "{ws_ts}");
     assert!(ws_ts.contains("  PactumClientEnvelope,\n"), "{ws_ts}");
     assert!(ws_ts.contains("  PactumServerEnvelope,\n"), "{ws_ts}");
     assert!(ws_ts.contains("  PactumWsTransport,\n"), "{ws_ts}");
     assert!(!ws_ts.contains("export class PactumWsError extends Error"), "{ws_ts}");
-    assert!(ws_ts.contains("export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"), "{ws_ts}");
+    assert!(ws_ts.contains("export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = PactumWsBaseClient<ChatEvent> & {"), "{ws_ts}");
     assert!(ws_ts.contains("  send(command: ChatCmd, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
-    assert!(ws_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"), "{ws_ts}");
     assert!(ws_ts.contains("  sendCommand(input: { roomId: string; body: string }, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
     assert!(ws_ts.contains("  closeCommand(init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
     assert!(ws_ts.contains("  list(input?: FilterOpts, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
-    assert!(ws_ts.contains("const { base, sendEnvelope } = createWsSession<ChatEvent, SendOptions>(options);"), "{ws_ts}");
-    assert!(ws_ts.contains("sendEnvelope({ ...input, command: \"send\" }, init)"), "{ws_ts}");
-    assert!(ws_ts.contains("sendEnvelope({ command: \"close\" }, init)"), "{ws_ts}");
+    assert!(ws_ts.contains("  sendCommand: { wire: \"send\", tag: \"command\", hasInput: true, expectsReply: true },"), "{ws_ts}");
+    assert!(ws_ts.contains("  closeCommand: { wire: \"close\", tag: \"command\", hasInput: false, expectsReply: true },"), "{ws_ts}");
+    assert!(ws_ts.contains("return bindWsClient<ChatEvent, SendOptions, ContractWsClient<SendOptions>>(options, __PACTUM_WS_COMMANDS);"), "{ws_ts}");
 
     // Model overrides prevent emitting `input?: FilterOpts` / `= {}` when FilterOpts is overridden
     let mut override_opts = TypeScriptClientOptions::default();
@@ -795,12 +788,11 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
         .with_events(vec!["posted".into()])
         .with_models(vec![ChatEvent::model_schema()]);
     let ev_ts = render_typescript_client(&events_only).unwrap();
-    assert!(ev_ts.contains("export type ContractWsClient<_SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"), "{ev_ts}");
-    assert!(ev_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"), "{ev_ts}");
+    assert!(ev_ts.contains("export type ContractWsClient<_SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = PactumWsBaseClient<ChatEvent>;"), "{ev_ts}");
     assert!(ev_ts.contains("  createWsEventSession,\n"), "{ev_ts}");
     assert!(ev_ts.contains("return createWsEventSession<ChatEvent, SendOptions>(options);"), "{ev_ts}");
-    assert!(!ev_ts.contains("createWsSession"), "{ev_ts}");
-    assert!(!ev_ts.contains("sendEnvelope"), "{ev_ts}");
+    assert!(!ev_ts.contains("bindWsClient"), "{ev_ts}");
+    assert!(!ev_ts.contains("__PACTUM_WS_COMMANDS"), "{ev_ts}");
 
     // 4. Adjacently-tagged AND untagged commands (unit + struct) + unit `()` reply
     #[derive(Serialize, Deserialize, Model)]
@@ -816,7 +808,7 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
         .with_models(vec![adj_schema]);
     let adj_ts = render_typescript_client(&adj_catalog).unwrap();
     assert!(adj_ts.contains("  submit(input: { id: string }, init?: SendOptions): Promise<void>;"), "{adj_ts}");
-    assert!(adj_ts.contains("await sendEnvelope({ op: \"submit\", payload: input }, init);"), "{adj_ts}");
+    assert!(adj_ts.contains("  submit: { wire: \"submit\", tag: \"op\", content: \"payload\", hasInput: true, expectsReply: false },"), "{adj_ts}");
 
     #[derive(Serialize, Deserialize, Model)]
     #[serde(untagged)]
@@ -830,8 +822,8 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
     let untagged_catalog = ContractCatalog::new("untagged", "0.1.0")
         .with_models(vec![UntaggedCmd::model_schema(), Ack::model_schema()]);
     let untagged_ts = render_typescript_client(&untagged_catalog).unwrap();
-    assert!(untagged_ts.contains("sendEnvelope(input, init)"), "{untagged_ts}");
-    assert!(untagged_ts.contains("sendEnvelope(null, init)"), "{untagged_ts}");
+    assert!(untagged_ts.contains("  rawPayload: { wire: \"RawPayload\", untagged: true, hasInput: true, expectsReply: true },"), "{untagged_ts}");
+    assert!(untagged_ts.contains("  heartbeat: { wire: \"Heartbeat\", untagged: true, hasInput: false, expectsReply: true },"), "{untagged_ts}");
 
     // 5. Multiple CommandEnums + synthetic ContractCommand (inline, types_import, collision)
     let multi_cmd = ContractCatalog::new("multi", "0.1.0").with_models(vec![
@@ -948,7 +940,7 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
         ]);
     let disambig_ts = render_typescript_client(&disambig_ev).unwrap();
     assert!(
-        disambig_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"),
+        disambig_ts.contains("= PactumWsBaseClient<ChatEvent>;"),
         "{disambig_ts}"
     );
     assert!(!disambig_ts.contains("ChatEvent | StatusField"), "{disambig_ts}");

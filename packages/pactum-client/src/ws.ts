@@ -101,18 +101,29 @@ export type PactumWsClientOptions<
       defaultTimeoutMs?: number | undefined;
       makeId?: (() => string) | undefined;
     }
-  | (SendOptions extends PactumWsSendOptions
-      ? PactumWebSocketOptions & {
-          defaultTimeoutMs?: number | undefined;
-          makeId?: (() => string) | undefined;
-        }
-      : never);
+  | (PactumWebSocketOptions & {
+      defaultTimeoutMs?: number | undefined;
+      makeId?: (() => string) | undefined;
+    });
 
 export type PactumWsBaseClient<TEvent> = {
+  /** Subscribe to typed server-pushed events. Returns an unsubscribe function. */
   onEvent(listener: (event: TEvent) => void): () => void;
+  /** Subscribe to uncorrelated server errors (`PactumWsError`) or transport errors. Returns an unsubscribe function. */
   onError(listener: (error: unknown) => void): () => void;
+  /** Subscribe to transport close notifications. Returns an unsubscribe function. */
   onClose(listener: (reason?: unknown) => void): () => void;
+  /** Close the underlying transport and reject any pending commands. */
   close(code?: number, reason?: string): void | Promise<void>;
+};
+
+export type PactumWsCommandSpec = {
+  readonly wire: string;
+  readonly tag?: string | undefined;
+  readonly content?: string | undefined;
+  readonly untagged?: boolean | undefined;
+  readonly hasInput: boolean;
+  readonly expectsReply: boolean;
 };
 
 export type PactumWsSession<
@@ -728,4 +739,45 @@ export function createWsEventSession<
       return transport.close ? transport.close(code, reason) : undefined;
     },
   };
+}
+
+export function bindWsClient<
+  TEvent,
+  SendOptions extends PactumWsSendOptions = PactumWsSendOptions,
+  Client extends PactumWsBaseClient<TEvent> = PactumWsBaseClient<TEvent>,
+>(
+  options: PactumWsClientOptions<SendOptions>,
+  commands: Record<string, PactumWsCommandSpec>,
+): Client {
+  const { base, sendEnvelope } = createWsSession<TEvent, SendOptions>(options);
+  const client: Record<string, unknown> = {
+    ...base,
+    async send(command: unknown, init?: SendOptions): Promise<unknown> {
+      return sendEnvelope(command, init);
+    },
+  };
+  for (const [methodName, spec] of Object.entries(commands)) {
+    client[methodName] = async (arg0?: unknown, arg1?: unknown): Promise<unknown> => {
+      const input = spec.hasInput ? (arg0 ?? {}) : undefined;
+      const init = (spec.hasInput ? arg1 : arg0) as SendOptions | undefined;
+
+      let payload: unknown;
+      if (!spec.hasInput) {
+        payload = spec.untagged ? null : { [spec.tag ?? "command"]: spec.wire };
+      } else if (spec.untagged) {
+        payload = input;
+      } else if (spec.content !== undefined) {
+        payload = { [spec.tag ?? "command"]: spec.wire, [spec.content]: input };
+      } else {
+        payload = {
+          ...(input as Record<string, unknown>),
+          [spec.tag ?? "command"]: spec.wire,
+        };
+      }
+
+      const res = await sendEnvelope(payload, init);
+      return spec.expectsReply ? res : undefined;
+    };
+  }
+  return client as Client;
 }

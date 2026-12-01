@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  bindWsClient,
   createWebSocketTransport,
   createWsEventSession,
   createWsSession,
@@ -198,5 +199,63 @@ describe("createWebSocketTransport & createWsSession", () => {
     assert.equal(errors[0].code, "BAD");
     ev.close();
     assert.equal(sock.listenerCount(), 0);
+  });
+});
+
+describe("bindWsClient", () => {
+  it("marshals internal, adjacent, and untagged commands with tag-overwrite protection, optional defaults, and void replies", async () => {
+    const sent = [];
+    let onFrameCb;
+    const client = bindWsClient(
+      {
+        transport: {
+          send(env) {
+            sent.push(env);
+            queueMicrotask(() => onFrameCb({ frame: "reply", id: env.id, reply: { ok: true } }));
+          },
+          onFrame(cb) {
+            onFrameCb = cb;
+            return () => {};
+          },
+        },
+      },
+      {
+        post: { wire: "post", tag: "command", hasInput: true, expectsReply: true },
+        adj: { wire: "submit", tag: "op", content: "payload", hasInput: true, expectsReply: false },
+        unitTag: { wire: "ping", tag: "command", hasInput: false, expectsReply: true },
+        untaggedStruct: { wire: "raw", untagged: true, hasInput: true, expectsReply: true },
+        untaggedUnit: { wire: "beat", untagged: true, hasInput: false, expectsReply: true },
+        allOptional: { wire: "list", tag: "command", hasInput: true, expectsReply: true },
+      },
+    );
+
+    // Internal tag cannot be overwritten by caller input
+    assert.deepEqual(await client.post({ text: "hi", command: "evil" }), { ok: true });
+    assert.deepEqual(sent[0].command, { text: "hi", command: "post" });
+
+    // Adjacent tag + void reply -> undefined
+    assert.equal(await client.adj({ id: "1" }), undefined);
+    assert.deepEqual(sent[1].command, { op: "submit", payload: { id: "1" } });
+
+    // Unit tagged command
+    assert.deepEqual(await client.unitTag({ id: "u1" }), { ok: true });
+    assert.equal(sent[2].id, "u1");
+    assert.deepEqual(sent[2].command, { command: "ping" });
+
+    // Untagged struct & unit commands
+    await client.untaggedStruct({ body: "raw" });
+    assert.deepEqual(sent[3].command, { body: "raw" });
+    await client.untaggedUnit();
+    assert.equal(sent[4].command, null);
+
+    // Omitted all-optional input defaults to {}
+    await client.allOptional();
+    assert.deepEqual(sent[5].command, { command: "list" });
+
+    // Raw send method
+    await client.send({ command: "custom" });
+    assert.deepEqual(sent[6].command, { command: "custom" });
+
+    client.close();
   });
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  bindHttpClient,
   createFetchTransport,
   encodePathParam,
   encodeWildcard,
@@ -171,5 +172,81 @@ describe("createFetchTransport", () => {
   it("resolveHttpTransport passes custom transport through unchanged", () => {
     const custom = async () => "ok";
     assert.equal(resolveHttpTransport({ transport: custom }), custom);
+  });
+});
+
+describe("bindHttpClient", () => {
+  it("interpolates path/wildcard params, normalizes headers, forwards query/body/init, and returns undefined on expectsBody=false", async () => {
+    const calls = [];
+    const client = bindHttpClient(
+      {
+        transport: async (req, init) => {
+          calls.push({ req, init });
+          return { ok: true };
+        },
+      },
+      {
+        ping: {
+          operation: "ping",
+          method: "GET",
+          path: "/health",
+          status: 200,
+          expectsBody: true,
+          hasInput: false,
+        },
+        putFile: {
+          operation: "put_file",
+          method: "PUT",
+          path: "/orgs/{org_id}/files/{*filepath}",
+          status: 204,
+          expectsBody: false,
+          hasInput: true,
+          segments: [
+            { kind: "static", value: "orgs" },
+            { kind: "param", name: "org_id", key: "org-id" },
+            { kind: "static", value: "files" },
+            { kind: "wildcard", name: "filepath", key: "filepath" },
+          ],
+          hasQuery: true,
+          hasHeaders: true,
+          hasBody: true,
+        },
+      },
+    );
+
+    assert.deepEqual(await client.ping({ retry: 2 }), { ok: true });
+    assert.equal(calls[0].req.path, "/health");
+    assert.deepEqual(calls[0].init, { retry: 2 });
+
+    const voidRes = await client.putFile(
+      {
+        params: { "org-id": "acme", filepath: "docs/my file.txt" },
+        query: { overwrite: true },
+        headers: { "x-req": 7, "x-none": undefined },
+        body: { content: "hello" },
+      },
+      { retry: 1 },
+    );
+    assert.equal(voidRes, undefined);
+    assert.deepEqual(calls[1].req, {
+      operation: "put_file",
+      method: "PUT",
+      path: "/orgs/acme/files/docs/my%20file.txt",
+      status: 204,
+      expectsBody: false,
+      query: { overwrite: true },
+      headers: { "x-req": "7" },
+      body: { content: "hello" },
+    });
+    assert.deepEqual(calls[1].init, { retry: 1 });
+
+    await assert.rejects(
+      () => client.putFile({ params: { "org-id": "..", filepath: "a.txt" }, body: {} }),
+      /Invalid path parameter/,
+    );
+  });
+
+  it("returns an empty object when methods map is empty", () => {
+    assert.deepEqual(bindHttpClient({ baseUrl: "https://example.test" }, {}), {});
   });
 });

@@ -34,7 +34,25 @@ export type PactumClientOptions<
   Operation extends string = string,
 > =
   | { transport: PactumTransport<RequestOptions, Operation> }
-  | (RequestOptions extends PactumRequestOptions ? PactumFetchOptions : never);
+  | PactumFetchOptions;
+
+export type PactumHttpPathSegment =
+  | { readonly kind: "static"; readonly value: string }
+  | { readonly kind: "param"; readonly name: string; readonly key: string }
+  | { readonly kind: "wildcard"; readonly name: string; readonly key: string };
+
+export type PactumHttpMethodSpec<Operation extends string = string> = {
+  readonly operation: Operation;
+  readonly method: string;
+  readonly path: string;
+  readonly status: number;
+  readonly expectsBody: boolean;
+  readonly hasInput: boolean;
+  readonly segments?: readonly PactumHttpPathSegment[] | undefined;
+  readonly hasQuery?: boolean | undefined;
+  readonly hasHeaders?: boolean | undefined;
+  readonly hasBody?: boolean | undefined;
+};
 
 export class PactumHttpError<Status extends number = number> extends Error {
   readonly status: Status;
@@ -222,4 +240,66 @@ export function resolveHttpTransport<
   return "transport" in options
     ? options.transport
     : (createFetchTransport(options) as unknown as PactumTransport<RequestOptions, Operation>);
+}
+
+export function bindHttpClient<
+  RequestOptions = PactumRequestOptions,
+  Operation extends string = string,
+  Client = Record<string, unknown>,
+>(
+  options: PactumClientOptions<RequestOptions, Operation>,
+  methods: Record<string, PactumHttpMethodSpec<Operation>>,
+): Client {
+  const entries = Object.entries(methods);
+  if (entries.length === 0) {
+    return {} as Client;
+  }
+  const transport = resolveHttpTransport(options);
+  const client: Record<string, unknown> = {};
+  for (const [methodName, spec] of entries) {
+    client[methodName] = async (arg0?: unknown, arg1?: unknown): Promise<unknown> => {
+      const input = (spec.hasInput ? (arg0 ?? {}) : undefined) as
+        | {
+            params?: Record<string, unknown> | undefined;
+            query?: Record<string, unknown> | undefined;
+            headers?: Record<string, unknown> | undefined;
+            body?: unknown;
+          }
+        | undefined;
+      const init = (spec.hasInput ? arg1 : arg0) as RequestOptions | undefined;
+
+      let resolvedPath = spec.path;
+      if (spec.segments && spec.segments.length > 0) {
+        const params = input?.params ?? {};
+        let out = "";
+        for (const seg of spec.segments) {
+          out += "/";
+          if (seg.kind === "static") {
+            out += seg.value;
+          } else if (seg.kind === "param") {
+            out += encodePathParam(seg.name, params[seg.key]);
+          } else {
+            out += encodeWildcard(seg.name, params[seg.key]);
+          }
+        }
+        resolvedPath = out;
+      }
+
+      const headers = spec.hasHeaders ? normalizeHeaders(input?.headers) : undefined;
+      const req: PactumRequest<Operation> = {
+        operation: spec.operation,
+        method: spec.method,
+        path: resolvedPath,
+        status: spec.status,
+        expectsBody: spec.expectsBody,
+        ...(spec.hasQuery && input?.query !== undefined ? { query: input.query } : {}),
+        ...(headers !== undefined ? { headers } : {}),
+        ...(spec.hasBody ? { body: input?.body } : {}),
+      };
+
+      const res = await transport(req, init);
+      return spec.expectsBody ? res : undefined;
+    };
+  }
+  return client as Client;
 }
