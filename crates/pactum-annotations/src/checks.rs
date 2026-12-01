@@ -1,5 +1,6 @@
 //! Built-in field checks called from generated `Validate` impls.
 
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::hash::Hash;
 
@@ -170,6 +171,53 @@ pub trait NumericValue: Copy {
     fn check_finite(self, field: &str) -> Result<(), FieldIssue>;
 }
 
+/// Exact comparison between an `i128` and an `f64` bound without lossy `i128 as f64` casts.
+pub(crate) fn cmp_i128_f64(value: i128, bound: f64) -> Option<Ordering> {
+    if bound.is_nan() {
+        return None;
+    }
+    const I128_MIN_F64: f64 = -170_141_183_460_469_231_731_687_303_715_884_105_728.0; // -2^127 (exact)
+    const I128_UPPER_EXCL_F64: f64 = 170_141_183_460_469_231_731_687_303_715_884_105_728.0; // +2^127 (exact)
+    if bound < I128_MIN_F64 {
+        return Some(Ordering::Greater);
+    }
+    if bound >= I128_UPPER_EXCL_F64 {
+        return Some(Ordering::Less);
+    }
+    let floor_f = bound.floor();
+    let floor_i = floor_f as i128;
+    if bound == floor_f {
+        Some(value.cmp(&floor_i))
+    } else if value <= floor_i {
+        Some(Ordering::Less)
+    } else {
+        Some(Ordering::Greater)
+    }
+}
+
+/// Exact comparison between a `u128` and an `f64` bound without lossy `u128 as f64` casts.
+pub(crate) fn cmp_u128_f64(value: u128, bound: f64) -> Option<Ordering> {
+    if bound.is_nan() {
+        return None;
+    }
+    const U128_UPPER_EXCL_F64: f64 = 340_282_366_920_938_463_463_374_607_431_768_211_456.0; // +2^128 (exact)
+    if bound < 0.0 {
+        return Some(Ordering::Greater);
+    }
+    if bound >= U128_UPPER_EXCL_F64 {
+        return Some(Ordering::Less);
+    }
+    let floor_f = bound.floor();
+    let floor_u = floor_f as u128;
+    if bound == floor_f {
+        Some(value.cmp(&floor_u))
+    } else if value <= floor_u {
+        Some(Ordering::Less)
+    } else {
+        Some(Ordering::Greater)
+    }
+}
+
 macro_rules! impl_numeric_int {
     ($($ty:ty),*) => {
         $(
@@ -183,9 +231,9 @@ macro_rules! impl_numeric_int {
                     lt: Option<f64>,
                     multiple_of: Option<i64>,
                 ) -> Result<(), FieldIssue> {
-                    let val = self as f64;
+                    let val = self as i128;
                     if let Some(min) = min {
-                        if val < min {
+                        if !matches!(cmp_i128_f64(val, min), Some(Ordering::Equal | Ordering::Greater)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_TOO_SMALL",
@@ -194,7 +242,7 @@ macro_rules! impl_numeric_int {
                         }
                     }
                     if let Some(max) = max {
-                        if val > max {
+                        if !matches!(cmp_i128_f64(val, max), Some(Ordering::Equal | Ordering::Less)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_TOO_LARGE",
@@ -203,7 +251,7 @@ macro_rules! impl_numeric_int {
                         }
                     }
                     if let Some(gt) = gt {
-                        if val <= gt {
+                        if !matches!(cmp_i128_f64(val, gt), Some(Ordering::Greater)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_GT",
@@ -212,7 +260,7 @@ macro_rules! impl_numeric_int {
                         }
                     }
                     if let Some(lt) = lt {
-                        if val >= lt {
+                        if !matches!(cmp_i128_f64(val, lt), Some(Ordering::Less)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_LT",
@@ -222,7 +270,7 @@ macro_rules! impl_numeric_int {
                     }
                     if let Some(multiple_of) = multiple_of {
                         let m = multiple_of as i128;
-                        if m == 0 || (self as i128) % m != 0 {
+                        if m == 0 || val % m != 0 {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_MULTIPLE",
@@ -278,9 +326,9 @@ macro_rules! impl_numeric_uint {
                     lt: Option<f64>,
                     multiple_of: Option<i64>,
                 ) -> Result<(), FieldIssue> {
-                    let val = self as f64;
+                    let val = self as u128;
                     if let Some(min) = min {
-                        if val < min {
+                        if !matches!(cmp_u128_f64(val, min), Some(Ordering::Equal | Ordering::Greater)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_TOO_SMALL",
@@ -289,7 +337,7 @@ macro_rules! impl_numeric_uint {
                         }
                     }
                     if let Some(max) = max {
-                        if val > max {
+                        if !matches!(cmp_u128_f64(val, max), Some(Ordering::Equal | Ordering::Less)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_TOO_LARGE",
@@ -298,7 +346,7 @@ macro_rules! impl_numeric_uint {
                         }
                     }
                     if let Some(gt) = gt {
-                        if val <= gt {
+                        if !matches!(cmp_u128_f64(val, gt), Some(Ordering::Greater)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_GT",
@@ -307,7 +355,7 @@ macro_rules! impl_numeric_uint {
                         }
                     }
                     if let Some(lt) = lt {
-                        if val >= lt {
+                        if !matches!(cmp_u128_f64(val, lt), Some(Ordering::Less)) {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_LT",
@@ -316,7 +364,7 @@ macro_rules! impl_numeric_uint {
                         }
                     }
                     if let Some(multiple_of) = multiple_of {
-                        if multiple_of <= 0 || (self as u128) % (multiple_of as u128) != 0 {
+                        if multiple_of <= 0 || val % (multiple_of as u128) != 0 {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_MULTIPLE",
@@ -368,7 +416,15 @@ macro_rules! impl_numeric_float {
                     number_f64(field, val, min, max, gt, lt)?;
                     if let Some(multiple_of) = multiple_of {
                         let m = multiple_of as f64;
-                        if m == 0.0 || (val % m).abs() > 1e-9 {
+                        if m == 0.0 || !m.is_finite() {
+                            return Err(FieldIssue::new(
+                                field,
+                                "NUMBER_NOT_MULTIPLE",
+                                format!("must be a multiple of {multiple_of}"),
+                            ));
+                        }
+                        let q = val / m;
+                        if !q.is_finite() || (q - q.round()).abs() > 1e-9 {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_MULTIPLE",
@@ -424,31 +480,6 @@ pub fn number_i64(
     lt: Option<i64>,
     multiple_of: Option<i64>,
 ) -> Result<(), FieldIssue> {
-    value.check_bounds(
-        field,
-        min.map(|v| v as f64),
-        max.map(|v| v as f64),
-        gt.map(|v| v as f64),
-        lt.map(|v| v as f64),
-        multiple_of,
-    )
-}
-
-pub fn number_f64(
-    field: &str,
-    value: f64,
-    min: Option<f64>,
-    max: Option<f64>,
-    gt: Option<f64>,
-    lt: Option<f64>,
-) -> Result<(), FieldIssue> {
-    if !value.is_finite() {
-        return Err(FieldIssue::new(
-            field,
-            "NUMBER_NOT_FINITE",
-            "must be finite",
-        ));
-    }
     if let Some(min) = min {
         if value < min {
             return Err(FieldIssue::new(
@@ -478,6 +509,76 @@ pub fn number_f64(
     }
     if let Some(lt) = lt {
         if value >= lt {
+            return Err(FieldIssue::new(
+                field,
+                "NUMBER_NOT_LT",
+                format!("must be < {lt}"),
+            ));
+        }
+    }
+    if let Some(multiple_of) = multiple_of {
+        let m = multiple_of as i128;
+        if m == 0 || (value as i128) % m != 0 {
+            return Err(FieldIssue::new(
+                field,
+                "NUMBER_NOT_MULTIPLE",
+                format!("must be a multiple of {multiple_of}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub fn number_f64(
+    field: &str,
+    value: f64,
+    min: Option<f64>,
+    max: Option<f64>,
+    gt: Option<f64>,
+    lt: Option<f64>,
+) -> Result<(), FieldIssue> {
+    if !value.is_finite() {
+        return Err(FieldIssue::new(
+            field,
+            "NUMBER_NOT_FINITE",
+            "must be finite",
+        ));
+    }
+    if let Some(min) = min {
+        if !matches!(
+            value.partial_cmp(&min),
+            Some(Ordering::Equal | Ordering::Greater)
+        ) {
+            return Err(FieldIssue::new(
+                field,
+                "NUMBER_TOO_SMALL",
+                format!("must be >= {min}"),
+            ));
+        }
+    }
+    if let Some(max) = max {
+        if !matches!(
+            value.partial_cmp(&max),
+            Some(Ordering::Equal | Ordering::Less)
+        ) {
+            return Err(FieldIssue::new(
+                field,
+                "NUMBER_TOO_LARGE",
+                format!("must be <= {max}"),
+            ));
+        }
+    }
+    if let Some(gt) = gt {
+        if !matches!(value.partial_cmp(&gt), Some(Ordering::Greater)) {
+            return Err(FieldIssue::new(
+                field,
+                "NUMBER_NOT_GT",
+                format!("must be > {gt}"),
+            ));
+        }
+    }
+    if let Some(lt) = lt {
+        if !matches!(value.partial_cmp(&lt), Some(Ordering::Less)) {
             return Err(FieldIssue::new(
                 field,
                 "NUMBER_NOT_LT",
@@ -633,4 +734,34 @@ pub fn prefix_nested(parent: &str, issues: Vec<FieldIssue>) -> Vec<FieldIssue> {
             issue
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn i64_bounds_above_2_pow_53_are_exact() {
+        let two_53 = 1i64 << 53;
+        let two_53_plus_1 = two_53 + 1;
+        assert!(two_53_plus_1
+            .check_bounds("v", None, None, Some(two_53 as f64), None, None)
+            .is_ok());
+        assert!(two_53
+            .check_bounds("v", None, None, Some(two_53 as f64), None, None)
+            .is_err());
+
+        assert!(number_i64("v", i64::MAX, None, Some(i64::MAX - 1), None, None, None).is_err());
+        assert!(number_i64("v", i64::MAX - 1, None, Some(i64::MAX - 1), None, None, None).is_ok());
+    }
+
+    #[test]
+    fn float_multiple_of_symmetric_near_multiples() {
+        assert!(9.999_999_999_999_998_f64
+            .check_bounds("v", None, None, None, None, Some(10))
+            .is_ok());
+        assert!(10.5_f64
+            .check_bounds("v", None, None, None, None, Some(10))
+            .is_err());
+    }
 }

@@ -26,7 +26,7 @@ pub enum Error {
     Host { code: String, reason: String },
 }
 
-/// Alias for [`Error`] when disambiguation with `std::error::Error` is preferred.
+/// Alias for [`enum@Error`] when disambiguation with `std::error::Error` is preferred.
 pub type PactumError = Error;
 
 impl Error {

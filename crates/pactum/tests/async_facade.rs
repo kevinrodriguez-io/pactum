@@ -1,3 +1,4 @@
+#![cfg(feature = "json")]
 #![allow(unexpected_cfgs)]
 
 use std::future::Future;

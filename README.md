@@ -319,6 +319,8 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 1. **Normalize (`Normalize`):** Field `#[norm(...)]` -> `rule` normalizers -> collection `each(...)` / `values(...)` normalizers -> `#[check(nested)]` child normalization.
 2. **Validate (`Validate`):** Field `#[check(...)]` -> `rule` checks -> collection element/key/value checks -> `nested` child validation -> struct/enum/variant `#[constraint(...)]`.
 
+> **Strict separation:** Validators (`email`, `phone`, `date(rfc3339)`, etc.) do not implicitly trim whitespace. Pair them with `#[norm(trim)]` (or `norm(trim)` in `define_rule!`) whenever leading/trailing whitespace should be stripped before validation.
+
 ### Rules, Normalizers & Checks
 
 | Category | Syntax & Examples |
@@ -476,14 +478,14 @@ pub fn validate_todo_draft(
 ## Codecs, Envelopes & Schema Exports
 
 ```rust
-pactum::encode(&value, Format::Binary, max_frame_bytes)?;
+pactum::encode(value, Format::Binary, max_frame_bytes)?;
 pactum::decode::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes)?;
 pactum::decode_with::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes, &ctx)?;
 ```
 
 - **`Format::Binary`:** MessagePack named maps (`rmp_serde::to_vec_named`). Unknown fields are ignored; pair with `#[serde(default)]` for backwards/forwards schema evolution.
-- **`Format::Json`:** UTF-8 JSON (enabled by default via `pactum-core`'s `json` feature; `--no-default-features --features msgpack` builds without `serde_json`).
-- **Pre-decode inspection:** `peek_string_field(bytes, format, "id")` extracts a top-level string field without validating the full payload.
+- **`Format::Json` & feature flags:** UTF-8 JSON (both `json` and `msgpack` are enabled by default on `pactum` and `pactum-core`). Use `--no-default-features --features msgpack` to build without `serde_json`, `--no-default-features --features json` to build without `rmp-serde`, or `--no-default-features` for validation/catalog primitives only. `setup_napi!` and `contract!`'s JSON/OpenAPI/TypeScript/agent-tools renderers are gated on the `json` feature.
+- **Pre-decode inspection:** `peek_string_field(bytes, format, "id")` extracts a top-level string field via streaming deserialization without validating the full payload (bounded by `DEFAULT_PEEK_MAX_BYTES`, 512 KiB), and `peek_string_field_bounded(bytes, format, "id", max_frame_bytes)` sets an explicit frame-size limit.
 - **Opt-in WebSocket envelopes:** `ClientEnvelope<C>` (`{ id, command }`) and `ServerEnvelope<R, E>` (`Reply`, `Event`, `Error { id, code, reason, issues }`).
 - **Schema & catalog renderers:**
   - `contract_idl_json()` — Full contract IR (`ContractCatalog`) for CI diffs and offline tooling.

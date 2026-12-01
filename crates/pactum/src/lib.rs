@@ -10,6 +10,7 @@ pub use pactum_annotations as __annotations;
 pub use pactum_annotations::__async_trait;
 #[doc(hidden)]
 pub use serde as __serde;
+#[cfg(feature = "json")]
 #[doc(hidden)]
 pub use serde_json as __serde_json;
 
@@ -34,12 +35,12 @@ pub use pactum_core::{
 pub use pactum_core::{
     decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with,
     decode_scoped, decode_scoped_with, decode_with, encode, encode_scoped, encode_scoped_with,
-    encode_with, format_segments, parse_path_template, peek_string_field, render_owned_segments,
-    render_segments, validate_model, validate_model_async, validate_model_async_in,
-    validate_model_async_in_with, validate_model_async_with, validate_model_scoped,
-    validate_model_scoped_with, validate_model_with, ClientEnvelope, ContractCatalog, Error,
-    Format, OperationSpec, PactumError, PathSegment, PathSegmentMeta, PathStyle, RouteMeta,
-    ServerEnvelope, WireFormat,
+    encode_with, format_segments, parse_path_template, peek_string_field, peek_string_field_bounded,
+    render_owned_segments, render_segments, validate_model, validate_model_async,
+    validate_model_async_in, validate_model_async_in_with, validate_model_async_with,
+    validate_model_scoped, validate_model_scoped_with, validate_model_with, ClientEnvelope,
+    ContractCatalog, Error, Format, OperationSpec, PactumError, PathSegment, PathSegmentMeta,
+    PathStyle, RouteMeta, ServerEnvelope, WireFormat, DEFAULT_PEEK_MAX_BYTES,
 };
 
 pub use pactum_macros::{
@@ -390,6 +391,7 @@ macro_rules! setup_uniffi {
 }
 
 /// Scaffold NAPI-RS direct JS object conversion helpers in a Node bindings crate.
+#[cfg(feature = "json")]
 #[macro_export]
 macro_rules! setup_napi {
     () => {
@@ -458,13 +460,26 @@ macro_rules! setup_napi {
                 }
                 ValueType::Number => {
                     let f: f64 = unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                    if f.fract() == 0.0 && f >= (i64::MIN as f64) && f <= (i64::MAX as f64) {
+                    if !f.is_finite() {
+                        return ::core::result::Result::Err(::napi::Error::from_reason(
+                            "non-finite JS number (NaN/Infinity) cannot be converted to JSON",
+                        ));
+                    }
+                    const I64_MIN_F64: f64 = -9223372036854775808.0; // -2^63 (exact)
+                    const I64_UPPER_EXCL_F64: f64 = 9223372036854775808.0; // +2^63 (exact)
+                    const U64_UPPER_EXCL_F64: f64 = 18446744073709551616.0; // +2^64 (exact)
+                    if f.fract() == 0.0 && (I64_MIN_F64..I64_UPPER_EXCL_F64).contains(&f) {
                         ::core::result::Result::Ok($crate::__serde_json::Value::Number(
                             (f as i64).into(),
                         ))
+                    } else if f.fract() == 0.0 && (0.0..U64_UPPER_EXCL_F64).contains(&f) {
+                        ::core::result::Result::Ok($crate::__serde_json::Value::Number(
+                            (f as u64).into(),
+                        ))
                     } else {
-                        let num = $crate::__serde_json::Number::from_f64(f)
-                            .unwrap_or_else(|| $crate::__serde_json::Number::from(0));
+                        let num = $crate::__serde_json::Number::from_f64(f).ok_or_else(|| {
+                            ::napi::Error::from_reason("invalid JSON number")
+                        })?;
                         ::core::result::Result::Ok($crate::__serde_json::Value::Number(num))
                     }
                 }

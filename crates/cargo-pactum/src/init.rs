@@ -93,7 +93,7 @@ fn print_init_help() {
          \n\
          Options:\n\
          \t--dir <path>       Target directory (default: .)\n\
-         \t--with-logic       Also scaffold a pure FFI-free `*-logic` crate for shared business logic\n\\
+         \t--with-logic       Also scaffold a pure FFI-free `*-logic` crate for shared business logic\n\
          \t--targets <csv>    Extra target setup (e.g. wasm,node,python,swift,kotlin,go,cs)\n\
          \t--no-skill         Skip scaffolding `.agents/skills/pactum/`\n\
          \t--claude           Also create `.claude/skills -> ../.agents/skills` symlink"

@@ -15,9 +15,23 @@ cargo test -p todos-contract --features server,client --quiet
 echo "== cargo clippy =="
 cargo clippy --workspace --all-targets -- -D warnings
 
-echo "== pactum-core feature isolation =="
+echo "== pactum & pactum-core feature isolation =="
+cargo check -p pactum-core --no-default-features
 cargo check -p pactum-core --no-default-features --features json
 cargo check -p pactum-core --no-default-features --features msgpack
+cargo check -p pactum --no-default-features
+cargo check -p pactum --no-default-features --features json
+cargo check -p pactum --no-default-features --features msgpack
+cargo test -p pactum --no-default-features --features json --quiet
+cargo test -p pactum --no-default-features --features msgpack --test msgpack_only --quiet
+if cargo tree -p pactum --no-default-features --features msgpack -e normal | grep -q "serde_json"; then
+  echo "error: msgpack-only pactum build unexpectedly depends on serde_json" >&2
+  exit 1
+fi
+if cargo tree -p pactum --no-default-features --features json -e normal | grep -q "rmp-serde"; then
+  echo "error: json-only pactum build unexpectedly depends on rmp-serde" >&2
+  exit 1
+fi
 
 echo "== cargo-pactum check =="
 cargo run -p cargo-pactum -- check

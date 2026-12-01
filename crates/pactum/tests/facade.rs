@@ -1,3 +1,4 @@
+#![cfg(feature = "json")]
 #![allow(unexpected_cfgs)]
 
 use serde::{Deserialize, Serialize};
@@ -133,14 +134,18 @@ fn single_crate_facade_and_contract_work_end_to_end() {
         }
     );
 
+    #[cfg(feature = "msgpack")]
+    let reply_fmt = Format::Binary;
+    #[cfg(not(feature = "msgpack"))]
+    let reply_fmt = Format::Json;
     let reply_bytes = encode_cmd_reply(
         CmdReply::CreatedView {
             value: CreatedView { id: "1".into() },
         },
-        Format::Binary,
+        reply_fmt,
     )
     .unwrap();
-    let reply = decode_cmd_reply(&reply_bytes, Format::Binary).unwrap();
+    let reply = decode_cmd_reply(&reply_bytes, reply_fmt).unwrap();
     assert!(matches!(reply, CmdReply::CreatedView { .. }));
 
     assert_eq!(ev_schema().variants[0].name, "itemAdded");

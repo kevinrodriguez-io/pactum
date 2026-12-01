@@ -548,7 +548,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         }
     };
 
-    let endpoint_napi_tokens = if variant_idents.is_empty() {
+    let endpoint_napi_tokens = if variant_idents.is_empty() || !cfg!(feature = "json") {
         quote! {}
     } else {
         quote! {
@@ -626,59 +626,34 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         }
     };
 
-    Ok(quote! {
-        #endpoint_tokens
-
-        pub fn contract_operations() -> ::std::vec::Vec<::pactum::OperationSpec> {
-            vec![#(#op_specs),*]
-        }
-
-        pub fn contract_catalog() -> ::pactum::ContractCatalog {
-            #[allow(unused_imports)]
-            use ::pactum::DescribeModel as _;
-            let mut __commands: ::std::vec::Vec<::pactum::CommandSpec> = ::std::vec::Vec::new();
-            #(#command_extends)*
-            let mut __events: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
-            #(#event_extends)*
-            ::pactum::ContractCatalog::new(#name, #version)
-                .with_commands(__commands)
-                .with_operations(contract_operations())
-                .with_events(__events)
-                .with_models(vec![#(#model_schemas),*])
-        }
-
-        pub fn contract_idl_json() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
-            ::pactum::render_idl_json(&contract_catalog())
-        }
-
-        pub fn contract_json_schema() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
-            ::pactum::render_json_schema(&contract_catalog())
-        }
-
-        pub fn contract_openapi_json() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
-            ::pactum::render_openapi_json(&contract_catalog(), ::core::option::Option::None)
-        }
-
-        pub fn contract_agent_tools_json() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
-            ::pactum::render_agent_tools_json(&contract_catalog())
-        }
-
-        pub fn contract_typescript() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
-            ::pactum::render_typescript(&contract_catalog())
-        }
-
-        #[allow(unexpected_cfgs)]
-        mod __pactum_contract_exports {
-            use super::*;
-
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
-            pub fn contract_operations_host() -> ::std::vec::Vec<PactumOperationSpec> {
-                contract_operations().into_iter().map(PactumOperationSpec::from).collect()
+    let json_contract_fns = if cfg!(feature = "json") {
+        quote! {
+            pub fn contract_idl_json() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+                ::pactum::render_idl_json(&contract_catalog())
             }
 
-            #endpoint_host_tokens
+            pub fn contract_json_schema() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+                ::pactum::render_json_schema(&contract_catalog())
+            }
 
+            pub fn contract_openapi_json() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+                ::pactum::render_openapi_json(&contract_catalog(), ::core::option::Option::None)
+            }
+
+            pub fn contract_agent_tools_json() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+                ::pactum::render_agent_tools_json(&contract_catalog())
+            }
+
+            pub fn contract_typescript() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+                ::pactum::render_typescript(&contract_catalog())
+            }
+        }
+    } else {
+        quote! {}
+    };
+
+    let json_contract_host_exports = if cfg!(feature = "json") {
+        quote! {
             #[cfg(feature = "uniffi")]
             #[::uniffi::export]
             pub fn contract_idl_json_host() -> ::core::result::Result<::std::string::String, PactumBindError> {
@@ -742,6 +717,47 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             pub fn contract_typescript_napi() -> ::napi::Result<::std::string::String> {
                 contract_typescript().map_err(pactum_err_to_napi)
             }
+        }
+    } else {
+        quote! {}
+    };
+
+    Ok(quote! {
+        #endpoint_tokens
+
+        pub fn contract_operations() -> ::std::vec::Vec<::pactum::OperationSpec> {
+            vec![#(#op_specs),*]
+        }
+
+        pub fn contract_catalog() -> ::pactum::ContractCatalog {
+            #[allow(unused_imports)]
+            use ::pactum::DescribeModel as _;
+            let mut __commands: ::std::vec::Vec<::pactum::CommandSpec> = ::std::vec::Vec::new();
+            #(#command_extends)*
+            let mut __events: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
+            #(#event_extends)*
+            ::pactum::ContractCatalog::new(#name, #version)
+                .with_commands(__commands)
+                .with_operations(contract_operations())
+                .with_events(__events)
+                .with_models(vec![#(#model_schemas),*])
+        }
+
+        #json_contract_fns
+
+        #[allow(unexpected_cfgs)]
+        mod __pactum_contract_exports {
+            use super::*;
+
+            #[cfg(feature = "uniffi")]
+            #[::uniffi::export]
+            pub fn contract_operations_host() -> ::std::vec::Vec<PactumOperationSpec> {
+                contract_operations().into_iter().map(PactumOperationSpec::from).collect()
+            }
+
+            #endpoint_host_tokens
+
+            #json_contract_host_exports
 
             #endpoint_napi_tokens
         }
