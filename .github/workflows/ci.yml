@@ -116,10 +116,10 @@ jobs:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install @pactum/client devDependencies
+      - name: Install pactum-client devDependencies
         working-directory: packages/pactum-client
         run: npm install --no-audit --no-fund
-      - name: Verify @pactum/client & generated clients
+      - name: Verify pactum-client & generated clients
         run: bash scripts/verify-ts-client.sh
 
   cross-platform:

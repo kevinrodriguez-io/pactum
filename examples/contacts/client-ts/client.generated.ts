@@ -5,8 +5,8 @@ import {
   bindHttpClient,
   type PactumClientOptions,
   type PactumRequestOptions,
-} from "@pactum/client";
-export { createFetchTransport, PactumHttpError } from "@pactum/client";
+} from "pactum-client";
+export { createFetchTransport, PactumHttpError } from "pactum-client";
 export type {
   PactumErrorBody,
   PactumFieldIssue,
@@ -16,7 +16,7 @@ export type {
   PactumRequest,
   PactumRequestOptions,
   PactumTransport,
-} from "@pactum/client";
+} from "pactum-client";
 
 export type FieldIssue = {
   field: string;

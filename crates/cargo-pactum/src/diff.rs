@@ -55,13 +55,13 @@ pub(crate) struct TypescriptArgs {
     /// Pass `--offline` to Cargo when extracting directly
     #[arg(long)]
     pub offline: bool,
-    /// Generate a thin, transport-agnostic typed TypeScript HTTP/WebSocket client importing runtime helpers from `@pactum/client` instead of `.d.ts` declarations only
+    /// Generate a thin, transport-agnostic typed TypeScript HTTP/WebSocket client importing runtime helpers from `pactum-client` instead of `.d.ts` declarations only
     #[arg(long)]
     pub client: bool,
     /// Import contract types from this module specifier (e.g. `./types.ts`) instead of inlining them (requires `--client`)
     #[arg(long = "types-import", requires = "client")]
     pub types_import: Option<String>,
-    /// Override the runtime package specifier imported by `--client` (defaults to `@pactum/client`)
+    /// Override the runtime package specifier imported by `--client` (defaults to `pactum-client`)
     #[arg(long = "runtime-import", requires = "client")]
     pub runtime_import: Option<String>,
     /// Output file path (prints to stdout if omitted)
@@ -1263,8 +1263,8 @@ mod tests {
         let client_2 = fs::read_to_string(&client_out_2).unwrap();
         let client_3 = fs::read_to_string(&client_out_3).unwrap();
         assert_eq!(client_1, client_2);
-        assert!(client_1.contains("} from \"@pactum/client\";"));
-        assert!(client_1.contains("export { createFetchTransport, PactumHttpError } from \"@pactum/client\";"));
+        assert!(client_1.contains("} from \"pactum-client\";"));
+        assert!(client_1.contains("export { createFetchTransport, PactumHttpError } from \"pactum-client\";"));
         assert!(client_1.contains("return bindHttpClient<RequestOptions, ContractRouteName, ContractClient<RequestOptions>>(options, __PACTUM_HTTP_METHODS);"));
         assert!(client_1.contains("  health(init?: RequestOptions): Promise<OkView>;"));
         assert!(client_3.contains("} from \"./vendor/pactum-client\";"));

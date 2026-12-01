@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-01
+
+### Changed
+- **Unscoped `pactum-client` npm package:** Renamed the TypeScript runtime package (`packages/pactum-client`) and default generated client import (`DEFAULT_TS_RUNTIME_IMPORT`) from `@pactum/client` to unscoped `pactum-client`.
+
 ## [0.6.0] - 2026-12-01
 
 ### Added

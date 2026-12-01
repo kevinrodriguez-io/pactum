@@ -473,10 +473,10 @@ fn renders_typed_fetch_client_inline_and_with_types_import() {
 
     let inline = render_typescript_client(&catalog).unwrap();
     assert!(
-        inline.contains("import {\n  bindHttpClient,\n  type PactumClientOptions,\n  type PactumRequestOptions,\n} from \"@pactum/client\";"),
+        inline.contains("import {\n  bindHttpClient,\n  type PactumClientOptions,\n  type PactumRequestOptions,\n} from \"pactum-client\";"),
         "{inline}"
     );
-    assert!(inline.contains("export { createFetchTransport, PactumHttpError } from \"@pactum/client\";"), "{inline}");
+    assert!(inline.contains("export { createFetchTransport, PactumHttpError } from \"pactum-client\";"), "{inline}");
     assert!(inline.contains("export type ContractRouteName = keyof typeof CONTRACT_ROUTES;"), "{inline}");
     assert!(!inline.contains("function encodePathParam("), "{inline}");
     assert!(!inline.contains("function appendQuery("), "{inline}");
@@ -742,7 +742,7 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
     assert!(!ws_ts.contains("export function createClient("), "{ws_ts}");
     assert!(!ws_ts.contains("createFetchTransport"), "{ws_ts}");
     assert!(ws_ts.contains("  bindWsClient,\n"), "{ws_ts}");
-    assert!(ws_ts.contains("export { createWebSocketTransport, PactumWsError } from \"@pactum/client\";"), "{ws_ts}");
+    assert!(ws_ts.contains("export { createWebSocketTransport, PactumWsError } from \"pactum-client\";"), "{ws_ts}");
     assert!(ws_ts.contains("  PactumClientEnvelope,\n"), "{ws_ts}");
     assert!(ws_ts.contains("  PactumServerEnvelope,\n"), "{ws_ts}");
     assert!(ws_ts.contains("  PactumWsTransport,\n"), "{ws_ts}");

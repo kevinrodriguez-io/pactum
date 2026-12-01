@@ -140,9 +140,9 @@ done
 CONTACTS_URL=http://127.0.0.1:3195 node examples/contacts/client-openapi/client.test.ts
 ./examples/todos/frontend-react/node_modules/.bin/tsc -p packages/pactum-client/tsconfig.build.json
 created_ts_link=false
-if [ ! -e examples/contacts/client-ts/node_modules/@pactum/client ]; then
-  mkdir -p examples/contacts/client-ts/node_modules/@pactum
-  ln -s "$root/packages/pactum-client" examples/contacts/client-ts/node_modules/@pactum/client
+if [ ! -e examples/contacts/client-ts/node_modules/pactum-client ]; then
+  mkdir -p examples/contacts/client-ts/node_modules
+  ln -s "$root/packages/pactum-client" examples/contacts/client-ts/node_modules/pactum-client
   created_ts_link=true
 fi
 CONTACTS_URL=http://127.0.0.1:3195 node examples/contacts/client-ts/client.test.mjs

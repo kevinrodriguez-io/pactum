@@ -502,7 +502,7 @@ pactum::decode_with::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes, &
   - `contract_openapi_json()` — OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
   - `contract_agent_tools_json()` — Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
   - `contract_typescript()` — Standalone TypeScript declarations (`.d.ts`) for models, discriminated command/event unions, reply maps, and `ContractOperations`.
-  - `contract_typescript_client()` — Thin, transport-agnostic typed TypeScript client (`.ts`) backed by the zero-dependency [`@pactum/client`](packages/pactum-client) runtime package for HTTP operations (`PactumTransport<RequestOptions>` + default `createFetchTransport` with `HeadersInit`, full `RequestInit`/`credentials`, `PactumHttpError`, `CONTRACT_ROUTES`, `ContractRouteName`, `ContractClient<RequestOptions>`, `createClient`) and/or WebSocket commands & events (`PactumWsTransport<SendOptions>` + default `createWebSocketTransport`, `PactumClientEnvelope`/`PactumServerEnvelope`/`PactumWsError`, `ContractWsClient<SendOptions>`, `createWsClient`). Pass `--runtime-import <specifier>` to override `@pactum/client`.
+  - `contract_typescript_client()` — Thin, transport-agnostic typed TypeScript client (`.ts`) backed by the zero-dependency [`pactum-client`](packages/pactum-client) runtime package for HTTP operations (`PactumTransport<RequestOptions>` + default `createFetchTransport` with `HeadersInit`, full `RequestInit`/`credentials`, `PactumHttpError`, `CONTRACT_ROUTES`, `ContractRouteName`, `ContractClient<RequestOptions>`, `createClient`) and/or WebSocket commands & events (`PactumWsTransport<SendOptions>` + default `createWebSocketTransport`, `PactumClientEnvelope`/`PactumServerEnvelope`/`PactumWsError`, `ContractWsClient<SendOptions>`, `createWsClient`). Pass `--runtime-import <specifier>` to override `pactum-client`.
 
 ---
 
@@ -645,7 +645,7 @@ cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out <
 | `crates/pactum-core` | MessagePack/JSON codec (`msgpack` / `json` features), envelopes, path AST, catalog, IDL, JSON Schema, OpenAPI 3.1 |
 | `crates/pactum-macros` | `#[export]`, `#[describe]`, and `pactum::contract!` |
 | `crates/cargo-pactum` | `cargo-pactum` / `pactum` CLI (`init`, `add`, `bindgen`, `skill`, `check`, `idl`, `diff`, `schema`, `typescript`/`ts`, `openapi`) |
-| `packages/pactum-client` | Zero-dependency `@pactum/client` TypeScript HTTP & WebSocket runtime for generated clients |
+| `packages/pactum-client` | Zero-dependency `pactum-client` TypeScript HTTP & WebSocket runtime for generated clients |
 | `uniffi-bindgen` | Standalone excluded UniFFI (`=0.31.2`) CLI wrapper (`cargo run --manifest-path uniffi-bindgen/Cargo.toml`) for external bindgens |
 
 ### Examples
@@ -656,7 +656,7 @@ cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out <
 | [examples/todos](examples/todos) | HTTP | Python FastAPI (`Endpoint`, `route_of`, `/openapi.json`, `SqliteUserStore` async `server` scope via `--features server`) + SQLite | React (WASM2 via `features: [uniffi, client]`, live `validate_todo_draft` / `evaluate_todo_urgency`, `encodeCreateUserBodyClientHost`) |
 | [examples/group-chat](examples/group-chat) | HTTP + WebSocket | Rust Axum (`Endpoint`) + SQLite | React (WASM2), Kotlin, SwiftUI |
 | [examples/bookmarks](examples/bookmarks) | HTTP | Go `net/http` (`RouteOf(Endpoint*)`) + SQLite | React (WASM2 + TS destructuring + `#[uniffi::export] bookmark_domain`) |
-| [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`client-ts` generated `@pactum/client` consumer + `client-openapi` zero-WASM OpenAPI consumer) |
+| [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`client-ts` generated `pactum-client` consumer + `client-openapi` zero-WASM OpenAPI consumer) |
 | [examples/kanban](examples/kanban) | HTTP + WebSocket | ASP.NET Core (C# UniFFI `Endpoint` + `kanban-logic` WIP/transition guards) + SQLite | React (WASM2 + WS + live `validate_card_draft` / `allowed_next_columns`) |
 
 ---

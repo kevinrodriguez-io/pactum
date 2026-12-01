@@ -4,7 +4,7 @@ description: Author transport-free Rust contracts and shared pure business logic
 license: Apache-2.0
 compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.6"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
   verified-on: "2026-12-01"
 ---
 
@@ -144,5 +144,5 @@ contract! {
 - Every `#[serde(rename_all = "camelCase")]` field reports wire keys (`clientId`) in `FieldIssue.field` and `FieldSchema.name`.
 - `cargo pactum idl [-p <crate>]` extracts ContractCatalog IDL JSON directly without a hand-written binary.
 - `cargo pactum diff old.idl.json new.idl.json` (or `--against <git-ref>`) catches breaking contract changes in CI.
-- `cargo pactum typescript [<idl.json> | -p <crate>] --out contract.generated.d.ts` (or `--client [--types-import ./types] [--runtime-import @pactum/client] --out contract.client.ts`, or `contract_typescript()` / `contract_typescript_client()`) emits standalone TypeScript discriminated unions, operation maps, or a thin transport-agnostic typed HTTP/WebSocket client backed by `@pactum/client` (`PactumTransport` + `createFetchTransport` / `PactumWsTransport` + `createWebSocketTransport`, `ts` alias supported).
+- `cargo pactum typescript [<idl.json> | -p <crate>] --out contract.generated.d.ts` (or `--client [--types-import ./types] [--runtime-import pactum-client] --out contract.client.ts`, or `contract_typescript()` / `contract_typescript_client()`) emits standalone TypeScript discriminated unions, operation maps, or a thin transport-agnostic typed HTTP/WebSocket client backed by `pactum-client` (`PactumTransport` + `createFetchTransport` / `PactumWsTransport` + `createWebSocketTransport`, `ts` alias supported).
 - `cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs>` (or `--all` with `pactum.toml`) rebuilds target bindings cleanly.

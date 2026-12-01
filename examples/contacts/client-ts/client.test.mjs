@@ -45,4 +45,4 @@ await assert.rejects(
 const deleted = await client.deleteContact({ params: { id: created.id } });
 assert.equal(deleted.ok, true);
 
-console.log("contacts @pactum/client generated client ok");
+console.log("contacts pactum-client generated client ok");

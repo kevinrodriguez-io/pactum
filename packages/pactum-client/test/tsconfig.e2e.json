@@ -5,7 +5,7 @@
     "moduleResolution": "Bundler",
     "noEmit": true,
     "paths": {
-      "@pactum/client": ["../dist/index.d.ts"]
+      "pactum-client": ["../dist/index.d.ts"]
     }
   },
   "include": ["../.e2e-generated/*.ts", "../.e2e-generated/*.d.ts"]
