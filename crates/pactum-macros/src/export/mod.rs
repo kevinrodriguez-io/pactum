@@ -303,4 +303,47 @@ mod tests {
         assert!(out.contains("uniffi :: Record"), "got: {out}");
         assert!(!out.contains("custom_newtype"), "got: {out}");
     }
+
+    #[test]
+    fn export_enum_fallback_preserves_serde_rename_optional_and_flatten() {
+        let out = expand_ok(
+            quote! {},
+            quote! {
+                #[serde(tag = "command", rename_all = "snake_case")]
+                pub enum Cmd {
+                    #[reply(Ack)]
+                    #[serde(rename_all = "camelCase")]
+                    SendNote {
+                        user_name: Option<String>,
+                        #[serde(default)]
+                        retry_count: u32,
+                        #[serde(flatten)]
+                        meta: Meta,
+                    },
+                }
+            },
+        );
+        assert!(out.contains("\"send_note\""), "got: {out}");
+        assert!(out.contains("\"userName\""), "got: {out}");
+        assert!(out.contains("\"retryCount\""), "got: {out}");
+        assert!(out.contains("optional : true"), "got: {out}");
+        assert!(out.contains("flatten : true"), "got: {out}");
+
+        // Without `rename_all`, Rust variant names are preserved verbatim (matching Serde)
+        // and tuple variants emit `field_0`, `field_1`, ...
+        let plain = expand_ok(
+            quote! {},
+            quote! {
+                pub enum PlainCmd {
+                    #[reply(Ack)]
+                    SendNote(String, Option<u32>),
+                }
+            },
+        );
+        assert!(plain.contains("\"SendNote\""), "got: {plain}");
+        assert!(!plain.contains("\"sendNote\""), "got: {plain}");
+        assert!(plain.contains("\"field_0\""), "got: {plain}");
+        assert!(plain.contains("\"field_1\""), "got: {plain}");
+        assert!(plain.contains("optional : true"), "got: {plain}");
+    }
 }

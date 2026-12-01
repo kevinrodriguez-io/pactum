@@ -105,3 +105,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Dry-run crate packaging
         run: bash scripts/publish.sh --dry-run
+
+  cross-platform:
+    name: Cross-platform (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test core crates & CLI
+        run: cargo test -p pactum-syntax -p pactum-annotations-macros -p pactum-annotations -p pactum-core -p pactum-macros -p pactum -p cargo-pactum
+      - name: Contract purity & skill spec check
+        run: cargo run -p cargo-pactum -- check

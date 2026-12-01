@@ -303,7 +303,10 @@ pub(crate) fn expand_workspace_member_dirs(
         let has_glob =
             norm_entry.contains('*') || norm_entry.contains('?') || norm_entry.contains('[');
         if has_glob {
-            let pattern = canon_root.join(&norm_entry).to_string_lossy().to_string();
+            let glob_root = crate::idl::strip_windows_verbatim(&canon_root);
+            let escaped_root =
+                glob::Pattern::escape(&glob_root.to_string_lossy().replace('\\', "/"));
+            let pattern = format!("{}/{}", escaped_root.trim_end_matches('/'), norm_entry);
             let paths = glob::glob(&pattern)
                 .map_err(|e| format!("invalid workspace member glob `{entry}`: {e}"))?;
             let mut matched = Vec::new();

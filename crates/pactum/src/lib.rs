@@ -47,7 +47,8 @@ pub use pactum_annotations::{
 #[cfg(feature = "json")]
 pub use pactum_core::{
     render_agent_tools_json, render_idl_json, render_json_schema, render_openapi_json,
-    render_typescript, render_typescript_with, RouteBinding, TypeScriptOptions,
+    render_typescript, render_typescript_client, render_typescript_client_with,
+    render_typescript_with, RouteBinding, TypeScriptClientOptions, TypeScriptOptions,
 };
 pub use pactum_core::{
     decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with,

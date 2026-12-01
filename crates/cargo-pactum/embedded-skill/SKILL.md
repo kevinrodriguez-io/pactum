@@ -144,5 +144,5 @@ contract! {
 - Every `#[serde(rename_all = "camelCase")]` field reports wire keys (`clientId`) in `FieldIssue.field` and `FieldSchema.name`.
 - `cargo pactum idl [-p <crate>]` extracts ContractCatalog IDL JSON directly without a hand-written binary.
 - `cargo pactum diff old.idl.json new.idl.json` (or `--against <git-ref>`) catches breaking contract changes in CI.
-- `cargo pactum typescript [<idl.json> | -p <crate>] --out contract.generated.d.ts` (or `contract_typescript()`) emits standalone TypeScript discriminated unions and operation maps (`ts` alias supported).
+- `cargo pactum typescript [<idl.json> | -p <crate>] --out contract.generated.d.ts` (or `--client [--types-import ./types] --out contract.client.ts`, or `contract_typescript()` / `contract_typescript_client()`) emits standalone TypeScript discriminated unions, operation maps, or a zero-dependency transport-agnostic typed client (`PactumTransport<RequestOptions>` with default `createFetchTransport`, `ts` alias supported).
 - `cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs>` (or `--all` with `pactum.toml`) rebuilds target bindings cleanly.

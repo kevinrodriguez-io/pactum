@@ -103,16 +103,22 @@ fn env_is_truthy(key: &str) -> bool {
     })
 }
 
-fn normalize_cargo_path(path: &Path) -> String {
-    let raw = path.display().to_string();
-    let stripped = if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
-        format!(r"\\{unc}")
+pub(crate) fn strip_windows_verbatim(path: &Path) -> PathBuf {
+    let raw = path.to_string_lossy();
+    if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{unc}"))
     } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
-        rest.to_string()
+        PathBuf::from(rest)
     } else {
-        raw
-    };
-    stripped.replace('\\', "/")
+        path.to_path_buf()
+    }
+}
+
+fn normalize_cargo_path(path: &Path) -> String {
+    strip_windows_verbatim(path)
+        .display()
+        .to_string()
+        .replace('\\', "/")
 }
 
 fn resolve_contract_pkg(dir: &Path, crate_override: Option<&str>) -> Result<String, String> {
@@ -313,6 +319,18 @@ mod tests {
 
     #[test]
     fn normalizes_windows_unc_paths_cleanly() {
+        assert_eq!(
+            strip_windows_verbatim(Path::new(r"\\?\C:\Users\dev\contract")),
+            PathBuf::from(r"C:\Users\dev\contract")
+        );
+        assert_eq!(
+            strip_windows_verbatim(Path::new(r"\\?\UNC\server\share\contract")),
+            PathBuf::from(r"\\server\share\contract")
+        );
+        assert_eq!(
+            strip_windows_verbatim(Path::new("/tmp/contract")),
+            PathBuf::from("/tmp/contract")
+        );
         assert_eq!(
             normalize_cargo_path(Path::new(r"\\?\C:\Users\dev\contract")),
             "C:/Users/dev/contract"
