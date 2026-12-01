@@ -17,6 +17,55 @@ pub fn is_deprecated(attrs: &[syn::Attribute]) -> bool {
     model::parse::is_deprecated(attrs)
 }
 
+/// Subset of `#[serde(...)]` attributes relevant to wire names and field optionality.
+#[derive(Debug, Clone, Default)]
+pub struct SerdeMeta {
+    pub rename: Option<String>,
+    rename_all: model::RenameRule,
+    pub skip_serializing_if: bool,
+    pub default: bool,
+    pub flatten: bool,
+}
+
+impl SerdeMeta {
+    /// Apply container-level `rename_all` (if any) to a Rust field identifier.
+    pub fn apply_field_rename_all(&self, ident: &str) -> String {
+        self.rename_all.apply_field(ident)
+    }
+
+    /// Apply container-level `rename_all` (if any) to a Rust enum variant identifier.
+    pub fn apply_variant_rename_all(&self, ident: &str) -> String {
+        self.rename_all.apply_variant(ident)
+    }
+
+    /// Apply container-level `rename_all` (if any) to a Rust field identifier.
+    pub fn apply_rename_all(&self, ident: &str) -> String {
+        self.apply_field_rename_all(ident)
+    }
+
+    /// True if an explicit `#[serde(rename_all = "...")]` was parsed.
+    pub fn has_rename_all(&self) -> bool {
+        !matches!(self.rename_all, model::RenameRule::None)
+    }
+}
+
+/// Parse wire-relevant `#[serde(...)]` attributes from an item, variant, or field.
+pub fn parse_serde_meta(attrs: &[syn::Attribute]) -> SerdeMeta {
+    let parsed = model::parse::parse_serde_attrs(attrs);
+    SerdeMeta {
+        rename: parsed.rename,
+        rename_all: parsed.rename_all,
+        skip_serializing_if: parsed.skip_serializing_if,
+        default: parsed.default,
+        flatten: parsed.flatten,
+    }
+}
+
+/// True if `ty` has `Option` as its final path segment.
+pub fn is_option_type(ty: &syn::Type) -> bool {
+    model::parse::is_option(ty)
+}
+
 /// Expand `#[derive(Model)]` / `#[derive(PactumModel)]` using `default_crate` as the runtime root.
 pub fn expand_model(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {
     model::expand(input, default_crate)

@@ -49,7 +49,7 @@ pub(crate) struct ResolvedScope {
     pub generated_zst: Option<Ident>,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(crate) enum RenameRule {
     #[default]
     None,

@@ -41,17 +41,24 @@ enum RepoLayout {
 }
 
 pub(crate) fn run_init_args(args: InitArgs) -> Result<i32, String> {
-    let dir = args.dir;
-    let resolved_dir = if dir.exists() {
-        fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone())
-    } else {
-        fs::create_dir_all(&dir)
-            .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
-        fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone())
-    };
+    let targets: Vec<String> = args
+        .targets
+        .into_iter()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    validate_targets(&targets)?;
 
+    let dir = args.dir;
     let raw_name = args.name.unwrap_or_else(|| {
-        resolved_dir
+        let name_source = if dir.exists() {
+            fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone())
+        } else if dir.file_name().is_some() {
+            dir.clone()
+        } else {
+            std::env::current_dir().unwrap_or_else(|_| dir.clone())
+        };
+        name_source
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("app")
@@ -61,13 +68,6 @@ pub(crate) fn run_init_args(args: InitArgs) -> Result<i32, String> {
     if slug.is_empty() {
         return Err("project name must contain alphanumeric characters".to_string());
     }
-
-    let targets: Vec<String> = args
-        .targets
-        .into_iter()
-        .map(|s| s.trim().to_ascii_lowercase())
-        .filter(|s| !s.is_empty())
-        .collect();
 
     let opts = InitOptions {
         dir,
@@ -94,7 +94,32 @@ pub(crate) struct InitOptions {
     pub claude: bool,
 }
 
+fn canonical_target_lang(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "python" | "py" => Some("python"),
+        "swift" | "ios" => Some("swift"),
+        "kotlin" | "kt" | "android" => Some("kotlin"),
+        "go" | "golang" => Some("go"),
+        "cs" | "csharp" | "dotnet" => Some("cs"),
+        "node" | "napi" => Some("node"),
+        "wasm" | "wasm2" => Some("wasm"),
+        _ => None,
+    }
+}
+
+pub(crate) fn validate_targets(targets: &[String]) -> Result<(), String> {
+    for raw in targets {
+        if canonical_target_lang(raw).is_none() {
+            return Err(format!(
+                "unknown --targets value `{raw}` (expected one of: python, swift, kotlin, go, cs, node, wasm)"
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
+    validate_targets(&opts.targets)?;
     let dir = &opts.dir;
     fs::create_dir_all(dir).map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
 
@@ -114,8 +139,14 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
         }
     };
 
-    let has_wasm = opts.targets.iter().any(|t| t == "wasm" || t == "wasm2");
-    let has_node = opts.targets.iter().any(|t| t == "node" || t == "napi");
+    let has_wasm = opts
+        .targets
+        .iter()
+        .any(|t| canonical_target_lang(t) == Some("wasm"));
+    let has_node = opts
+        .targets
+        .iter()
+        .any(|t| canonical_target_lang(t) == Some("node"));
 
     let (contract_rel, logic_rel, node_rel) = match layout {
         RepoLayout::Empty => (
@@ -270,15 +301,8 @@ fn render_pactum_toml(
     let mut blocks: Vec<String> = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
     for raw in targets {
-        let lang = match raw.as_str() {
-            "python" => "python",
-            "swift" => "swift",
-            "kotlin" => "kotlin",
-            "go" => "go",
-            "cs" | "csharp" => "cs",
-            "node" | "napi" => "node",
-            "wasm" | "wasm2" => "wasm",
-            _ => continue,
+        let Some(lang) = canonical_target_lang(raw) else {
+            continue;
         };
         if seen.contains(&lang) {
             continue;
@@ -739,11 +763,13 @@ mod tests {
     }
 
     #[test]
-    fn render_pactum_toml_covers_all_languages_and_parses() {
-        let targets: Vec<String> = ["python", "swift", "kotlin", "go", "csharp", "napi", "wasm2", "python", "bogus"]
-            .into_iter()
-            .map(String::from)
-            .collect();
+    fn render_pactum_toml_covers_all_languages_and_aliases_and_parses() {
+        let targets: Vec<String> = [
+            "py", "ios", "kt", "android", "golang", "dotnet", "NAPI", "wasm2", "python", "bogus",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect();
         let toml = render_pactum_toml("shop-contract", "shop-node", "crates/shop-node", &targets).unwrap();
         let cfg = crate::config::parse_pactum_config(&toml).unwrap();
         let langs: Vec<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
@@ -752,5 +778,34 @@ mod tests {
         assert!(cfg.targets[6].release);
         assert!(render_pactum_toml("a", "b", "c", &[]).is_none());
         assert!(render_pactum_toml("a", "b", "c", &["bogus".to_string()]).is_none());
+    }
+
+    #[test]
+    fn init_rejects_unknown_target_typos_without_creating_dir() {
+        let dir = env::temp_dir().join(format!("pactum-init-bad-target-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let err = run_init_args(InitArgs {
+            dir: dir.clone(),
+            name: Some("shop".into()),
+            with_logic: false,
+            targets: vec!["pyhton".into()],
+            no_skill: true,
+            claude: false,
+        })
+        .unwrap_err();
+        assert!(err.contains("unknown --targets value `pyhton`"), "got: {err}");
+        assert!(!dir.exists(), "should not create directory on invalid target");
+
+        let bad_slug_err = run_init_args(InitArgs {
+            dir: dir.clone(),
+            name: Some("!!!".into()),
+            with_logic: false,
+            targets: vec![],
+            no_skill: true,
+            claude: false,
+        })
+        .unwrap_err();
+        assert!(bad_slug_err.contains("alphanumeric"), "got: {bad_slug_err}");
+        assert!(!dir.exists(), "should not create directory on invalid slug");
     }
 }

@@ -309,7 +309,7 @@ contract! {
 - **Per `#[export]` pure/async function or resolver trait:**
   - `#[export] pub fn` keeps its idiomatic Rust signature (`&str`, `&[T]`, `&T`, `Result<T, Error>`) while exporting UniFFI/WASM2 and Node.js NAPI (`<fn>_napi`) bindings.
   - `#[export] pub trait` + `#[export] pub async fn(..., r: &dyn Resolver)` lets contract crates declare host-resolved async interfaces (DB uniqueness, permission/policy lookups) with zero IO or Tokio dependencies inside the contract crate, generating UniFFI `with_foreign` async callbacks and NAPI `ThreadsafeFunction` JS-object adapters.
-- **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, `contract_agent_tools_json()`, and `contract_typescript()` (plus `*_host` / `*_napi` wrappers). Operations also accept optional `params <Type>`, `query <Type>`, `headers <Type>`, and `errors [404, 409]` clauses after `@ METHOD "/path" = status` to emit typed OpenAPI/Agent-Tools parameters, error responses, and TypeScript `ContractOperations` metadata.
+- **Per `pactum::contract!`:** `Endpoint` enum (`Endpoint::CreateBooking.path()`, `.colon_path()`, `.path_with(PathStyle)`, `.format_path(&[...])`, `.route()` returning `RouteMeta`), `route_of(Endpoint)` (`PactumRoute`), `route_with(Endpoint, PactumPathStyle)`, `format_path(Endpoint, args)`, `route_of_napi`/`route_with_napi`/`format_path_napi`, `contract_catalog()`, `contract_operations()`, `contract_idl_json()`, `contract_json_schema()`, `contract_openapi_json()`, `contract_agent_tools_json()`, `contract_typescript()` (plus `*_host` / `*_napi` wrappers for the catalog/schema/IDL/agent-tools helpers), and `contract_typescript_client()` (Rust-only). Operations also accept optional `params <Type>`, `query <Type>`, `headers <Type>`, and `errors [404, 409]` clauses after `@ METHOD "/path" = status` to emit typed OpenAPI/Agent-Tools parameters, error responses, TypeScript `ContractOperations` metadata, and typed `fetch` client methods.
 
 ---
 
@@ -502,6 +502,7 @@ pactum::decode_with::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes, &
   - `contract_openapi_json()` — OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
   - `contract_agent_tools_json()` — Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
   - `contract_typescript()` — Standalone TypeScript declarations (`.d.ts`) for models, discriminated command/event unions, reply maps, and `ContractOperations`.
+  - `contract_typescript_client()` — Zero-dependency typed TypeScript `fetch` client (`.ts`) with `PactumHttpError`, `CONTRACT_ROUTES`, `createClient`, and `ContractClient`.
 
 ---
 
@@ -623,9 +624,9 @@ cargo pactum idl [-p <crate>] [--features <csv>] [--out contract.idl.json]
 cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>
 cargo pactum diff --against <git-ref> [<tracked.idl.json> | -p <crate>]
 
-# Render JSON Schema, Agent Tools, TypeScript, or OpenAPI 3.1 (from an IDL file OR directly via `-p <crate>`)
-cargo pactum schema [<idl.json> | -p <crate>] [--format json-schema|agent-tools|typescript] [--out <file>]
-cargo pactum typescript [<idl.json> | -p <crate>] [--out <file>]   # alias: `ts`
+# Render JSON Schema, Agent Tools, TypeScript, typed TS fetch client, or OpenAPI 3.1 (from an IDL file OR directly via `-p <crate>`)
+cargo pactum schema [<idl.json> | -p <crate>] [--format json-schema|agent-tools|typescript|typescript-client] [--out <file>]
+cargo pactum typescript [<idl.json> | -p <crate>] [--client [--types-import ./types]] [--out <file>]   # alias: `ts`
 cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out <file>]
 ```
 

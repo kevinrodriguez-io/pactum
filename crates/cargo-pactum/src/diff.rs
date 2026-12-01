@@ -9,7 +9,8 @@ use clap::Args;
 use pactum_annotations::{FieldSchema, InvariantSpec, ModelKind, ModelSchema};
 use pactum_core::{
     render_agent_tools_json, render_json_schema, render_openapi_json, render_typescript,
-    ContractCatalog, RouteBinding,
+    render_typescript_client, render_typescript_client_with, ContractCatalog, RouteBinding,
+    TypeScriptClientOptions,
 };
 
 static NEXT_WT_ID: AtomicU64 = AtomicU64::new(1);
@@ -18,7 +19,7 @@ static NEXT_WT_ID: AtomicU64 = AtomicU64::new(1);
 pub(crate) struct SchemaArgs {
     /// Contract IDL JSON file path (if omitted, extracts IDL from `-p`/`--dir` crate)
     pub idl: Option<String>,
-    /// Output format (json-schema, agent-tools, typescript)
+    /// Output format (json-schema, agent-tools, typescript, typescript-client)
     #[arg(long, default_value = "json-schema")]
     pub format: String,
     /// Contract crate package name when extracting directly without an IDL file
@@ -54,6 +55,12 @@ pub(crate) struct TypescriptArgs {
     /// Pass `--offline` to Cargo when extracting directly
     #[arg(long)]
     pub offline: bool,
+    /// Generate a zero-dependency typed `fetch` client instead of `.d.ts` declarations only
+    #[arg(long)]
+    pub client: bool,
+    /// Import contract types from this module specifier (e.g. `./types.ts`) instead of inlining them (requires `--client`)
+    #[arg(long = "types-import", requires = "client")]
+    pub types_import: Option<String>,
     /// Output file path (prints to stdout if omitted)
     #[arg(long, short = 'o')]
     pub out: Option<String>,
@@ -140,6 +147,9 @@ pub(crate) fn run_schema_args(args: SchemaArgs) -> Result<i32, String> {
         "json-schema" => render_json_schema(&catalog).map_err(|e| e.to_string())?,
         "agent-tools" => render_agent_tools_json(&catalog).map_err(|e| e.to_string())?,
         "typescript" | "ts" => render_typescript(&catalog).map_err(|e| e.to_string())?,
+        "typescript-client" | "ts-client" => {
+            render_typescript_client(&catalog).map_err(|e| e.to_string())?
+        }
         other => return Err(format!("unknown format `{other}`")),
     };
     write_or_print(&output, args.out.as_deref())?;
@@ -154,7 +164,15 @@ pub(crate) fn run_typescript_args(args: TypescriptArgs) -> Result<i32, String> {
         &args.features,
         args.offline,
     )?;
-    let output = render_typescript(&catalog).map_err(|e| e.to_string())?;
+    let output = if args.client {
+        let opts = TypeScriptClientOptions {
+            types_import: args.types_import,
+            ..Default::default()
+        };
+        render_typescript_client_with(&catalog, &opts).map_err(|e| e.to_string())?
+    } else {
+        render_typescript(&catalog).map_err(|e| e.to_string())?
+    };
     write_or_print(&output, args.out.as_deref())?;
     Ok(0)
 }
@@ -230,20 +248,23 @@ struct GitWorktreeGuard {
 
 impl Drop for GitWorktreeGuard {
     fn drop(&mut self) {
+        let git_root = crate::idl::strip_windows_verbatim(&self.repo_root);
+        let wt_dir = crate::idl::strip_windows_verbatim(&self.wt_dir);
         let _ = Command::new("git")
             .args(["-C"])
-            .arg(&self.repo_root)
+            .arg(&git_root)
             .args(["worktree", "remove", "--force"])
-            .arg(&self.wt_dir)
+            .arg(&wt_dir)
             .output();
         let _ = fs::remove_dir_all(&self.wt_dir);
     }
 }
 
 fn git_repo_root(start_dir: &Path) -> Result<PathBuf, String> {
+    let git_dir = crate::idl::strip_windows_verbatim(start_dir);
     let out = Command::new("git")
         .arg("-C")
-        .arg(start_dir)
+        .arg(&git_dir)
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .map_err(|e| format!("failed to invoke git: {e}"))?;
@@ -290,9 +311,10 @@ fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, 
             .replace('\\', "/");
 
         let spec = format!("{git_ref}:{rel}");
+        let git_root = crate::idl::strip_windows_verbatim(&canon_root);
         let out = Command::new("git")
             .arg("-C")
-            .arg(&canon_root)
+            .arg(&git_root)
             .args(["show", &spec])
             .output()
             .map_err(|e| format!("failed to run git show {spec}: {e}"))?;
@@ -335,11 +357,13 @@ fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, 
         seq
     ));
     let shared_target_dir = canon_root.join("target/pactum-idl-runner");
+    let git_root = crate::idl::strip_windows_verbatim(&canon_root);
+    let git_wt_dir = crate::idl::strip_windows_verbatim(&wt_dir);
     let out = Command::new("git")
         .arg("-C")
-        .arg(&canon_root)
+        .arg(&git_root)
         .args(["worktree", "add", "--detach"])
-        .arg(&wt_dir)
+        .arg(&git_wt_dir)
         .arg(git_ref)
         .output()
         .map_err(|e| format!("failed to run git worktree add: {e}"))?;
@@ -350,7 +374,7 @@ fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, 
         ));
     }
     let _wt_guard = GitWorktreeGuard {
-        repo_root: canon_root,
+        repo_root: git_root,
         wt_dir: wt_dir.clone(),
     };
 
@@ -1157,6 +1181,8 @@ mod tests {
             dir: PathBuf::from("."),
             features: vec![],
             offline: false,
+            client: false,
+            types_import: None,
             out: Some(ts_out_1.to_str().unwrap().to_string()),
         })
         .unwrap();
@@ -1180,6 +1206,60 @@ mod tests {
         assert!(body_1.contains("export type OkView = {\n  ok: boolean;\n};"));
         assert!(body_1.contains("export type ContractOperations = {"));
         assert!(body_1.contains("export type ContractEndpointName = \"health\";"));
+
+        let client_out_1 = dir.join("nested/client-1.ts");
+        let client_out_2 = dir.join("nested/client-2.ts");
+        let client_out_3 = dir.join("nested/client-3.ts");
+        assert_eq!(
+            run_typescript_args(TypescriptArgs {
+                idl: Some(idl_path.to_str().unwrap().to_string()),
+                crate_name: None,
+                dir: PathBuf::from("."),
+                features: vec![],
+                offline: false,
+                client: true,
+                types_import: None,
+                out: Some(client_out_1.to_str().unwrap().to_string()),
+            })
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            run_schema_args(SchemaArgs {
+                idl: Some(idl_path.to_str().unwrap().to_string()),
+                format: "typescript-client".to_string(),
+                crate_name: None,
+                dir: PathBuf::from("."),
+                features: vec![],
+                offline: false,
+                out: Some(client_out_2.to_str().unwrap().to_string()),
+            })
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            run_typescript_args(TypescriptArgs {
+                idl: Some(idl_path.to_str().unwrap().to_string()),
+                crate_name: None,
+                dir: PathBuf::from("."),
+                features: vec![],
+                offline: false,
+                client: true,
+                types_import: Some("./types.ts".to_string()),
+                out: Some(client_out_3.to_str().unwrap().to_string()),
+            })
+            .unwrap(),
+            0
+        );
+
+        let client_1 = fs::read_to_string(&client_out_1).unwrap();
+        let client_2 = fs::read_to_string(&client_out_2).unwrap();
+        let client_3 = fs::read_to_string(&client_out_3).unwrap();
+        assert_eq!(client_1, client_2);
+        assert!(client_1.contains("export function createClient(options: PactumClientOptions)"));
+        assert!(client_1.contains("async health(init?: PactumRequestOptions): Promise<OkView>"));
+        assert!(client_3.contains("import type { OkView } from \"./types.ts\";"));
+        assert!(!client_3.contains("export type OkView = {"));
 
         let _ = fs::remove_dir_all(&dir);
     }

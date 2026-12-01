@@ -90,6 +90,43 @@ pub(crate) struct OpExtras {
 }
 
 pub(crate) fn run_add_args(args: AddArgs) -> Result<i32, String> {
+    if !matches!(args.kind, AddKind::Operation) {
+        let mut bad_flags = Vec::new();
+        if args.method.is_some() {
+            bad_flags.push("--method");
+        }
+        if args.path.is_some() {
+            bad_flags.push("--path");
+        }
+        if args.body.is_some() {
+            bad_flags.push("--body");
+        }
+        if args.response.is_some() {
+            bad_flags.push("--response");
+        }
+        if args.status.is_some() {
+            bad_flags.push("--status");
+        }
+        if args.params.is_some() {
+            bad_flags.push("--params");
+        }
+        if args.query.is_some() {
+            bad_flags.push("--query");
+        }
+        if args.headers.is_some() {
+            bad_flags.push("--headers");
+        }
+        if !args.errors.is_empty() {
+            bad_flags.push("--errors");
+        }
+        if !bad_flags.is_empty() {
+            return Err(format!(
+                "{} can only be used with `cargo pactum add operation` (got `add {}`)",
+                bad_flags.join(", "),
+                args.kind.as_str()
+            ));
+        }
+    }
     if let Some(bad) = args.errors.iter().find(|c| !(400..=599).contains(*c)) {
         return Err(format!("`--errors` status `{bad}` must be in 400..=599"));
     }
@@ -774,5 +811,35 @@ mod tests {
         let content = fs::read_to_string(&lib_rs).unwrap();
         assert!(content.contains("errors [404, 409]"), "{content}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn add_rejects_operation_only_flags_on_other_kinds() {
+        let args = AddArgs {
+            kind: AddKind::Model,
+            name: "Item".into(),
+            dir: env::temp_dir().join("pactum-add-bad-kind-flags"),
+            crate_name: None,
+            fields: None,
+            method: Some("POST".into()),
+            path: Some("/items".into()),
+            body: None,
+            response: None,
+            status: Some(201),
+            params: Some("ItemParams".into()),
+            query: None,
+            headers: None,
+            errors: vec![404],
+            reply: None,
+            cmd_enum: None,
+            rule_type: "String".into(),
+        };
+        let err = run_add_args(args).unwrap_err();
+        assert!(err.contains("--method"), "got: {err}");
+        assert!(err.contains("--path"), "got: {err}");
+        assert!(err.contains("--status"), "got: {err}");
+        assert!(err.contains("--params"), "got: {err}");
+        assert!(err.contains("--errors"), "got: {err}");
+        assert!(err.contains("add model"), "got: {err}");
     }
 }

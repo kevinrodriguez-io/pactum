@@ -42,9 +42,9 @@ pub(crate) enum Command {
     Idl(idl::IdlArgs),
     /// Diff two contract IDL JSON catalogs and report breaking/non-breaking changes
     Diff(diff::DiffArgs),
-    /// Render JSON Schema, Agent Tools, or TypeScript from an IDL file or `-p <crate>`
+    /// Render JSON Schema, Agent Tools, TypeScript, or a TypeScript client from an IDL file or `-p <crate>`
     Schema(diff::SchemaArgs),
-    /// Render TypeScript definitions from an IDL file or `-p <crate>`
+    /// Render TypeScript definitions (or a typed `fetch` client with `--client`) from an IDL file or `-p <crate>`
     #[command(visible_alias = "ts")]
     Typescript(diff::TypescriptArgs),
     /// Render OpenAPI 3.1 JSON from an IDL file or `-p <crate>`

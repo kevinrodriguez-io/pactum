@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use heck::{ToLowerCamelCase, ToSnakeCase, ToUpperCamelCase};
+use heck::{ToSnakeCase, ToUpperCamelCase};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Error, Fields, Ident, ItemEnum, ItemStruct, Path, Result};
@@ -501,6 +501,8 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
     let mut reply_paths: Vec<(String, Path)> = Vec::new();
     let mut seen_replies = HashSet::new();
 
+    let enum_serde = pactum_syntax::parse_serde_meta(&item.attrs);
+
     for variant in &item.variants {
         let Some(reply_path) = parse_reply(&variant.attrs)? else {
             continue;
@@ -510,44 +512,68 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
             reply_paths.push((reply.clone(), reply_path));
         }
 
-        let wire_name = variant.ident.to_string().to_lower_camel_case();
+        let variant_serde = pactum_syntax::parse_serde_meta(&variant.attrs);
+        let raw_vname = variant.ident.to_string();
+        let wire_name = variant_serde
+            .rename
+            .clone()
+            .unwrap_or_else(|| enum_serde.apply_variant_rename_all(&raw_vname));
         let cmd_doc = match pactum_syntax::extract_doc(&variant.attrs) {
             Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
             None => quote! { ::core::option::Option::None },
         };
         let cmd_deprecated = pactum_syntax::is_deprecated(&variant.attrs);
+        let emit_field = |fname: String, f: &syn::Field| {
+            let f_serde = pactum_syntax::parse_serde_meta(&f.attrs);
+            let t = &f.ty;
+            let ty = quote!(#t).to_string().replace(' ', "");
+            let optional = pactum_syntax::is_option_type(t)
+                || f_serde.skip_serializing_if
+                || f_serde.default;
+            let flatten = f_serde.flatten;
+            let f_doc = match pactum_syntax::extract_doc(&f.attrs) {
+                Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
+                None => quote! { ::core::option::Option::None },
+            };
+            let f_deprecated = pactum_syntax::is_deprecated(&f.attrs);
+            quote! {
+                ::pactum::FieldSchema {
+                    name: #fname.to_string(),
+                    type_name: #ty.to_string(),
+                    optional: #optional,
+                    ts_type: ::core::option::Option::None,
+                    doc: #f_doc,
+                    deprecated: #f_deprecated,
+                    flatten: #flatten,
+                    normalizers: ::std::vec::Vec::new(),
+                    invariants: ::std::vec::Vec::new(),
+                    items: ::core::option::Option::None,
+                    map_keys: ::core::option::Option::None,
+                    map_values: ::core::option::Option::None,
+                }
+            }
+        };
         let fields = match &variant.fields {
             Fields::Named(named) => named
                 .named
                 .iter()
                 .map(|f| {
-                    let fname = f.ident.as_ref().unwrap().to_string();
-                    let t = &f.ty;
-                    let ty = quote!(#t).to_string().replace(' ', "");
-                    let f_doc = match pactum_syntax::extract_doc(&f.attrs) {
-                        Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
-                        None => quote! { ::core::option::Option::None },
-                    };
-                    let f_deprecated = pactum_syntax::is_deprecated(&f.attrs);
-                    quote! {
-                        ::pactum::FieldSchema {
-                            name: #fname.to_string(),
-                            type_name: #ty.to_string(),
-                            optional: false,
-                            ts_type: ::core::option::Option::None,
-                            doc: #f_doc,
-                            deprecated: #f_deprecated,
-                            flatten: false,
-                            normalizers: ::std::vec::Vec::new(),
-                            invariants: ::std::vec::Vec::new(),
-                            items: ::core::option::Option::None,
-                            map_keys: ::core::option::Option::None,
-                            map_values: ::core::option::Option::None,
-                        }
-                    }
+                    let rust_fname = f.ident.as_ref().unwrap().to_string();
+                    let f_serde = pactum_syntax::parse_serde_meta(&f.attrs);
+                    let fname = f_serde
+                        .rename
+                        .clone()
+                        .unwrap_or_else(|| variant_serde.apply_field_rename_all(&rust_fname));
+                    emit_field(fname, f)
                 })
                 .collect::<Vec<_>>(),
-            _ => Vec::new(),
+            Fields::Unnamed(unnamed) => unnamed
+                .unnamed
+                .iter()
+                .enumerate()
+                .map(|(idx, f)| emit_field(format!("field_{idx}"), f))
+                .collect::<Vec<_>>(),
+            Fields::Unit => Vec::new(),
         };
         commands.push(quote! {
             ::pactum::CommandSpec {

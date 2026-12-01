@@ -42,7 +42,10 @@ pub use json_schema::{
     render_agent_tools_json, render_json_schema, render_openapi_json, RouteBinding,
 };
 #[cfg(feature = "json")]
-pub use typescript::{render_typescript, render_typescript_with, TypeScriptOptions};
+pub use typescript::{
+    render_typescript, render_typescript_client, render_typescript_client_with,
+    render_typescript_with, TypeScriptClientOptions, TypeScriptOptions,
+};
 pub use path::{
     format_segments, parse_path_template, render_owned_segments, render_segments, PathSegment,
     PathSegmentMeta, PathStyle,

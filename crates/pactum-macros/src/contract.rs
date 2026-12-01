@@ -790,6 +790,10 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             pub fn contract_typescript() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
                 ::pactum::render_typescript(&contract_catalog())
             }
+
+            pub fn contract_typescript_client() -> ::core::result::Result<::std::string::String, ::pactum::Error> {
+                ::pactum::render_typescript_client(&contract_catalog())
+            }
         }
     } else {
         quote! {}

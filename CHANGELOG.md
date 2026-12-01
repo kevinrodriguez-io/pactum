@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Added
+- **Typed TypeScript `fetch` client codegen:** Added `render_typescript_client` / `render_typescript_client_with` (`TypeScriptClientOptions`), `contract_typescript_client()` from `pactum::contract!`, `cargo pactum ts --client [--types-import <path>]`, and `cargo pactum schema --format typescript-client`. Emits zero-dependency strict TypeScript with `PactumHttpError`, `CONTRACT_ROUTES`, wildcard/path interpolation, query/header serialization, and typed per-operation methods.
+- **TypeScript enum & command variant JSDoc:** `render_typescript` now emits `/** ... */` JSDoc and `@deprecated` tags directly on enum and command union variants.
+- **Cross-OS CI & automated releases:** Added `macos-latest` and `windows-latest` jobs to `.github/workflows/ci.yml` and a tag-driven `.github/workflows/release.yml` workflow.
+
+### Changed
+- **Stricter CLI validation:** `cargo pactum init --targets ...` now rejects unknown target names with a helpful list of valid targets, and `cargo pactum add` rejects operation-only flags (`--params`, `--query`, `--headers`, `--errors`) on non-operation kinds.
+- **`#[export]` command enum serde fidelity:** Non-`Model` fallback catalog generation in `expand_enum` now honors `#[serde(rename_all)]`, `#[serde(rename)]`, `#[serde(default)]`, `#[serde(skip_serializing_if)]`, `#[serde(flatten)]`, and `Option<T>` optionality.
+
+### Removed
+- Removed `ServerEnvelope::from_wire_error` (deprecated since `0.4.0` in favor of `ServerEnvelope::from_pactum_error`).
+
 ## [0.5.0] - 2026-11-30
 
 ### Added
