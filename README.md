@@ -502,7 +502,7 @@ pactum::decode_with::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes, &
   - `contract_openapi_json()` — OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
   - `contract_agent_tools_json()` — Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
   - `contract_typescript()` — Standalone TypeScript declarations (`.d.ts`) for models, discriminated command/event unions, reply maps, and `ContractOperations`.
-  - `contract_typescript_client()` — Zero-dependency, transport-agnostic typed TypeScript client (`.ts`) with pluggable `PactumTransport<RequestOptions>` (works with `axios`, `ky`, custom transports) and a default `createFetchTransport` adapter (`HeadersInit`, full `RequestInit`/`credentials`, `PactumHttpError`), plus `CONTRACT_ROUTES`, `ContractClient<RequestOptions>`, and `createClient`.
+  - `contract_typescript_client()` — Zero-dependency, transport-agnostic typed TypeScript client (`.ts`) for HTTP operations (`PactumTransport<RequestOptions>` + default `createFetchTransport` with `HeadersInit`, full `RequestInit`/`credentials`, `PactumHttpError`, `CONTRACT_ROUTES`, `ContractClient<RequestOptions>`, `createClient`) and/or WebSocket commands & events (`PactumWsTransport<SendOptions>` + default `createWebSocketTransport`, `PactumClientEnvelope`/`PactumServerEnvelope`/`PactumWsError`, `ContractWsClient<SendOptions>`, `createWsClient`).
 
 ---
 

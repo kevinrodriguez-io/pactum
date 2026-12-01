@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use pactum_annotations::{FieldSchema, ModelKind, ModelSchema, VariantSchema};
+use pactum_annotations::{CommandSpec, FieldSchema, ModelKind, ModelSchema, VariantSchema};
 
 use crate::catalog::{ContractCatalog, OperationSpec};
 use crate::error::Error;
@@ -16,12 +16,12 @@ pub struct TypeScriptOptions {
     pub model_overrides: BTreeMap<String, String>,
 }
 
-/// Configuration options for typed TypeScript `fetch` client rendering.
+/// Configuration options for transport-agnostic typed TypeScript HTTP & WebSocket client rendering.
 #[derive(Debug, Clone, Default)]
 pub struct TypeScriptClientOptions {
     /// Underlying type declaration options (used for the banner and when `types_import` is `None`).
     pub ts: TypeScriptOptions,
-    /// Optional module specifier (e.g. `"./types.ts"`) to `import type { ... }` from instead of
+    /// Optional module specifier (e.g. `"./types"`) to `import type { ... }` from instead of
     /// inlining all contract type declarations into the client file.
     pub types_import: Option<String>,
 }
@@ -761,15 +761,15 @@ fn json_literal(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| format!("\"{}\"", s.replace('"', "\\\"")))
 }
 
-/// Render a zero-dependency typed TypeScript `fetch` client for all routed HTTP operations in
-/// `catalog`, inlining all contract type declarations.
+/// Render a zero-dependency, transport-agnostic typed TypeScript client for routed HTTP operations
+/// and/or WebSocket commands and events in `catalog`, inlining all contract type declarations.
 pub fn render_typescript_client(catalog: &ContractCatalog) -> Result<String, Error> {
     render_typescript_client_with(catalog, &TypeScriptClientOptions::default())
 }
 
-const RESERVED_CLIENT_EXPORTS: &[&str] = &[
-    "PactumFieldIssue",
-    "PactumErrorBody",
+const RESERVED_SHARED_CLIENT_EXPORTS: &[&str] = &["PactumFieldIssue", "PactumErrorBody"];
+
+const RESERVED_HTTP_CLIENT_EXPORTS: &[&str] = &[
     "PactumFetch",
     "PactumRequestOptions",
     "PactumFetchOptions",
@@ -783,15 +783,169 @@ const RESERVED_CLIENT_EXPORTS: &[&str] = &[
     "createClient",
 ];
 
-/// Render a zero-dependency typed TypeScript client (transport-agnostic `PactumTransport` with a
-/// default `createFetchTransport` adapter) and custom options (including optional `types_import`
-/// to import contract types from a separate `.d.ts` / `.ts` module).
+const RESERVED_WS_CLIENT_EXPORTS: &[&str] = &[
+    "PactumClientEnvelope",
+    "PactumServerEnvelope",
+    "PactumWsError",
+    "PactumWsWirePayload",
+    "PactumWsSocketLike",
+    "PactumWsSendOptions",
+    "PactumWsTransport",
+    "PactumWebSocketOptions",
+    "PactumWsClientOptions",
+    "ContractWsClient",
+    "createWebSocketTransport",
+    "createWsClient",
+];
+
+const RESERVED_WS_CLIENT_METHODS: &[&str] = &["send", "onEvent", "onError", "onClose", "close"];
+
+struct WsCommandEntry<'a> {
+    cmd: &'a CommandSpec,
+    tag: &'a str,
+    content: Option<&'a str>,
+    untagged: bool,
+}
+
+/// Render a zero-dependency, transport-agnostic typed TypeScript client covering routed HTTP
+/// operations (`PactumTransport` + default `createFetchTransport` + `createClient`) and/or
+/// WebSocket commands & events (`PactumWsTransport` + default `createWebSocketTransport` +
+/// `createWsClient`), with optional `types_import` to import contract types from a separate module.
 pub fn render_typescript_client_with(
     catalog: &ContractCatalog,
     opts: &TypeScriptClientOptions,
 ) -> Result<String, Error> {
     let existing_names: BTreeSet<&str> = catalog.models.iter().map(|m| m.name.as_str()).collect();
-    for reserved in RESERVED_CLIENT_EXPORTS {
+    let model_map: BTreeMap<&str, &ModelSchema> =
+        catalog.models.iter().map(|m| (m.name.as_str(), m)).collect();
+
+    let routed_ops: Vec<&OperationSpec> = catalog
+        .operations
+        .iter()
+        .filter(|op| op.method.is_some() && op.path.is_some())
+        .collect();
+
+    let cmd_models: Vec<&ModelSchema> = catalog
+        .models
+        .iter()
+        .filter(|m| m.kind == ModelKind::CommandEnum)
+        .collect();
+    let synthetic_cmd_model: Option<ModelSchema> =
+        if cmd_models.is_empty() && !catalog.commands.is_empty() {
+            if existing_names.contains("ContractCommand") {
+                return Err(Error::invalid(
+                    "TYPESCRIPT_CLIENT_COLLISION",
+                    "model `ContractCommand` collides with synthesized WebSocket command union `ContractCommand`",
+                ));
+            }
+            Some(ModelSchema {
+                name: "ContractCommand".to_string(),
+                kind: ModelKind::CommandEnum,
+                tag: Some("command".to_string()),
+                content: None,
+                untagged: false,
+                ts_type: None,
+                doc: None,
+                deprecated: false,
+                fields: Vec::new(),
+                invariants: Vec::new(),
+                variants: Vec::new(),
+                commands: catalog.commands.clone(),
+            })
+        } else {
+            None
+        };
+
+    let mut ws_command_enum_names: Vec<&str> = Vec::new();
+    let mut ws_commands: Vec<WsCommandEntry<'_>> = Vec::new();
+    for m in &cmd_models {
+        ws_command_enum_names.push(m.name.as_str());
+        let tag = m.tag.as_deref().unwrap_or("command");
+        for cmd in &m.commands {
+            ws_commands.push(WsCommandEntry {
+                cmd,
+                tag,
+                content: m.content.as_deref(),
+                untagged: m.untagged,
+            });
+        }
+    }
+    if let Some(ref synth) = synthetic_cmd_model {
+        ws_command_enum_names.push(synth.name.as_str());
+        let tag = synth.tag.as_deref().unwrap_or("command");
+        for cmd in &synth.commands {
+            ws_commands.push(WsCommandEntry {
+                cmd,
+                tag,
+                content: synth.content.as_deref(),
+                untagged: synth.untagged,
+            });
+        }
+    }
+
+    let event_name_set: BTreeSet<&str> = catalog.events.iter().map(String::as_str).collect();
+    let (ws_event_enum_names, has_uncovered_events) = if event_name_set.is_empty() {
+        (Vec::new(), false)
+    } else {
+        let candidates: Vec<&ModelSchema> = catalog
+            .models
+            .iter()
+            .filter(|m| {
+                m.kind == ModelKind::Enum
+                    && !m.variants.is_empty()
+                    && m.variants
+                        .iter()
+                        .all(|v| event_name_set.contains(v.name.as_str()))
+            })
+            .collect();
+        let selected: Vec<&ModelSchema> = if candidates.len() > 1 {
+            // Avoid falsely pulling in domain field enums whose variants happen to be a subset
+            // of `catalog.events` when other non-field event enums already cover the same events.
+            let mut field_referenced: BTreeSet<&str> = BTreeSet::new();
+            for m in &catalog.models {
+                if m.kind == ModelKind::Struct {
+                    for f in &m.fields {
+                        let ts = field_ts_type(f);
+                        collect_referenced_models(&ts, &existing_names, &mut field_referenced);
+                    }
+                }
+            }
+            let non_field: Vec<&ModelSchema> = candidates
+                .iter()
+                .copied()
+                .filter(|m| !field_referenced.contains(m.name.as_str()))
+                .collect();
+            let all_cand_variants: BTreeSet<&str> = candidates
+                .iter()
+                .flat_map(|m| m.variants.iter().map(|v| v.name.as_str()))
+                .collect();
+            let non_field_variants: BTreeSet<&str> = non_field
+                .iter()
+                .flat_map(|m| m.variants.iter().map(|v| v.name.as_str()))
+                .collect();
+            if !non_field.is_empty() && non_field_variants == all_cand_variants {
+                non_field
+            } else {
+                candidates
+            }
+        } else {
+            candidates
+        };
+        let covered: BTreeSet<&str> = selected
+            .iter()
+            .flat_map(|m| m.variants.iter().map(|v| v.name.as_str()))
+            .collect();
+        let uncovered = event_name_set.iter().any(|ev| !covered.contains(ev));
+        (
+            selected.into_iter().map(|m| m.name.as_str()).collect(),
+            uncovered,
+        )
+    };
+
+    let has_ws = !ws_commands.is_empty() || !catalog.events.is_empty();
+    let has_http = !routed_ops.is_empty() || !has_ws;
+
+    for reserved in RESERVED_SHARED_CLIENT_EXPORTS {
         if existing_names.contains(reserved) {
             return Err(Error::invalid(
                 "TYPESCRIPT_CLIENT_COLLISION",
@@ -799,6 +953,30 @@ pub fn render_typescript_client_with(
                     "model `{reserved}` collides with generated TypeScript client export `{reserved}`"
                 ),
             ));
+        }
+    }
+    if has_http {
+        for reserved in RESERVED_HTTP_CLIENT_EXPORTS {
+            if existing_names.contains(reserved) {
+                return Err(Error::invalid(
+                    "TYPESCRIPT_CLIENT_COLLISION",
+                    format!(
+                        "model `{reserved}` collides with generated TypeScript client export `{reserved}`"
+                    ),
+                ));
+            }
+        }
+    }
+    if has_ws {
+        for reserved in RESERVED_WS_CLIENT_EXPORTS {
+            if existing_names.contains(reserved) {
+                return Err(Error::invalid(
+                    "TYPESCRIPT_CLIENT_COLLISION",
+                    format!(
+                        "model `{reserved}` collides with generated TypeScript client export `{reserved}`"
+                    ),
+                ));
+            }
         }
     }
 
@@ -816,15 +994,6 @@ pub fn render_typescript_client_with(
         None => None,
     };
 
-    let model_map: BTreeMap<&str, &ModelSchema> =
-        catalog.models.iter().map(|m| (m.name.as_str(), m)).collect();
-
-    let routed_ops: Vec<&OperationSpec> = catalog
-        .operations
-        .iter()
-        .filter(|op| op.method.is_some() && op.path.is_some())
-        .collect();
-
     let mut seen_op_names: BTreeSet<&str> = BTreeSet::new();
     for op in &routed_ops {
         if !seen_op_names.insert(op.name.as_str()) {
@@ -835,30 +1004,62 @@ pub fn render_typescript_client_with(
         }
     }
 
+    let ws_method_names = resolve_ws_method_names(&ws_commands)?;
+
     let mut out = String::new();
     if let Some(import_spec) = import_spec {
         write_banner(&mut out, catalog, opts.ts.header.as_deref());
+        let mut available_imports: BTreeSet<&str> = existing_names.clone();
+        if let Some(ref synth) = synthetic_cmd_model {
+            if !existing_names.contains(synth.name.as_str()) {
+                available_imports.insert(synth.name.as_str());
+            }
+        }
         let mut imported: BTreeSet<&str> = BTreeSet::new();
         for op in &routed_ops {
             if op.response.trim() != "()" {
                 let ts = rust_type_to_ts(&op.response);
-                collect_referenced_models(&ts, &existing_names, &mut imported);
+                collect_referenced_models(&ts, &available_imports, &mut imported);
             }
             if let Some(b) = op.body.as_deref() {
                 let ts = rust_type_to_ts(b);
-                collect_referenced_models(&ts, &existing_names, &mut imported);
+                collect_referenced_models(&ts, &available_imports, &mut imported);
             }
             if let Some(p) = op.path_params.as_deref() {
                 let ts = rust_type_to_ts(p);
-                collect_referenced_models(&ts, &existing_names, &mut imported);
+                collect_referenced_models(&ts, &available_imports, &mut imported);
             }
             if let Some(q) = op.query.as_deref() {
                 let ts = rust_type_to_ts(q);
-                collect_referenced_models(&ts, &existing_names, &mut imported);
+                collect_referenced_models(&ts, &available_imports, &mut imported);
             }
             if let Some(h) = op.headers.as_deref() {
                 let ts = rust_type_to_ts(h);
-                collect_referenced_models(&ts, &existing_names, &mut imported);
+                collect_referenced_models(&ts, &available_imports, &mut imported);
+            }
+        }
+        if has_ws {
+            if !ws_commands.is_empty() {
+                for name in &ws_command_enum_names {
+                    if let Some(&n) = available_imports.get(name) {
+                        imported.insert(n);
+                    }
+                }
+                for entry in &ws_commands {
+                    if entry.cmd.reply.trim() != "()" {
+                        let ts = rust_type_to_ts(&entry.cmd.reply);
+                        collect_referenced_models(&ts, &available_imports, &mut imported);
+                    }
+                    for field in &entry.cmd.fields {
+                        let ts = field_ts_type(field);
+                        collect_referenced_models(&ts, &available_imports, &mut imported);
+                    }
+                }
+            }
+            for name in &ws_event_enum_names {
+                if let Some(&n) = available_imports.get(name) {
+                    imported.insert(n);
+                }
             }
         }
         if !imported.is_empty() {
@@ -884,8 +1085,43 @@ pub fn render_typescript_client_with(
         "export type PactumFieldIssue = {\n  field: string;\n  code: string;\n  reason: string;\n};\n\n",
     );
     out.push_str(
-        "export type PactumErrorBody = {\n  code: string;\n  reason: string;\n  issues?: PactumFieldIssue[];\n};\n\n",
+        "export type PactumErrorBody = {\n  code: string;\n  reason: string;\n  issues?: PactumFieldIssue[] | undefined;\n};\n\n",
     );
+
+    if has_http {
+        render_http_client_section(&mut out, &routed_ops, &model_map, &opts.ts.model_overrides);
+    }
+
+    if has_ws {
+        if has_http && !out.ends_with("\n\n") {
+            out.push('\n');
+        }
+        render_ws_client_section(
+            &mut out,
+            &ws_command_enum_names,
+            &ws_event_enum_names,
+            !catalog.events.is_empty(),
+            has_uncovered_events,
+            &ws_commands,
+            &ws_method_names,
+            &model_map,
+            &opts.ts.model_overrides,
+        );
+    }
+
+    while out.ends_with("\n\n") {
+        out.pop();
+    }
+
+    Ok(out)
+}
+
+fn render_http_client_section(
+    out: &mut String,
+    routed_ops: &[&OperationSpec],
+    model_map: &BTreeMap<&str, &ModelSchema>,
+    model_overrides: &BTreeMap<String, String>,
+) {
     out.push_str(
         "export type PactumFetch = (input: string, init?: RequestInit) => Promise<Response>;\n\n",
     );
@@ -907,7 +1143,7 @@ pub fn render_typescript_client_with(
         out.push_str("export const CONTRACT_ROUTES = {} as const;\n\n");
     } else {
         out.push_str("export const CONTRACT_ROUTES = {\n");
-        for op in &routed_ops {
+        for op in routed_ops {
             let key = format_ts_key(&op.name);
             let method = json_literal(&op.method.as_deref().unwrap_or("GET").to_ascii_uppercase());
             let path = json_literal(op.path.as_deref().unwrap_or("/"));
@@ -1138,12 +1374,14 @@ pub fn render_typescript_client_with(
         "}\n\n",
     ));
 
-    let method_names = resolve_client_method_names(&routed_ops);
+    let method_names = resolve_client_method_names(routed_ops);
     let methods: Vec<ClientMethodMeta<'_>> = routed_ops
         .iter()
         .zip(parsed_paths.iter())
         .zip(method_names.iter())
-        .map(|((op, segs), method_name)| build_client_method_meta(op, segs, method_name, &model_map))
+        .map(|((op, segs), method_name)| {
+            build_client_method_meta(op, segs, method_name, model_map, model_overrides)
+        })
         .collect();
 
     if methods.is_empty() {
@@ -1156,6 +1394,9 @@ pub fn render_typescript_client_with(
             "  options: { transport: PactumTransport<RequestOptions> },\n",
             "): ContractClient<RequestOptions>;\n",
             "export function createClient<RequestOptions = PactumRequestOptions>(\n",
+            "  options: PactumClientOptions<RequestOptions>,\n",
+            "): ContractClient<RequestOptions>;\n",
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n",
             "  _options: PactumClientOptions<RequestOptions>,\n",
             "): ContractClient<RequestOptions> {\n",
             "  return {};\n",
@@ -1164,7 +1405,7 @@ pub fn render_typescript_client_with(
     } else {
         out.push_str("export type ContractClient<RequestOptions = PactumRequestOptions> = {\n");
         for meta in &methods {
-            render_client_method_sig(&mut out, meta);
+            render_client_method_sig(out, meta);
         }
         out.push_str("};\n\n");
 
@@ -1172,6 +1413,9 @@ pub fn render_typescript_client_with(
             "export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;\n",
             "export function createClient<RequestOptions = PactumRequestOptions>(\n",
             "  options: { transport: PactumTransport<RequestOptions> },\n",
+            "): ContractClient<RequestOptions>;\n",
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n",
+            "  options: PactumClientOptions<RequestOptions>,\n",
             "): ContractClient<RequestOptions>;\n",
             "export function createClient<RequestOptions = PactumRequestOptions>(\n",
             "  options: PactumClientOptions<RequestOptions>,\n",
@@ -1183,16 +1427,899 @@ pub fn render_typescript_client_with(
             "  return {\n",
         ));
         for meta in &methods {
-            render_client_method_impl(&mut out, meta, &model_map);
+            render_client_method_impl(out, meta, model_map);
         }
         out.push_str("  };\n}\n");
     }
+}
 
-    while out.ends_with("\n\n") {
-        out.pop();
+fn resolve_ws_method_names(cmds: &[WsCommandEntry<'_>]) -> Result<Vec<String>, Error> {
+    let mut raw_seen: BTreeSet<&str> = BTreeSet::new();
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut candidates: Vec<String> = Vec::with_capacity(cmds.len());
+    for entry in cmds {
+        if !raw_seen.insert(entry.cmd.name.as_str()) {
+            return Err(Error::invalid(
+                "DUPLICATE_COMMAND",
+                format!("duplicate command `{}`", entry.cmd.name),
+            ));
+        }
+        let camel = to_lower_camel_case(&entry.cmd.name);
+        let base = if camel.is_empty() {
+            entry.cmd.name.clone()
+        } else {
+            camel
+        };
+        let chosen = if RESERVED_WS_CLIENT_METHODS.contains(&base.as_str()) {
+            format!("{base}Command")
+        } else {
+            base
+        };
+        *counts.entry(chosen.clone()).or_insert(0) += 1;
+        candidates.push(chosen);
     }
 
-    Ok(out)
+    let mut final_names: Vec<String> = Vec::with_capacity(cmds.len());
+    let mut final_seen: BTreeSet<String> = BTreeSet::new();
+    for (entry, cand) in cmds.iter().zip(candidates) {
+        let mut resolved = if counts.get(&cand).copied().unwrap_or(0) > 1 {
+            entry.cmd.name.clone()
+        } else {
+            cand
+        };
+        if RESERVED_WS_CLIENT_METHODS.contains(&resolved.as_str()) {
+            resolved = format!("{resolved}Command");
+        }
+        if !final_seen.insert(resolved.clone()) {
+            return Err(Error::invalid(
+                "DUPLICATE_COMMAND",
+                format!("command `{}` collides with another WebSocket client method `{resolved}`", entry.cmd.name),
+            ));
+        }
+        final_names.push(resolved);
+    }
+    Ok(final_names)
+}
+
+fn is_flattenable_object_type(
+    ty: &str,
+    model_map: &BTreeMap<&str, &ModelSchema>,
+    model_overrides: &BTreeMap<String, String>,
+) -> bool {
+    let inner = strip_generic_wrapper(
+        ty,
+        &["Option", "core::option::Option", "std::option::Option"],
+    )
+    .unwrap_or(ty);
+    if strip_generic_wrapper(
+        inner,
+        &[
+            "BTreeMap",
+            "std::collections::BTreeMap",
+            "alloc::collections::BTreeMap",
+            "HashMap",
+            "std::collections::HashMap",
+            "IndexMap",
+            "indexmap::IndexMap",
+        ],
+    )
+    .is_some()
+    {
+        return true;
+    }
+    let short = inner.rsplit("::").next().unwrap_or(inner);
+    let Some(model) = model_map.get(short).copied() else {
+        return false;
+    };
+    model.kind == ModelKind::Struct
+        && model.ts_type.is_none()
+        && !model_overrides.contains_key(&model.name)
+}
+
+fn fields_all_optional(
+    fields: &[FieldSchema],
+    model_map: &BTreeMap<&str, &ModelSchema>,
+    model_overrides: &BTreeMap<String, String>,
+) -> bool {
+    for f in fields {
+        if f.flatten {
+            if f.ts_type.is_some() {
+                return false;
+            }
+            if f.optional {
+                if !is_flattenable_object_type(&f.type_name, model_map, model_overrides) {
+                    return false;
+                }
+                continue;
+            }
+            let inner = strip_generic_wrapper(
+                &f.type_name,
+                &["Option", "core::option::Option", "std::option::Option"],
+            )
+            .unwrap_or(&f.type_name);
+            let mut visited = BTreeSet::new();
+            if !model_all_fields_optional(inner, model_map, model_overrides, &mut visited) {
+                return false;
+            }
+        } else if !f.optional {
+            return false;
+        }
+    }
+    true
+}
+
+fn render_inline_object_type(fields: &[FieldSchema]) -> String {
+    let own = own_fields(fields);
+    let flat = flat_types(fields);
+    let own_str = if own.is_empty() {
+        String::new()
+    } else {
+        let parts: Vec<String> = own
+            .iter()
+            .map(|f| {
+                let key = format_ts_key(&f.name);
+                let opt = if f.optional { "?" } else { "" };
+                let ty = field_ts_type(f);
+                format!("{key}{opt}: {ty}")
+            })
+            .collect();
+        format!("{{ {} }}", parts.join("; "))
+    };
+    match (own_str.is_empty(), flat.is_empty()) {
+        (true, true) => "Record<string, never>".to_string(),
+        (false, true) => own_str,
+        (true, false) => flat.join(" & "),
+        (false, false) => format!("{own_str} & {}", flat.join(" & ")),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_ws_client_section(
+    out: &mut String,
+    cmd_enum_names: &[&str],
+    event_enum_names: &[&str],
+    has_events: bool,
+    has_uncovered_events: bool,
+    ws_commands: &[WsCommandEntry<'_>],
+    ws_method_names: &[String],
+    model_map: &BTreeMap<&str, &ModelSchema>,
+    model_overrides: &BTreeMap<String, String>,
+) {
+    out.push_str(concat!(
+        "export type PactumClientEnvelope<C> = {\n",
+        "  id: string;\n",
+        "  command: C;\n",
+        "};\n\n",
+        "export type PactumServerEnvelope<R, E> =\n",
+        "  | { frame: \"reply\"; id: string; reply: R }\n",
+        "  | { frame: \"event\"; event: E }\n",
+        "  | {\n",
+        "      frame: \"error\";\n",
+        "      id?: string | null | undefined;\n",
+        "      code: string;\n",
+        "      reason: string;\n",
+        "      issues?: PactumFieldIssue[] | undefined;\n",
+        "    };\n\n",
+        "export class PactumWsError extends Error {\n",
+        "  readonly code: string;\n",
+        "  readonly reason: string;\n",
+        "  readonly issues: PactumFieldIssue[];\n",
+        "  readonly id: string | null;\n",
+        "\n",
+        "  constructor(code: string, reason: string, issues: PactumFieldIssue[] = [], id: string | null = null) {\n",
+        "    super(`${code}: ${reason}`);\n",
+        "    this.name = \"PactumWsError\";\n",
+        "    this.code = code;\n",
+        "    this.reason = reason;\n",
+        "    this.issues = issues;\n",
+        "    this.id = id;\n",
+        "    Object.setPrototypeOf(this, new.target.prototype);\n",
+        "  }\n",
+        "}\n\n",
+        "export type PactumWsWirePayload = string | ArrayBuffer | Uint8Array;\n\n",
+        "export type PactumWsSocketLike = {\n",
+        "  readonly readyState?: number | undefined;\n",
+        "  send(data: string | ArrayBuffer | ArrayBufferView): void;\n",
+        "  close(code?: number, reason?: string): void;\n",
+        "  addEventListener(type: \"open\", listener: (event: unknown) => void): void;\n",
+        "  addEventListener(type: \"message\", listener: (event: unknown) => void): void;\n",
+        "  addEventListener(type: \"error\", listener: (event: unknown) => void): void;\n",
+        "  addEventListener(type: \"close\", listener: (event: unknown) => void): void;\n",
+        "  removeEventListener(type: \"open\", listener: (event: unknown) => void): void;\n",
+        "  removeEventListener(type: \"message\", listener: (event: unknown) => void): void;\n",
+        "  removeEventListener(type: \"error\", listener: (event: unknown) => void): void;\n",
+        "  removeEventListener(type: \"close\", listener: (event: unknown) => void): void;\n",
+        "};\n\n",
+        "export type PactumWsSendOptions = {\n",
+        "  timeoutMs?: number | undefined;\n",
+        "  signal?: AbortSignal | undefined;\n",
+        "  id?: string | undefined;\n",
+        "};\n\n",
+        "export type PactumWsTransport<SendOptions = PactumWsSendOptions> = {\n",
+        "  send(frame: PactumClientEnvelope<unknown>, options?: SendOptions): void | Promise<void>;\n",
+        "  onFrame(listener: (frame: PactumServerEnvelope<unknown, unknown>) => void): () => void;\n",
+        "  onClose?(listener: (reason?: unknown) => void): () => void;\n",
+        "  onError?(listener: (error: unknown) => void): () => void;\n",
+        "  close?(code?: number, reason?: string): void | Promise<void>;\n",
+        "};\n\n",
+        "export type PactumWebSocketOptions = (\n",
+        "  | {\n",
+        "      url: string;\n",
+        "      protocols?: string | string[] | undefined;\n",
+        "      WebSocket?: (new (url: string, protocols?: string | string[]) => PactumWsSocketLike) | undefined;\n",
+        "      socket?: undefined;\n",
+        "    }\n",
+        "  | {\n",
+        "      socket: PactumWsSocketLike;\n",
+        "      url?: undefined;\n",
+        "      protocols?: undefined;\n",
+        "      WebSocket?: undefined;\n",
+        "    }\n",
+        ") & {\n",
+        "  encode?: ((frame: PactumClientEnvelope<unknown>) => PactumWsWirePayload) | undefined;\n",
+        "  decode?:\n",
+        "    | ((data: unknown) => PactumServerEnvelope<unknown, unknown> | null | Promise<PactumServerEnvelope<unknown, unknown> | null>)\n",
+        "    | undefined;\n",
+        "};\n\n",
+        "export type PactumWsClientOptions<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> =\n",
+        "  | {\n",
+        "      transport: PactumWsTransport<SendOptions>;\n",
+        "      defaultTimeoutMs?: number | undefined;\n",
+        "      makeId?: (() => string) | undefined;\n",
+        "    }\n",
+        "  | (PactumWsSendOptions extends SendOptions\n",
+        "      ? PactumWebSocketOptions & {\n",
+        "          defaultTimeoutMs?: number | undefined;\n",
+        "          makeId?: (() => string) | undefined;\n",
+        "        }\n",
+        "      : never);\n\n",
+        "function parseDefaultWsJson(text: string): PactumServerEnvelope<unknown, unknown> | null {\n",
+        "  if (!text) return null;\n",
+        "  const parsed: unknown = JSON.parse(text);\n",
+        "  if (parsed === null || typeof parsed !== \"object\") return null;\n",
+        "  const obj = parsed as Record<string, unknown>;\n",
+        "  if (obj.frame === \"reply\" && typeof obj.id === \"string\" && \"reply\" in obj) {\n",
+        "    return parsed as PactumServerEnvelope<unknown, unknown>;\n",
+        "  }\n",
+        "  if (obj.frame === \"event\" && \"event\" in obj) {\n",
+        "    return parsed as PactumServerEnvelope<unknown, unknown>;\n",
+        "  }\n",
+        "  if (obj.frame === \"error\" && typeof obj.code === \"string\" && typeof obj.reason === \"string\") {\n",
+        "    return parsed as PactumServerEnvelope<unknown, unknown>;\n",
+        "  }\n",
+        "  return null;\n",
+        "}\n\n",
+        "function decodeDefaultWsFrame(\n",
+        "  data: unknown,\n",
+        "): PactumServerEnvelope<unknown, unknown> | null | Promise<PactumServerEnvelope<unknown, unknown> | null> {\n",
+        "  if (typeof data === \"string\") {\n",
+        "    return parseDefaultWsJson(data);\n",
+        "  }\n",
+        "  if (data instanceof ArrayBuffer) {\n",
+        "    return parseDefaultWsJson(new TextDecoder().decode(new Uint8Array(data)));\n",
+        "  }\n",
+        "  if (ArrayBuffer.isView(data)) {\n",
+        "    return parseDefaultWsJson(\n",
+        "      new TextDecoder().decode(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)),\n",
+        "    );\n",
+        "  }\n",
+        "  if (data !== null && typeof data === \"object\" && typeof (data as { text?: unknown }).text === \"function\") {\n",
+        "    return (data as { text(): Promise<string> }).text().then(parseDefaultWsJson);\n",
+        "  }\n",
+        "  return null;\n",
+        "}\n\n",
+        "export function createWebSocketTransport(\n",
+        "  options: PactumWebSocketOptions,\n",
+        "): PactumWsTransport<PactumWsSendOptions> {\n",
+        "  const socket: PactumWsSocketLike =\n",
+        "    options.socket !== undefined\n",
+        "      ? options.socket\n",
+        "      : (() => {\n",
+        "          const WsCtor =\n",
+        "            options.WebSocket ??\n",
+        "            ((globalThis as { WebSocket?: unknown }).WebSocket as\n",
+        "              | (new (url: string, protocols?: string | string[]) => PactumWsSocketLike)\n",
+        "              | undefined);\n",
+        "          if (!WsCtor) {\n",
+        "            throw new PactumWsError(\n",
+        "              \"WEBSOCKET_UNAVAILABLE\",\n",
+        "              \"No WebSocket implementation available; pass options.WebSocket or options.socket\",\n",
+        "            );\n",
+        "          }\n",
+        "          return options.protocols !== undefined\n",
+        "            ? new WsCtor(options.url, options.protocols)\n",
+        "            : new WsCtor(options.url);\n",
+        "        })();\n",
+        "\n",
+        "  const frameListeners = new Set<(frame: PactumServerEnvelope<unknown, unknown>) => void>();\n",
+        "  const closeListeners = new Set<(reason?: unknown) => void>();\n",
+        "  const errorListeners = new Set<(error: unknown) => void>();\n",
+        "  const pendingQueue: Array<{\n",
+        "    payload: PactumWsWirePayload;\n",
+        "    resolve: () => void;\n",
+        "    reject: (err: unknown) => void;\n",
+        "  }> = [];\n",
+        "  let closing = socket.readyState === 2 || socket.readyState === 3;\n",
+        "  let closed = socket.readyState === 3;\n",
+        "  let decodeTail: Promise<void> = Promise.resolve();\n",
+        "\n",
+        "  const emitError = (err: unknown) => {\n",
+        "    for (const listener of Array.from(errorListeners)) {\n",
+        "      try {\n",
+        "        listener(err);\n",
+        "      } catch {\n",
+        "        // Isolate error listener failures.\n",
+        "      }\n",
+        "    }\n",
+        "  };\n",
+        "\n",
+        "  const rejectPendingQueue = (err: PactumWsError) => {\n",
+        "    while (pendingQueue.length > 0) {\n",
+        "      const item = pendingQueue.shift();\n",
+        "      if (item) item.reject(err);\n",
+        "    }\n",
+        "  };\n",
+        "\n",
+        "  const dispatchFrame = (frame: PactumServerEnvelope<unknown, unknown> | null) => {\n",
+        "    if (closed || !frame) return;\n",
+        "    for (const listener of Array.from(frameListeners)) {\n",
+        "      try {\n",
+        "        listener(frame);\n",
+        "      } catch (err) {\n",
+        "        emitError(err);\n",
+        "      }\n",
+        "    }\n",
+        "  };\n",
+        "\n",
+        "  const handleOpen = () => {\n",
+        "    while (pendingQueue.length > 0) {\n",
+        "      if (closed || closing || socket.readyState === 2 || socket.readyState === 3) {\n",
+        "        rejectPendingQueue(new PactumWsError(\"SOCKET_CLOSED\", \"WebSocket is closed\"));\n",
+        "        return;\n",
+        "      }\n",
+        "      const next = pendingQueue.shift();\n",
+        "      if (!next) continue;\n",
+        "      try {\n",
+        "        socket.send(next.payload);\n",
+        "        next.resolve();\n",
+        "      } catch (err) {\n",
+        "        next.reject(err);\n",
+        "        emitError(err);\n",
+        "      }\n",
+        "    }\n",
+        "  };\n",
+        "\n",
+        "  const handleMessage = (ev: unknown) => {\n",
+        "    if (closed) return;\n",
+        "    const raw =\n",
+        "      ev !== null && typeof ev === \"object\" && \"data\" in ev\n",
+        "        ? (ev as { data: unknown }).data\n",
+        "        : ev;\n",
+        "    try {\n",
+        "      const decoded = options.decode ? options.decode(raw) : decodeDefaultWsFrame(raw);\n",
+        "      if (decoded && typeof (decoded as Promise<unknown>).then === \"function\") {\n",
+        "        const promise = decoded as Promise<PactumServerEnvelope<unknown, unknown> | null>;\n",
+        "        decodeTail = decodeTail.then(() =>\n",
+        "          promise.then(\n",
+        "            (frame) => {\n",
+        "              if (!closed) dispatchFrame(frame);\n",
+        "            },\n",
+        "            (err) => {\n",
+        "              if (!closed) emitError(err);\n",
+        "            },\n",
+        "          ),\n",
+        "        );\n",
+        "      } else {\n",
+        "        dispatchFrame(decoded as PactumServerEnvelope<unknown, unknown> | null);\n",
+        "      }\n",
+        "    } catch (err) {\n",
+        "      if (!closed) emitError(err);\n",
+        "    }\n",
+        "  };\n",
+        "\n",
+        "  const handleError = (ev: unknown) => {\n",
+        "    if (!closed) emitError(ev);\n",
+        "  };\n",
+        "\n",
+        "  const handleClose = (ev: unknown) => {\n",
+        "    if (closed) return;\n",
+        "    closed = true;\n",
+        "    closing = true;\n",
+        "    rejectPendingQueue(new PactumWsError(\"SOCKET_CLOSED\", \"WebSocket is closed\"));\n",
+        "    socket.removeEventListener(\"open\", handleOpen);\n",
+        "    socket.removeEventListener(\"message\", handleMessage);\n",
+        "    socket.removeEventListener(\"error\", handleError);\n",
+        "    socket.removeEventListener(\"close\", handleClose);\n",
+        "    for (const listener of Array.from(closeListeners)) {\n",
+        "      try {\n",
+        "        listener(ev);\n",
+        "      } catch {\n",
+        "        // Isolate close listener failures.\n",
+        "      }\n",
+        "    }\n",
+        "  };\n",
+        "\n",
+        "  if (!closed) {\n",
+        "    socket.addEventListener(\"open\", handleOpen);\n",
+        "    socket.addEventListener(\"message\", handleMessage);\n",
+        "    socket.addEventListener(\"error\", handleError);\n",
+        "    socket.addEventListener(\"close\", handleClose);\n",
+        "  }\n",
+        "\n",
+        "  return {\n",
+        "    send(frame: PactumClientEnvelope<unknown>) {\n",
+        "      if (closed || closing || socket.readyState === 2 || socket.readyState === 3) {\n",
+        "        throw new PactumWsError(\"SOCKET_CLOSED\", \"WebSocket is closed\");\n",
+        "      }\n",
+        "      const payload: PactumWsWirePayload = options.encode\n",
+        "        ? options.encode(frame)\n",
+        "        : JSON.stringify(frame);\n",
+        "      if (socket.readyState === 0) {\n",
+        "        return new Promise<void>((resolve, reject) => {\n",
+        "          pendingQueue.push({ payload, resolve, reject });\n",
+        "        });\n",
+        "      }\n",
+        "      socket.send(payload);\n",
+        "    },\n",
+        "    onFrame(listener) {\n",
+        "      frameListeners.add(listener);\n",
+        "      return () => {\n",
+        "        frameListeners.delete(listener);\n",
+        "      };\n",
+        "    },\n",
+        "    onClose(listener) {\n",
+        "      closeListeners.add(listener);\n",
+        "      return () => {\n",
+        "        closeListeners.delete(listener);\n",
+        "      };\n",
+        "    },\n",
+        "    onError(listener) {\n",
+        "      errorListeners.add(listener);\n",
+        "      return () => {\n",
+        "        errorListeners.delete(listener);\n",
+        "      };\n",
+        "    },\n",
+        "    close(code?: number, reason?: string) {\n",
+        "      if (closed || closing) {\n",
+        "        if (!closed && (socket.readyState === 3 || socket.readyState === undefined)) {\n",
+        "          handleClose(reason);\n",
+        "        }\n",
+        "        return;\n",
+        "      }\n",
+        "      closing = true;\n",
+        "      rejectPendingQueue(new PactumWsError(\"SOCKET_CLOSED\", \"WebSocket is closed\"));\n",
+        "      try {\n",
+        "        if (code !== undefined && reason !== undefined) {\n",
+        "          socket.close(code, reason);\n",
+        "        } else if (code !== undefined) {\n",
+        "          socket.close(code);\n",
+        "        } else {\n",
+        "          socket.close();\n",
+        "        }\n",
+        "      } finally {\n",
+        "        if (!closed && (socket.readyState === 3 || socket.readyState === undefined)) {\n",
+        "          handleClose(reason);\n",
+        "        }\n",
+        "      }\n",
+        "    },\n",
+        "  };\n",
+        "}\n\n",
+    ));
+
+    let event_ts = if !event_enum_names.is_empty() {
+        if has_uncovered_events {
+            format!("{} | unknown", event_enum_names.join(" | "))
+        } else {
+            event_enum_names.join(" | ")
+        }
+    } else if has_events {
+        "unknown".to_string()
+    } else {
+        "never".to_string()
+    };
+
+    let has_commands = !ws_commands.is_empty();
+    let cmd_union_ts = if cmd_enum_names.is_empty() {
+        "never".to_string()
+    } else {
+        cmd_enum_names.join(" | ")
+    };
+
+    let reply_union_ts = if ws_commands.is_empty() {
+        "never".to_string()
+    } else {
+        let mut replies: Vec<String> = Vec::new();
+        for entry in ws_commands {
+            let r = if entry.cmd.reply.trim() == "()" {
+                "void".to_string()
+            } else {
+                rust_type_to_ts(&entry.cmd.reply)
+            };
+            if !replies.contains(&r) {
+                replies.push(r);
+            }
+        }
+        replies.join(" | ")
+    };
+
+    let send_opts_param = if has_commands {
+        "SendOptions"
+    } else {
+        "_SendOptions"
+    };
+
+    writeln!(
+        out,
+        "export type ContractWsClient<{send_opts_param} extends PactumWsSendOptions = PactumWsSendOptions> = {{"
+    )
+    .expect("write ContractWsClient start");
+    if has_commands {
+        writeln!(
+            out,
+            "  /** Send a raw typed command envelope and await its correlated reply. */\n  send(command: {cmd_union_ts}, init?: SendOptions): Promise<{reply_union_ts}>;"
+        )
+        .expect("write ws send sig");
+    }
+    writeln!(
+        out,
+        "  /** Subscribe to typed server-pushed events. Returns an unsubscribe function. */\n  onEvent(listener: (event: {event_ts}) => void): () => void;"
+    )
+    .expect("write ws onEvent sig");
+    out.push_str(concat!(
+        "  /** Subscribe to uncorrelated server errors (`PactumWsError`) or transport errors. Returns an unsubscribe function. */\n",
+        "  onError(listener: (error: unknown) => void): () => void;\n",
+        "  /** Subscribe to transport close notifications. Returns an unsubscribe function. */\n",
+        "  onClose(listener: (reason?: unknown) => void): () => void;\n",
+        "  /** Close the underlying transport and reject any pending commands. */\n",
+        "  close(code?: number, reason?: string): void | Promise<void>;\n",
+    ));
+
+    for (entry, method_name) in ws_commands.iter().zip(ws_method_names.iter()) {
+        let method_key = format_ts_key(method_name);
+        let is_unit_reply = entry.cmd.reply.trim() == "()";
+        let reply_ts = if is_unit_reply {
+            "void".to_string()
+        } else {
+            rust_type_to_ts(&entry.cmd.reply)
+        };
+        write_jsdoc(out, "  ", entry.cmd.doc.as_deref(), entry.cmd.deprecated);
+        if entry.cmd.fields.is_empty() {
+            writeln!(
+                out,
+                "  {method_key}(init?: SendOptions): Promise<{reply_ts}>;"
+            )
+            .expect("write unit ws cmd sig");
+        } else {
+            let input_ty = render_inline_object_type(&entry.cmd.fields);
+            let opt_mark = if fields_all_optional(&entry.cmd.fields, model_map, model_overrides) {
+                "?"
+            } else {
+                ""
+            };
+            writeln!(
+                out,
+                "  {method_key}(input{opt_mark}: {input_ty}, init?: SendOptions): Promise<{reply_ts}>;"
+            )
+            .expect("write payload ws cmd sig");
+        }
+    }
+    out.push_str("};\n\n");
+
+    out.push_str(concat!(
+        "export function createWsClient(\n",
+        "  options: PactumWebSocketOptions & {\n",
+        "    defaultTimeoutMs?: number | undefined;\n",
+        "    makeId?: (() => string) | undefined;\n",
+        "  },\n",
+        "): ContractWsClient<PactumWsSendOptions>;\n",
+        "export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(\n",
+        "  options: {\n",
+        "    transport: PactumWsTransport<SendOptions>;\n",
+        "    defaultTimeoutMs?: number | undefined;\n",
+        "    makeId?: (() => string) | undefined;\n",
+        "  },\n",
+        "): ContractWsClient<SendOptions>;\n",
+        "export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(\n",
+        "  options: PactumWsClientOptions<SendOptions>,\n",
+        "): ContractWsClient<SendOptions>;\n",
+        "export function createWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions>(\n",
+        "  options: PactumWsClientOptions<SendOptions>,\n",
+        "): ContractWsClient<SendOptions> {\n",
+        "  const transport: PactumWsTransport<SendOptions> =\n",
+        "    \"transport\" in options && options.transport !== undefined\n",
+        "      ? options.transport\n",
+        "      : (createWebSocketTransport(\n",
+        "          options as PactumWebSocketOptions,\n",
+        "        ) as unknown as PactumWsTransport<SendOptions>);\n",
+    ));
+
+    writeln!(
+        out,
+        "  const eventListeners = new Set<(event: {event_ts}) => void>();"
+    )
+    .expect("write eventListeners");
+    out.push_str(concat!(
+        "  const errorListeners = new Set<(error: unknown) => void>();\n",
+        "  const closeListeners = new Set<(reason?: unknown) => void>();\n",
+        "  let closed = false;\n",
+        "  let unsubFrame: (() => void) | undefined;\n",
+        "  let unsubClose: (() => void) | undefined;\n",
+        "  let unsubError: (() => void) | undefined;\n",
+    ));
+
+    if has_commands {
+        out.push_str(concat!(
+            "  const pending = new Map<string, { resolve: (value: unknown) => void; reject: (err: unknown) => void }>();\n",
+            "  let seq = 0;\n",
+            "  const makeId = options.makeId ?? (() => `req_${++seq}`);\n",
+            "\n",
+            "  const rejectAllPending = (err: PactumWsError) => {\n",
+            "    for (const entry of Array.from(pending.values())) {\n",
+            "      entry.reject(err);\n",
+            "    }\n",
+            "    pending.clear();\n",
+            "  };\n",
+        ));
+    }
+
+    out.push_str(concat!(
+        "\n",
+        "  const emitError = (err: unknown) => {\n",
+        "    for (const listener of Array.from(errorListeners)) {\n",
+        "      try {\n",
+        "        listener(err);\n",
+        "      } catch {\n",
+        "        // Isolate error listener failures.\n",
+        "      }\n",
+        "    }\n",
+        "  };\n\n",
+        "  const detachTransport = () => {\n",
+        "    if (unsubFrame) {\n",
+        "      const fn = unsubFrame;\n",
+        "      unsubFrame = undefined;\n",
+        "      fn();\n",
+        "    }\n",
+        "    if (unsubClose) {\n",
+        "      const fn = unsubClose;\n",
+        "      unsubClose = undefined;\n",
+        "      fn();\n",
+        "    }\n",
+        "    if (unsubError) {\n",
+        "      const fn = unsubError;\n",
+        "      unsubError = undefined;\n",
+        "      fn();\n",
+        "    }\n",
+        "  };\n\n",
+        "  const handleClosed = (reason?: unknown) => {\n",
+        "    if (closed) return;\n",
+        "    closed = true;\n",
+        "    detachTransport();\n",
+    ));
+    if has_commands {
+        out.push_str(
+            "    rejectAllPending(new PactumWsError(\"SOCKET_CLOSED\", \"WebSocket transport closed\"));\n",
+        );
+    }
+    out.push_str(concat!(
+        "    for (const listener of Array.from(closeListeners)) {\n",
+        "      try {\n",
+        "        listener(reason);\n",
+        "      } catch {\n",
+        "        // Isolate close listener failures.\n",
+        "      }\n",
+        "    }\n",
+        "  };\n\n",
+        "  unsubFrame = transport.onFrame((frame) => {\n",
+        "    if (closed) return;\n",
+    ));
+    if has_commands {
+        out.push_str(concat!(
+            "    if (frame.frame === \"reply\") {\n",
+            "      if (typeof frame.id === \"string\") {\n",
+            "        const entry = pending.get(frame.id);\n",
+            "        if (entry) {\n",
+            "          entry.resolve(frame.reply);\n",
+            "        }\n",
+            "      }\n",
+            "      return;\n",
+            "    }\n",
+        ));
+    }
+    writeln!(
+        out,
+        "    if (frame.frame === \"event\") {{\n      for (const listener of Array.from(eventListeners)) {{\n        try {{\n          listener(frame.event as {event_ts});\n        }} catch (err) {{\n          emitError(err);\n        }}\n      }}\n      return;\n    }}"
+    )
+    .expect("write event branch");
+    out.push_str(concat!(
+        "    if (frame.frame === \"error\") {\n",
+        "      const errCode = typeof frame.code === \"string\" ? frame.code : \"WS_ERROR\";\n",
+        "      const errReason = typeof frame.reason === \"string\" ? frame.reason : errCode;\n",
+        "      const errIssues = Array.isArray(frame.issues) ? frame.issues : [];\n",
+        "      const errId = typeof frame.id === \"string\" ? frame.id : null;\n",
+        "      const err = new PactumWsError(errCode, errReason, errIssues, errId);\n",
+    ));
+    if has_commands {
+        out.push_str(concat!(
+            "      if (errId !== null) {\n",
+            "        const entry = pending.get(errId);\n",
+            "        if (entry) {\n",
+            "          entry.reject(err);\n",
+            "          return;\n",
+            "        }\n",
+            "      }\n",
+        ));
+    }
+    out.push_str(concat!(
+        "      emitError(err);\n",
+        "    }\n",
+        "  });\n\n",
+        "  if (!closed && transport.onClose) {\n",
+        "    unsubClose = transport.onClose(handleClosed);\n",
+        "  }\n",
+        "  if (!closed && transport.onError) {\n",
+        "    unsubError = transport.onError(emitError);\n",
+        "  }\n",
+        "  if (closed) {\n",
+        "    detachTransport();\n",
+        "  }\n",
+    ));
+
+    if has_commands {
+        out.push_str(concat!(
+            "\n",
+            "  const sendEnvelope = (command: unknown, init?: SendOptions): Promise<unknown> => {\n",
+            "    if (closed) {\n",
+            "      return Promise.reject(new PactumWsError(\"SOCKET_CLOSED\", \"WebSocket transport is closed\"));\n",
+            "    }\n",
+            "    return new Promise((resolve, reject) => {\n",
+            "      const id = init?.id ?? makeId();\n",
+            "      if (pending.has(id)) {\n",
+            "        reject(new PactumWsError(\"DUPLICATE_REQUEST_ID\", `Request id \"${id}\" is already pending`, [], id));\n",
+            "        return;\n",
+            "      }\n",
+            "      const signal = init?.signal;\n",
+            "      if (signal?.aborted) {\n",
+            "        reject(new PactumWsError(\"ABORTED\", `Command \"${id}\" was aborted`, [], id));\n",
+            "        return;\n",
+            "      }\n",
+            "      let timer: ReturnType<typeof setTimeout> | undefined;\n",
+            "      const cleanup = () => {\n",
+            "        if (pending.get(id) === pendingEntry) {\n",
+            "          pending.delete(id);\n",
+            "        }\n",
+            "        if (timer !== undefined) clearTimeout(timer);\n",
+            "        if (signal) signal.removeEventListener(\"abort\", onAbort);\n",
+            "      };\n",
+            "      const pendingEntry = {\n",
+            "        resolve: (value: unknown) => {\n",
+            "          cleanup();\n",
+            "          resolve(value);\n",
+            "        },\n",
+            "        reject: (err: unknown) => {\n",
+            "          cleanup();\n",
+            "          reject(err);\n",
+            "        },\n",
+            "      };\n",
+            "      const onAbort = () => {\n",
+            "        pendingEntry.reject(new PactumWsError(\"ABORTED\", `Command \"${id}\" was aborted`, [], id));\n",
+            "      };\n",
+            "      if (signal) {\n",
+            "        signal.addEventListener(\"abort\", onAbort, { once: true });\n",
+            "      }\n",
+            "      const timeoutMs = init?.timeoutMs ?? options.defaultTimeoutMs;\n",
+            "      if (timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0) {\n",
+            "        timer = setTimeout(() => {\n",
+            "          pendingEntry.reject(new PactumWsError(\"TIMEOUT\", `Command \"${id}\" timed out after ${timeoutMs}ms`, [], id));\n",
+            "        }, timeoutMs);\n",
+            "      }\n",
+            "      pending.set(id, pendingEntry);\n",
+            "      try {\n",
+            "        const res = transport.send({ id, command }, init);\n",
+            "        if (res && typeof (res as Promise<void>).then === \"function\") {\n",
+            "          (res as Promise<void>).catch((err) => {\n",
+            "            if (pending.get(id) === pendingEntry) {\n",
+            "              pendingEntry.reject(err);\n",
+            "            }\n",
+            "          });\n",
+            "        }\n",
+            "      } catch (err) {\n",
+            "        if (pending.get(id) === pendingEntry) {\n",
+            "          pendingEntry.reject(err);\n",
+            "        }\n",
+            "      }\n",
+            "    });\n",
+            "  };\n",
+        ));
+    }
+
+    out.push_str("\n  return {\n");
+    if has_commands {
+        writeln!(
+            out,
+            "    async send(command: {cmd_union_ts}, init?: SendOptions): Promise<{reply_union_ts}> {{\n      return (await sendEnvelope(command, init)) as {reply_union_ts};\n    }},"
+        )
+        .expect("write ws send impl");
+    }
+    writeln!(
+        out,
+        "    onEvent(listener: (event: {event_ts}) => void): () => void {{\n      eventListeners.add(listener);\n      return () => {{\n        eventListeners.delete(listener);\n      }};\n    }},"
+    )
+    .expect("write ws onEvent impl");
+    out.push_str(concat!(
+        "    onError(listener: (error: unknown) => void): () => void {\n",
+        "      errorListeners.add(listener);\n",
+        "      return () => {\n",
+        "        errorListeners.delete(listener);\n",
+        "      };\n",
+        "    },\n",
+        "    onClose(listener: (reason?: unknown) => void): () => void {\n",
+        "      closeListeners.add(listener);\n",
+        "      return () => {\n",
+        "        closeListeners.delete(listener);\n",
+        "      };\n",
+        "    },\n",
+        "    close(code?: number, reason?: string): void | Promise<void> {\n",
+        "      try {\n",
+        "        handleClosed(reason);\n",
+        "      } finally {\n",
+        "        detachTransport();\n",
+        "      }\n",
+        "      return transport.close ? transport.close(code, reason) : undefined;\n",
+        "    },\n",
+    ));
+
+    for (entry, method_name) in ws_commands.iter().zip(ws_method_names.iter()) {
+        let method_key = format_ts_key(method_name);
+        let is_unit_reply = entry.cmd.reply.trim() == "()";
+        let reply_ts = if is_unit_reply {
+            "void".to_string()
+        } else {
+            rust_type_to_ts(&entry.cmd.reply)
+        };
+        let tag_key = format_ts_key(entry.tag);
+        let wire_lit = json_literal(&entry.cmd.name);
+
+        let (params_sig, payload_expr) = if entry.cmd.fields.is_empty() {
+            let expr = if entry.untagged {
+                "null".to_string()
+            } else {
+                format!("{{ {tag_key}: {wire_lit} }}")
+            };
+            ("init?: SendOptions".to_string(), expr)
+        } else {
+            let input_ty = render_inline_object_type(&entry.cmd.fields);
+            let default_eq = if fields_all_optional(&entry.cmd.fields, model_map, model_overrides) {
+                " = {}"
+            } else {
+                ""
+            };
+            let expr = if entry.untagged {
+                "input".to_string()
+            } else if let Some(content_key) = entry.content {
+                let content_prop = format_ts_key(content_key);
+                format!("{{ {tag_key}: {wire_lit}, {content_prop}: input }}")
+            } else {
+                format!("{{ ...input, {tag_key}: {wire_lit} }}")
+            };
+            (format!("input: {input_ty}{default_eq}, init?: SendOptions"), expr)
+        };
+
+        if is_unit_reply {
+            writeln!(
+                out,
+                "    async {method_key}({params_sig}): Promise<void> {{\n      await sendEnvelope({payload_expr}, init);\n    }},"
+            )
+            .expect("write void ws cmd impl");
+        } else {
+            writeln!(
+                out,
+                "    async {method_key}({params_sig}): Promise<{reply_ts}> {{\n      return (await sendEnvelope({payload_expr}, init)) as {reply_ts};\n    }},"
+            )
+            .expect("write typed ws cmd impl");
+        }
+    }
+
+    out.push_str("  };\n}\n");
 }
 
 fn write_banner(out: &mut String, catalog: &ContractCatalog, custom_header: Option<&str>) {
@@ -1355,13 +2482,17 @@ fn resolve_client_method_names(ops: &[&OperationSpec]) -> Vec<String> {
 fn model_all_fields_optional(
     name: &str,
     model_map: &BTreeMap<&str, &ModelSchema>,
+    model_overrides: &BTreeMap<String, String>,
     visited: &mut BTreeSet<String>,
 ) -> bool {
     let short = name.rsplit("::").next().unwrap_or(name);
     let Some(model) = model_map.get(short).copied() else {
         return false;
     };
-    if model.kind != ModelKind::Struct {
+    if model.kind != ModelKind::Struct
+        || model.ts_type.is_some()
+        || model_overrides.contains_key(&model.name)
+    {
         return false;
     }
     if !visited.insert(model.name.clone()) {
@@ -1369,7 +2500,15 @@ fn model_all_fields_optional(
     }
     for f in &model.fields {
         if f.flatten {
+            if f.ts_type.is_some() {
+                visited.remove(&model.name);
+                return false;
+            }
             if f.optional {
+                if !is_flattenable_object_type(&f.type_name, model_map, model_overrides) {
+                    visited.remove(&model.name);
+                    return false;
+                }
                 continue;
             }
             let inner = strip_generic_wrapper(
@@ -1377,7 +2516,7 @@ fn model_all_fields_optional(
                 &["Option", "core::option::Option", "std::option::Option"],
             )
             .unwrap_or(&f.type_name);
-            if !model_all_fields_optional(inner, model_map, visited) {
+            if !model_all_fields_optional(inner, model_map, model_overrides, visited) {
                 visited.remove(&model.name);
                 return false;
             }
@@ -1475,6 +2614,7 @@ fn build_client_method_meta<'a>(
     segs: &'a [PathSegment],
     method_name: &str,
     model_map: &BTreeMap<&str, &ModelSchema>,
+    model_overrides: &BTreeMap<String, String>,
 ) -> ClientMethodMeta<'a> {
     let method_upper = op.method.as_deref().unwrap_or("GET").to_ascii_uppercase();
     let status = op.status.unwrap_or(200);
@@ -1510,13 +2650,13 @@ fn build_client_method_meta<'a>(
     }
     if let Some(q_ty) = op.query.as_deref() {
         let mut visited = BTreeSet::new();
-        let opt = model_all_fields_optional(q_ty, model_map, &mut visited);
+        let opt = model_all_fields_optional(q_ty, model_map, model_overrides, &mut visited);
         let q_mark = if opt { "?" } else { "" };
         input_fields.push((format!("query{q_mark}: {}", rust_type_to_ts(q_ty)), opt));
     }
     if let Some(h_ty) = op.headers.as_deref() {
         let mut visited = BTreeSet::new();
-        let opt = model_all_fields_optional(h_ty, model_map, &mut visited);
+        let opt = model_all_fields_optional(h_ty, model_map, model_overrides, &mut visited);
         let q_mark = if opt { "?" } else { "" };
         input_fields.push((format!("headers{q_mark}: {}", rust_type_to_ts(h_ty)), opt));
     }
@@ -2419,5 +3559,290 @@ mod tests {
             .with_models(vec![PactumTransport::model_schema()]);
         let col_transport_err = render_typescript_client(&col_transport_catalog).unwrap_err();
         assert_eq!(col_transport_err.code(), "TYPESCRIPT_CLIENT_COLLISION");
+    }
+
+    #[test]
+    fn renders_transport_agnostic_ws_client_modes_and_collisions() {
+        #[derive(Serialize, Deserialize, Model)]
+        #[allow(dead_code)]
+        struct Ack {
+            ok: bool,
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(rename_all = "camelCase")]
+        #[allow(dead_code)]
+        struct FilterOpts {
+            #[serde(default)]
+            include_archived: bool,
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(tag = "command", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum ChatCmd {
+            /// Send a chat message.
+            #[reply(Ack)]
+            #[serde(rename_all = "camelCase")]
+            Send {
+                room_id: String,
+                body: String,
+            },
+            /// Close the room session (reserved WS method name -> closeCommand).
+            #[reply(Ack)]
+            Close,
+            /// List messages with all-optional flattened filter.
+            #[reply(Ack)]
+            List {
+                #[serde(flatten)]
+                filter: FilterOpts,
+            },
+        }
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(tag = "type", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum ChatEvent {
+            Posted { body: String },
+        }
+
+        // 1. WS-only contract: emits WS client WITHOUT HTTP boilerplate
+        let ws_only = ContractCatalog::new("chat", "0.5.0")
+            .with_events(vec!["posted".into()])
+            .with_models(vec![
+                ChatCmd::model_schema(),
+                ChatEvent::model_schema(),
+                FilterOpts::model_schema(),
+                Ack::model_schema(),
+            ]);
+        let ws_ts = render_typescript_client(&ws_only).unwrap();
+        assert!(!ws_ts.contains("export function createClient("), "{ws_ts}");
+        assert!(!ws_ts.contains("export function createFetchTransport("), "{ws_ts}");
+        assert!(ws_ts.contains("export type PactumClientEnvelope<C> = {"), "{ws_ts}");
+        assert!(ws_ts.contains("export type PactumServerEnvelope<R, E> ="), "{ws_ts}");
+        assert!(ws_ts.contains("export class PactumWsError extends Error"), "{ws_ts}");
+        assert!(ws_ts.contains("export type PactumWsTransport<SendOptions = PactumWsSendOptions> = {"), "{ws_ts}");
+        assert!(ws_ts.contains("export function createWebSocketTransport("), "{ws_ts}");
+        assert!(ws_ts.contains("export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"), "{ws_ts}");
+        assert!(ws_ts.contains("  send(command: ChatCmd, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
+        assert!(ws_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"), "{ws_ts}");
+        assert!(ws_ts.contains("  sendCommand(input: { roomId: string; body: string }, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
+        assert!(ws_ts.contains("  closeCommand(init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
+        assert!(ws_ts.contains("  list(input?: FilterOpts, init?: SendOptions): Promise<Ack>;"), "{ws_ts}");
+        assert!(ws_ts.contains("sendEnvelope({ ...input, command: \"send\" }, init)"), "{ws_ts}");
+        assert!(ws_ts.contains("sendEnvelope({ command: \"close\" }, init)"), "{ws_ts}");
+        assert!(ws_ts.contains("addEventListener(type: \"open\", listener: (event: unknown) => void): void;"), "{ws_ts}");
+        assert!(ws_ts.contains("(globalThis as { WebSocket?: unknown }).WebSocket"), "{ws_ts}");
+        assert!(ws_ts.contains("Number.isFinite(timeoutMs) && timeoutMs > 0"), "{ws_ts}");
+        assert!(ws_ts.contains("if (pending.get(id) === pendingEntry)"), "{ws_ts}");
+
+        // Model overrides prevent emitting `input?: FilterOpts` / `= {}` when FilterOpts is overridden
+        let mut override_opts = TypeScriptClientOptions::default();
+        override_opts
+            .ts
+            .model_overrides
+            .insert("FilterOpts".into(), "string".into());
+        let overridden_ts = render_typescript_client_with(&ws_only, &override_opts).unwrap();
+        assert!(
+            overridden_ts.contains("  list(input: FilterOpts, init?: SendOptions): Promise<Ack>;"),
+            "{overridden_ts}"
+        );
+
+        // 2. Split types_import mode on WS-only contract
+        let ws_split = render_typescript_client_with(
+            &ws_only,
+            &TypeScriptClientOptions {
+                types_import: Some("./chat-types".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            ws_split.contains("import type { Ack, ChatCmd, ChatEvent, FilterOpts } from \"./chat-types\";"),
+            "{ws_split}"
+        );
+        assert!(!ws_split.contains("export type Ack = {"));
+
+        // 3. Events-only WS contract omits command `send` and `pending`
+        let events_only = ContractCatalog::new("events", "0.5.0")
+            .with_events(vec!["posted".into()])
+            .with_models(vec![ChatEvent::model_schema()]);
+        let ev_ts = render_typescript_client(&events_only).unwrap();
+        assert!(ev_ts.contains("export type ContractWsClient<_SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"), "{ev_ts}");
+        assert!(ev_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"), "{ev_ts}");
+        assert!(!ev_ts.contains("const pending = new Map"), "{ev_ts}");
+        assert!(!ev_ts.contains("sendEnvelope"), "{ev_ts}");
+
+        // 4. Adjacently-tagged AND untagged commands (unit + struct) + unit `()` reply
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(tag = "op", content = "payload", rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum AdjCmd {
+            #[reply(Ack)]
+            Submit { id: String },
+        }
+        let mut adj_schema = AdjCmd::model_schema();
+        adj_schema.commands[0].reply = "()".to_string();
+        let adj_catalog = ContractCatalog::new("adj", "0.1.0")
+            .with_models(vec![adj_schema]);
+        let adj_ts = render_typescript_client(&adj_catalog).unwrap();
+        assert!(adj_ts.contains("  submit(input: { id: string }, init?: SendOptions): Promise<void>;"), "{adj_ts}");
+        assert!(adj_ts.contains("await sendEnvelope({ op: \"submit\", payload: input }, init);"), "{adj_ts}");
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum UntaggedCmd {
+            #[reply(Ack)]
+            RawPayload { text: String },
+            #[reply(Ack)]
+            Heartbeat,
+        }
+        let untagged_catalog = ContractCatalog::new("untagged", "0.1.0")
+            .with_models(vec![UntaggedCmd::model_schema(), Ack::model_schema()]);
+        let untagged_ts = render_typescript_client(&untagged_catalog).unwrap();
+        assert!(untagged_ts.contains("sendEnvelope(input, init)"), "{untagged_ts}");
+        assert!(untagged_ts.contains("sendEnvelope(null, init)"), "{untagged_ts}");
+
+        // 5. Multiple CommandEnums + synthetic ContractCommand (inline, types_import, collision)
+        let multi_cmd = ContractCatalog::new("multi", "0.1.0").with_models(vec![
+            ChatCmd::model_schema(),
+            UntaggedCmd::model_schema(),
+            FilterOpts::model_schema(),
+            Ack::model_schema(),
+        ]);
+        let multi_ts = render_typescript_client(&multi_cmd).unwrap();
+        assert!(multi_ts.contains("  send(command: ChatCmd | UntaggedCmd, init?: SendOptions): Promise<Ack>;"), "{multi_ts}");
+
+        let synth_catalog = ContractCatalog::new("synth", "0.1.0")
+            .with_commands(vec![CommandSpec {
+                name: "ping_now".into(),
+                doc: None,
+                deprecated: false,
+                reply: "Ack".into(),
+                fields: vec![],
+                invariants: vec![],
+            }])
+            .with_models(vec![Ack::model_schema()]);
+        let synth_split = render_typescript_client_with(
+            &synth_catalog,
+            &TypeScriptClientOptions {
+                types_import: Some("./synth-types".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(synth_split.contains("import type { Ack, ContractCommand } from \"./synth-types\";"), "{synth_split}");
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[allow(dead_code)]
+        struct ContractCommand {
+            x: u8,
+        }
+        let synth_col = ContractCatalog::new("synth-col", "0.1.0")
+            .with_commands(vec![CommandSpec {
+                name: "ping".into(),
+                doc: None,
+                deprecated: false,
+                reply: "()".into(),
+                fields: vec![],
+                invariants: vec![],
+            }])
+            .with_models(vec![ContractCommand::model_schema()]);
+        assert_eq!(
+            render_typescript_client(&synth_col).unwrap_err().code(),
+            "TYPESCRIPT_CLIENT_COLLISION"
+        );
+
+        // 6. Scoped collision non-interference: HTTP-only contract may define `PactumWsTransport`
+        #[derive(Serialize, Deserialize, Model)]
+        #[allow(dead_code)]
+        struct PactumWsTransport {
+            id: String,
+        }
+        let http_only_with_ws_name = ContractCatalog::new("http-only", "0.1.0")
+            .with_operations(vec![
+                OperationSpec::new("get_transport", None, "PactumWsTransport")
+                    .with_route("GET", "/t", Some(200)),
+            ])
+            .with_models(vec![PactumWsTransport::model_schema()]);
+        assert!(render_typescript_client(&http_only_with_ws_name).is_ok());
+
+        // WS contract rejects model colliding with PactumWsTransport
+        let ws_col_catalog = ContractCatalog::new("ws-col", "0.1.0")
+            .with_events(vec!["posted".into()])
+            .with_models(vec![ChatEvent::model_schema(), PactumWsTransport::model_schema()]);
+        let ws_col_err = render_typescript_client(&ws_col_catalog).unwrap_err();
+        assert_eq!(ws_col_err.code(), "TYPESCRIPT_CLIENT_COLLISION");
+
+        // 7. Method name fallback on camelCase collision + duplicate rejection
+        let camel_col = ContractCatalog::new("camel-col", "0.1.0").with_commands(vec![
+            CommandSpec {
+                name: "foo_bar".into(),
+                doc: None,
+                deprecated: false,
+                reply: "()".into(),
+                fields: vec![],
+                invariants: vec![],
+            },
+            CommandSpec {
+                name: "fooBar".into(),
+                doc: None,
+                deprecated: false,
+                reply: "()".into(),
+                fields: vec![],
+                invariants: vec![],
+            },
+        ]);
+        let camel_ts = render_typescript_client(&camel_col).unwrap();
+        assert!(camel_ts.contains("  foo_bar(init?: SendOptions): Promise<void>;"), "{camel_ts}");
+        assert!(camel_ts.contains("  fooBar(init?: SendOptions): Promise<void>;"), "{camel_ts}");
+
+        // 8. Event enum disambiguation: field enum whose variants are a subset of events is excluded
+        #[derive(Serialize, Deserialize, Model)]
+        #[serde(rename_all = "camelCase")]
+        #[allow(dead_code)]
+        enum StatusField {
+            Posted,
+        }
+        #[derive(Serialize, Deserialize, Model)]
+        #[allow(dead_code)]
+        struct ItemWithStatus {
+            status: StatusField,
+        }
+        let disambig_ev = ContractCatalog::new("disambig", "0.1.0")
+            .with_events(vec!["posted".into()])
+            .with_models(vec![
+                ChatEvent::model_schema(),
+                StatusField::model_schema(),
+                ItemWithStatus::model_schema(),
+            ]);
+        let disambig_ts = render_typescript_client(&disambig_ev).unwrap();
+        assert!(
+            disambig_ts.contains("  onEvent(listener: (event: ChatEvent) => void): () => void;"),
+            "{disambig_ts}"
+        );
+        assert!(!disambig_ts.contains("ChatEvent | StatusField"), "{disambig_ts}");
+
+        let dup_cmd_catalog = ContractCatalog::new("dup-cmd", "0.1.0").with_commands(vec![
+            CommandSpec {
+                name: "ping".into(),
+                doc: None,
+                deprecated: false,
+                reply: "()".into(),
+                fields: vec![],
+                invariants: vec![],
+            },
+            CommandSpec {
+                name: "ping".into(),
+                doc: None,
+                deprecated: false,
+                reply: "()".into(),
+                fields: vec![],
+                invariants: vec![],
+            },
+        ]);
+        let dup_cmd_err = render_typescript_client(&dup_cmd_catalog).unwrap_err();
+        assert_eq!(dup_cmd_err.code(), "DUPLICATE_COMMAND");
     }
 }

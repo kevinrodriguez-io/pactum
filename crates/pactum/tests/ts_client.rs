@@ -1,7 +1,7 @@
 #![cfg(feature = "json")]
 #![allow(unexpected_cfgs, deprecated)]
 
-use pactum::{contract, render_typescript_client_with, Model, TypeScriptClientOptions};
+use pactum::{contract, export, render_typescript_client_with, Model, TypeScriptClientOptions};
 use serde::{Deserialize, Serialize};
 
 /// Path parameters for file routes.
@@ -71,9 +71,24 @@ pub enum FileEvent {
     Purged,
 }
 
+/// WebSocket commands for watching files.
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(tag = "command", rename_all = "camelCase")]
+pub enum FileCommand {
+    /// Subscribe to file changes under a prefix.
+    #[reply(EmptyAck)]
+    #[serde(rename_all = "camelCase")]
+    WatchPrefix { path_prefix: String },
+    /// Unsubscribe from all watches.
+    #[reply(EmptyAck)]
+    UnwatchAll,
+}
+
 contract! {
     name: "storage",
     version: "0.5.0",
+    commands: [FileCommand],
     events: [FileEvent],
     operations: [
         /// Health check endpoint.
@@ -170,6 +185,24 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
         "{client}"
     );
 
+    // WebSocket client (hybrid HTTP + WS contract)
+    assert!(client.contains("export type PactumClientEnvelope<C> = {"), "{client}");
+    assert!(client.contains("export type PactumServerEnvelope<R, E> ="), "{client}");
+    assert!(client.contains("export class PactumWsError extends Error"), "{client}");
+    assert!(client.contains("export function createWebSocketTransport("), "{client}");
+    assert!(
+        client.contains("export type ContractWsClient<SendOptions extends PactumWsSendOptions = PactumWsSendOptions> = {"),
+        "{client}"
+    );
+    assert!(client.contains("  send(command: FileCommand, init?: SendOptions): Promise<EmptyAck>;"), "{client}");
+    assert!(client.contains("  onEvent(listener: (event: FileEvent) => void): () => void;"), "{client}");
+    assert!(
+        client.contains("  watchPrefix(input: { pathPrefix: string }, init?: SendOptions): Promise<EmptyAck>;"),
+        "{client}"
+    );
+    assert!(client.contains("  unwatchAll(init?: SendOptions): Promise<EmptyAck>;"), "{client}");
+    assert!(client.contains("export function createWsClient("), "{client}");
+
     // Split types_import mode
     let split = render_typescript_client_with(
         &contract_catalog(),
@@ -181,7 +214,7 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
     .unwrap();
     assert!(
         split.contains(
-            "import type { EmptyAck, FileList, FilePathParams, FileView, ListQuery, OptionalHeaders, PutFileBody, SearchQuery } from \"./storage\";"
+            "import type { EmptyAck, FileCommand, FileEvent, FileList, FilePathParams, FileView, ListQuery, OptionalHeaders, PutFileBody, SearchQuery } from \"./storage\";"
         ),
         "{split}"
     );
