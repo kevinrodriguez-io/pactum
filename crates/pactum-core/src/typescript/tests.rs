@@ -966,3 +966,65 @@ fn renders_transport_agnostic_ws_client_modes_and_collisions() {
     let dup_cmd_err = render_typescript_client(&dup_cmd_catalog).unwrap_err();
     assert_eq!(dup_cmd_err.code(), "DUPLICATE_COMMAND");
 }
+
+#[test]
+fn synthesizes_builtin_field_issue_type_only_when_referenced_and_not_overridden() {
+    #[derive(Serialize, Deserialize, Model)]
+    #[allow(dead_code)]
+    struct ErrorView {
+        code: String,
+        issues: Vec<pactum_annotations::FieldIssue>,
+    }
+
+    let with_ref = ContractCatalog::new("errs", "0.6.0")
+        .with_operations(vec![
+            OperationSpec::new("last_issues", None, "Vec<pactum::FieldIssue>")
+                .with_route("GET", "/issues", Some(200)),
+        ])
+        .with_models(vec![ErrorView::model_schema()]);
+
+    let dts = render_typescript(&with_ref).unwrap();
+    assert!(
+        dts.contains("export type FieldIssue = {\n  field: string;\n  code: string;\n  reason: string;\n};"),
+        "{dts}"
+    );
+    let inline_client = render_typescript_client(&with_ref).unwrap();
+    assert!(
+        inline_client.contains("export type FieldIssue = {\n  field: string;\n  code: string;\n  reason: string;\n};"),
+        "{inline_client}"
+    );
+    let split_client = render_typescript_client_with(
+        &with_ref,
+        &TypeScriptClientOptions {
+            types_import: Some("./errs".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        split_client.contains("import type { FieldIssue } from \"./errs\";"),
+        "{split_client}"
+    );
+
+    // Unreferenced contracts do NOT emit FieldIssue
+    #[derive(Serialize, Deserialize, Model)]
+    #[allow(dead_code)]
+    struct Plain {
+        id: String,
+    }
+    let without_ref =
+        ContractCatalog::new("plain", "0.6.0").with_models(vec![Plain::model_schema()]);
+    assert!(!render_typescript(&without_ref).unwrap().contains("export type FieldIssue"));
+
+    // Custom user-defined FieldIssue model is not duplicated
+    #[derive(Serialize, Deserialize, Model)]
+    #[allow(dead_code)]
+    struct FieldIssue {
+        custom: bool,
+    }
+    let custom_catalog = ContractCatalog::new("custom", "0.6.0")
+        .with_models(vec![FieldIssue::model_schema(), ErrorView::model_schema()]);
+    let custom_dts = render_typescript(&custom_catalog).unwrap();
+    assert_eq!(custom_dts.matches("export type FieldIssue =").count(), 1, "{custom_dts}");
+    assert!(custom_dts.contains("custom: boolean;"), "{custom_dts}");
+}

@@ -5,16 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
 ### Added
-- **Transport-agnostic typed TypeScript HTTP & WebSocket client codegen + `@pactum/client` runtime package:** Added the standalone zero-dependency TypeScript runtime package [`packages/pactum-client`](packages/pactum-client) (`@pactum/client`), plus thin codegen via `render_typescript_client` / `render_typescript_client_with` (`TypeScriptClientOptions` with `types_import` and `runtime_import`), `contract_typescript_client()` from `pactum::contract!`, `cargo pactum ts --client [--types-import <path>] [--runtime-import <specifier>]`, and `cargo pactum schema --format typescript-client`. Strict TypeScript (`--strict --exactOptionalPropertyTypes --verbatimModuleSyntax`) covering:
-  - **HTTP operations:** pluggable `PactumTransport<RequestOptions, Operation>` (for `axios`, `ky`, `ofetch`, or custom transports), default `createFetchTransport` adapter (`HeadersInit`, full `RequestInit` / `credentials`, `PactumHttpError`), `CONTRACT_ROUTES`, `ContractRouteName`, traversal-safe path/wildcard interpolation, `ContractClient<RequestOptions>`, and overloaded `createClient`.
-  - **WebSocket commands & events:** `PactumClientEnvelope<C>`, `PactumServerEnvelope<R, E>`, `PactumWsError`, pluggable `PactumWsTransport<SendOptions>` (for browser `WebSocket`, Node `ws`, reconnect wrappers, or custom codecs/transports), default `createWebSocketTransport` (with connect-time queuing, FIFO async `Blob`/binary decoding, and custom `encode`/`decode` hooks), `ContractWsClient<SendOptions>`, and overloaded `createWsClient` with correlated replies, `timeoutMs`, `AbortSignal`, and `onEvent`/`onError`/`onClose` subscriptions.
+- **Transport-agnostic typed TypeScript HTTP & WebSocket client codegen + `@pactum/client` runtime package:** Added the standalone zero-dependency TypeScript runtime package [`packages/pactum-client`](packages/pactum-client) (`@pactum/client`, Apache-2.0), plus thin codegen via `render_typescript_client` / `render_typescript_client_with` (`TypeScriptClientOptions` with `types_import` and `runtime_import`), `contract_typescript_client()` from `pactum::contract!`, `cargo pactum ts --client [--types-import <path>] [--runtime-import <specifier>]`, and `cargo pactum schema --format typescript-client`. Strict TypeScript (`--strict --exactOptionalPropertyTypes --verbatimModuleSyntax`) covering:
+  - **HTTP operations:** pluggable `PactumTransport<RequestOptions, Operation>` (for `axios`, `ky`, `ofetch`, or custom transports), default `createFetchTransport` adapter (`HeadersInit`, full `RequestInit` / `credentials`, `PactumHttpError`), `CONTRACT_ROUTES`, `ContractRouteName`, traversal-safe path/wildcard interpolation, `ContractClient<RequestOptions>`, and declarative `bindHttpClient` / `createClient`.
+  - **WebSocket commands & events:** `PactumClientEnvelope<C>`, `PactumServerEnvelope<R, E>`, `PactumWsError`, pluggable `PactumWsTransport<SendOptions>` (for browser `WebSocket`, Node `ws`, reconnect wrappers, or custom codecs/transports), default `createWebSocketTransport` (with connect-time queuing, FIFO async `Blob`/binary decoding, and custom `encode`/`decode` hooks), `PactumWsBaseClient<TEvent>`, `ContractWsClient<SendOptions>`, and declarative `bindWsClient` / `createWsClient` with correlated replies, `timeoutMs`, `AbortSignal`, and `onEvent`/`onError`/`onClose` subscriptions.
 - **TypeScript enum & command variant JSDoc:** `render_typescript` now emits `/** ... */` JSDoc and `@deprecated` tags directly on enum and command union variants.
-- **Cross-OS CI & automated releases:** Added `macos-latest` and `windows-latest` jobs to `.github/workflows/ci.yml` and a tag-driven `.github/workflows/release.yml` workflow.
+- **Contacts `@pactum/client` reference example & cross-OS hygiene:** Added [`examples/contacts/client-ts`](examples/contacts/client-ts) demonstrating generated `@pactum/client` usage against `contacts-axum`, `scripts/verify-ts-client.sh`, and root `.gitattributes` (`eol=lf`).
+- **Cross-OS CI & automated releases:** Added `typescript-client`, `macos-latest`, and `windows-latest` jobs to `.github/workflows/ci.yml` and a tag-driven `.github/workflows/release.yml` workflow verifying both Cargo and `@pactum/client` versions.
 
 ### Changed
 - **Stricter CLI validation:** `cargo pactum init --targets ...` now validates targets (supporting all language aliases) and slug before creating directories, and `cargo pactum add` rejects operation-only flags (`--method`, `--path`, `--body`, `--response`, `--status`, `--params`, `--query`, `--headers`, `--errors`) on non-operation kinds.
 - **`#[export]` command enum serde fidelity:** Non-`Model` fallback catalog generation in `expand_enum` now honors `#[serde(rename_all)]`, `#[serde(rename)]`, `#[serde(default)]`, `#[serde(skip_serializing_if)]`, `#[serde(flatten)]`, and `Option<T>` optionality.
+
+### Fixed
+- **Built-in `pactum::FieldIssue` in TypeScript codegen:** Contracts whose models or operations reference `pactum::FieldIssue` now automatically emit `export type FieldIssue` in `.d.ts` and client output (without clobbering custom `FieldIssue` models).
 
 ### Removed
 - Removed `ServerEnvelope::from_wire_error` (deprecated since `0.4.0` in favor of `ServerEnvelope::from_pactum_error`).

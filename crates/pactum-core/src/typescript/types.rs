@@ -44,9 +44,10 @@ pub(super) fn render_typescript_body(
 ) {
     let existing_names: BTreeSet<&str> = catalog.models.iter().map(|m| m.name.as_str()).collect();
     let mut has_command_enum = false;
+    let mut body = String::new();
 
     for model in &catalog.models {
-        write_jsdoc(out, "", model.doc.as_deref(), model.deprecated);
+        write_jsdoc(&mut body, "", model.doc.as_deref(), model.deprecated);
         if let Some(override_ty) = opts
             .model_overrides
             .get(&model.name)
@@ -61,29 +62,30 @@ pub(super) fn render_typescript_body(
                     .filter(|s| !s.is_empty())
             })
         {
-            writeln!(out, "export type {} = {override_ty};\n", model.name).expect("write override");
+            writeln!(body, "export type {} = {override_ty};\n", model.name)
+                .expect("write override");
             if model.kind == ModelKind::CommandEnum {
                 has_command_enum = true;
-                emit_command_companions(out, model, &existing_names, true);
+                emit_command_companions(&mut body, model, &existing_names, true);
             }
             continue;
         }
 
         match model.kind {
-            ModelKind::Struct => render_struct_model(out, model),
+            ModelKind::Struct => render_struct_model(&mut body, model),
             ModelKind::Newtype => {
                 let inner = model
                     .fields
                     .first()
                     .map(field_ts_type)
                     .unwrap_or_else(|| "unknown".to_string());
-                writeln!(out, "export type {} = {inner};\n", model.name).expect("write newtype");
+                writeln!(body, "export type {} = {inner};\n", model.name).expect("write newtype");
             }
             ModelKind::CommandEnum => {
                 has_command_enum = true;
-                render_command_enum(out, model, &existing_names);
+                render_command_enum(&mut body, model, &existing_names);
             }
-            ModelKind::Enum => render_enum_model(out, model, &existing_names),
+            ModelKind::Enum => render_enum_model(&mut body, model, &existing_names),
         }
     }
 
@@ -103,13 +105,29 @@ pub(super) fn render_typescript_body(
             commands: catalog.commands.clone(),
         };
         if !existing_names.contains("ContractCommand") {
-            render_command_enum(out, &synthetic, &existing_names);
+            render_command_enum(&mut body, &synthetic, &existing_names);
         }
     }
 
     if !catalog.operations.is_empty() {
-        render_operations(out, &catalog.operations, &existing_names);
+        render_operations(&mut body, &catalog.operations, &existing_names);
     }
+
+    if !existing_names.contains("FieldIssue") {
+        let mut builtin_refs = BTreeSet::new();
+        collect_referenced_models(
+            &body,
+            &BTreeSet::from(["FieldIssue"]),
+            &mut builtin_refs,
+        );
+        if builtin_refs.contains("FieldIssue") {
+            out.push_str(
+                "export type FieldIssue = {\n  field: string;\n  code: string;\n  reason: string;\n};\n\n",
+            );
+        }
+    }
+
+    out.push_str(&body);
 }
 
 fn render_struct_model(out: &mut String, model: &ModelSchema) {
