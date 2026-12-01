@@ -1,0 +1,64 @@
+# Workspace-level binding targets and boundary checks for `cargo pactum bindgen --all` & `cargo pactum check`
+
+[[target]]
+lang = "python"
+crate = "todos-contract"
+features = ["server"]
+out = "examples/todos/backend-python/generated"
+
+[[target]]
+lang = "go"
+crate = "bookmarks-contract"
+out = "examples/bookmarks/backend-go/internal"
+
+[[target]]
+lang = "cs"
+crate = "kanban-contract"
+out = "examples/kanban/backend-aspnet/Generated"
+lib-out = "examples/kanban/backend-aspnet/native"
+no-format = true
+
+[[target]]
+lang = "swift"
+crate = "peer-chat-contract"
+out = "examples/peer-chat/client-ios/PeerChat/Generated"
+
+[[target]]
+lang = "kotlin"
+crate = "peer-chat-contract"
+out = "examples/peer-chat/client-android/app/src/main/java"
+
+[[target]]
+lang = "swift"
+crate = "group-chat-contract"
+out = "examples/group-chat/client-swiftui/Generated"
+
+[[target]]
+lang = "kotlin"
+crate = "group-chat-contract"
+out = "examples/group-chat/client-kotlin/generated"
+
+[[target]]
+lang = "node"
+crate = "peer-chat-node"
+out = "examples/peer-chat/bindings-node"
+
+[[target]]
+lang = "wasm"
+dir = "examples/todos/frontend-react"
+release = true
+
+[[target]]
+lang = "wasm"
+dir = "examples/bookmarks/frontend-react"
+release = true
+
+[[target]]
+lang = "wasm"
+dir = "examples/group-chat/frontend-react"
+release = true
+
+[[target]]
+lang = "wasm"
+dir = "examples/kanban/frontend-react"
+release = true

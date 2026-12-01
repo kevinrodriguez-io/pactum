@@ -7,7 +7,9 @@ use clap::{Parser, Subcommand};
 mod add;
 mod bindgen;
 mod check;
+mod config;
 mod diff;
+mod idl;
 mod init;
 mod skill;
 
@@ -36,14 +38,16 @@ pub(crate) enum Command {
     Skill(skill::SkillArgs),
     /// Verify contract/logic crates are IO-free and validate skill metadata
     Check(check::CheckArgs),
+    /// Extract ContractCatalog IDL JSON directly from a contract crate
+    Idl(idl::IdlArgs),
     /// Diff two contract IDL JSON catalogs and report breaking/non-breaking changes
     Diff(diff::DiffArgs),
-    /// Render JSON Schema, Agent Tools, or TypeScript from an IDL JSON file
+    /// Render JSON Schema, Agent Tools, or TypeScript from an IDL file or `-p <crate>`
     Schema(diff::SchemaArgs),
-    /// Render TypeScript definitions from an IDL JSON file
+    /// Render TypeScript definitions from an IDL file or `-p <crate>`
     #[command(visible_alias = "ts")]
     Typescript(diff::TypescriptArgs),
-    /// Render OpenAPI 3.1 JSON from an IDL JSON file
+    /// Render OpenAPI 3.1 JSON from an IDL file or `-p <crate>`
     Openapi(diff::OpenapiArgs),
     /// Print cargo-pactum version
     #[command(hide = true)]
@@ -107,6 +111,7 @@ pub fn cli_main() -> ExitCode {
         Command::Bindgen(args) => bindgen::run_bindgen_args(args),
         Command::Skill(args) => skill::run_skill_args(args),
         Command::Check(args) => check::run_check_args(args),
+        Command::Idl(args) => idl::run_idl_args(args),
         Command::Diff(args) => diff::run_diff_args(args),
         Command::Schema(args) => diff::run_schema_args(args),
         Command::Typescript(args) => diff::run_typescript_args(args),

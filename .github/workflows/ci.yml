@@ -27,6 +27,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test workspace
         run: cargo test --workspace
+      - name: Doctests
+        run: cargo test --doc --workspace
       - name: Test scoped features
         run: cargo test -p todos-contract --features server,client
       - name: Contract purity & skill spec check
@@ -67,6 +69,22 @@ jobs:
         run: |
           cargo check -p pactum --target wasm32-unknown-unknown
           cargo check -p todos-contract --features uniffi,client --target wasm32-unknown-unknown
+      - name: WASM release size budget
+        run: |
+          cargo build -p todos-contract --features uniffi,client --target wasm32-unknown-unknown --profile wasm
+          WASM="target/wasm32-unknown-unknown/wasm/todos_contract.wasm"
+          RAW_BYTES=$(wc -c < "$WASM" | tr -d ' ')
+          GZ_BYTES=$(gzip -9 -c "$WASM" | wc -c | tr -d ' ')
+          echo "todos_contract.wasm: raw=${RAW_BYTES}B gzip=${GZ_BYTES}B (budget=524288B)"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            echo "### WASM2 Release Size (\`todos-contract\`)" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Raw: \`${RAW_BYTES}\` bytes" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Gzip: \`${GZ_BYTES}\` bytes (budget: \`524288\` bytes / 512 KiB)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$GZ_BYTES" -gt 524288 ]; then
+            echo "error: gzipped WASM size (${GZ_BYTES}B) exceeds 512 KiB budget" >&2
+            exit 1
+          fi
 
   msrv:
     name: MSRV (1.90.0)

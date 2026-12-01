@@ -1,4 +1,16 @@
 //! Pactum codecs, errors, correlated envelopes, and contract catalog primitives.
+//!
+//! ```rust
+//! use pactum_core::{parse_path_template, render_owned_segments, OperationSpec, PathStyle};
+//!
+//! let segs = parse_path_template("/items/{id}").unwrap();
+//! assert_eq!(render_owned_segments(&segs, PathStyle::ColonStar), "/items/:id");
+//!
+//! let op = OperationSpec::new("get_item", None, "ItemView")
+//!     .with_route("GET", "/items/{id}", Some(200))
+//!     .with_errors(vec![404]);
+//! assert_eq!(op.errors, vec![404]);
+//! ```
 
 pub mod catalog;
 pub mod codec;

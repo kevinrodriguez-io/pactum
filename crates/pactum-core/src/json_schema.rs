@@ -64,6 +64,9 @@ pub fn render_openapi_json(
         })
     });
 
+    let model_map: BTreeMap<&str, &ModelSchema> =
+        catalog.models.iter().map(|m| (m.name.as_str(), m)).collect();
+
     let mut paths: Map<String, Value> = Map::new();
     for op in &catalog.operations {
         let binding = route_overrides
@@ -80,12 +83,41 @@ pub fn render_openapi_json(
         let method_lower = route.method.to_ascii_lowercase();
         let status_code = route.status.unwrap_or(200).to_string();
 
-        let (openapi_path, path_params) = openapi_path_and_params(&route.path);
+        let path_params_model = op
+            .path_params
+            .as_deref()
+            .and_then(|name| model_map.get(name).copied());
+        let (openapi_path, mut params) = openapi_path_and_params(&route.path, path_params_model);
+
+        if let Some(query_model) = op.query.as_deref().and_then(|n| model_map.get(n).copied()) {
+            for f in &query_model.fields {
+                params.push(json!({
+                    "name": f.name,
+                    "in": "query",
+                    "required": !f.optional,
+                    "schema": field_to_schema(f, "#/components/schemas/"),
+                }));
+            }
+        }
+        if let Some(headers_model) = op
+            .headers
+            .as_deref()
+            .and_then(|n| model_map.get(n).copied())
+        {
+            for f in &headers_model.fields {
+                params.push(json!({
+                    "name": f.name,
+                    "in": "header",
+                    "required": !f.optional,
+                    "schema": field_to_schema(f, "#/components/schemas/"),
+                }));
+            }
+        }
 
         let mut op_obj = Map::new();
         op_obj.insert("operationId".to_string(), json!(op.name));
-        if !path_params.is_empty() {
-            op_obj.insert("parameters".to_string(), Value::Array(path_params));
+        if !params.is_empty() {
+            op_obj.insert("parameters".to_string(), Value::Array(params));
         }
         if let Some(body_ty) = &op.body {
             op_obj.insert(
@@ -112,7 +144,11 @@ pub fn render_openapi_json(
                 }
             }),
         );
-        if op.body.is_some() {
+        if op.body.is_some()
+            || op.path_params.is_some()
+            || op.query.is_some()
+            || op.headers.is_some()
+        {
             responses.insert(
                 "422".to_string(),
                 json!({
@@ -124,6 +160,20 @@ pub fn render_openapi_json(
                     }
                 }),
             );
+        }
+        for &code in &op.errors {
+            responses
+                .entry(code.to_string())
+                .or_insert_with(|| {
+                    json!({
+                        "description": http_error_description(code),
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/PactumErrorResponse" }
+                            }
+                        }
+                    })
+                });
         }
         op_obj.insert("responses".to_string(), Value::Object(responses));
 
@@ -187,6 +237,24 @@ pub fn render_agent_tools_json(catalog: &ContractCatalog) -> Result<String, Erro
     })
 }
 
+fn http_error_description(code: u16) -> String {
+    match code {
+        400 => "Bad Request".to_string(),
+        401 => "Unauthorized".to_string(),
+        403 => "Forbidden".to_string(),
+        404 => "Not Found".to_string(),
+        409 => "Conflict".to_string(),
+        422 => "Validation failed".to_string(),
+        429 => "Too Many Requests".to_string(),
+        500 => "Internal Server Error".to_string(),
+        other => format!("HTTP {other} error"),
+    }
+}
+
+fn find_field_schema<'a>(model: Option<&'a ModelSchema>, name: &str) -> Option<&'a FieldSchema> {
+    model.and_then(|m| m.fields.iter().find(|f| f.name == name))
+}
+
 fn operation_input_schema(
     op: &OperationSpec,
     model_map: &BTreeMap<&str, &ModelSchema>,
@@ -204,31 +272,91 @@ fn operation_input_schema(
         json!({ "type": "object", "properties": {}, "required": [] })
     };
 
+    let path_params_model = op
+        .path_params
+        .as_deref()
+        .and_then(|n| model_map.get(n).copied());
+
     if let Some(path) = &op.path {
         let params = extract_path_params(path);
         if !params.is_empty() {
             if let Value::Object(ref mut map) = obj {
+                let mut inserted = Vec::new();
                 let props = map
                     .entry("properties")
                     .or_insert_with(|| Value::Object(Map::new()));
                 if let Value::Object(ref mut prop_map) = props {
                     for (p, is_wildcard) in &params {
-                        let mut schema = Map::new();
-                        schema.insert("type".to_string(), json!("string"));
-                        schema.insert("x-pactum-in".to_string(), json!("path"));
-                        if *is_wildcard {
-                            schema.insert("x-pactum-wildcard".to_string(), json!(true));
+                        if prop_map.contains_key(p.as_str()) {
+                            continue;
                         }
-                        prop_map.entry(p.clone()).or_insert(Value::Object(schema));
+                        let mut schema_val =
+                            if let Some(f) = find_field_schema(path_params_model, p) {
+                                field_to_schema(f, "#/$defs/")
+                            } else {
+                                json!({ "type": "string" })
+                            };
+                        if let Value::Object(ref mut schema) = schema_val {
+                            schema.insert("x-pactum-in".to_string(), json!("path"));
+                            if *is_wildcard {
+                                schema.insert("x-pactum-wildcard".to_string(), json!(true));
+                            }
+                        }
+                        prop_map.insert(p.clone(), schema_val);
+                        inserted.push(p.clone());
                     }
                 }
+                if !inserted.is_empty() {
+                    let req = map
+                        .entry("required")
+                        .or_insert_with(|| Value::Array(Vec::new()));
+                    if let Value::Array(ref mut req_arr) = req {
+                        for p in inserted {
+                            if !req_arr.iter().any(|v| v.as_str() == Some(&p)) {
+                                req_arr.push(json!(p));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for (in_loc, model_name) in [
+        ("query", op.query.as_deref()),
+        ("header", op.headers.as_deref()),
+    ] {
+        let Some(model) = model_name.and_then(|n| model_map.get(n).copied()) else {
+            continue;
+        };
+        if let Value::Object(ref mut map) = obj {
+            let mut inserted_required = Vec::new();
+            let props = map
+                .entry("properties")
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Value::Object(ref mut prop_map) = props {
+                for f in &model.fields {
+                    if prop_map.contains_key(&f.name) {
+                        continue;
+                    }
+                    let mut schema_val = field_to_schema(f, "#/$defs/");
+                    if let Value::Object(ref mut schema) = schema_val {
+                        schema.insert("x-pactum-in".to_string(), json!(in_loc));
+                    }
+                    prop_map.insert(f.name.clone(), schema_val);
+                    if !f.optional {
+                        inserted_required.push(f.name.clone());
+                    }
+                }
+            }
+            if !inserted_required.is_empty() {
                 let req = map
                     .entry("required")
                     .or_insert_with(|| Value::Array(Vec::new()));
                 if let Value::Array(ref mut req_arr) = req {
-                    for (p, _) in params {
-                        if !req_arr.iter().any(|v| v.as_str() == Some(&p)) {
-                            req_arr.push(json!(p));
+                    for name in inserted_required {
+                        if !req_arr.iter().any(|v| v.as_str() == Some(&name)) {
+                            req_arr.push(json!(name));
                         }
                     }
                 }
@@ -238,26 +366,42 @@ fn operation_input_schema(
     obj
 }
 
-fn openapi_path_and_params(raw_path: &str) -> (String, Vec<Value>) {
+fn openapi_path_and_params(
+    raw_path: &str,
+    path_params_model: Option<&ModelSchema>,
+) -> (String, Vec<Value>) {
+    let param_schema = |name: &str| -> Value {
+        if let Some(f) = find_field_schema(path_params_model, name) {
+            field_to_schema(f, "#/components/schemas/")
+        } else {
+            json!({ "type": "string" })
+        }
+    };
     if let Ok(segs) = parse_path_template(raw_path) {
         let openapi_path = render_owned_segments(&segs, PathStyle::Brace);
         let params = segs
             .into_iter()
             .filter_map(|seg| match seg {
                 PathSegment::Static(_) => None,
-                PathSegment::Param(name) => Some(json!({
-                    "name": name,
-                    "in": "path",
-                    "required": true,
-                    "schema": { "type": "string" }
-                })),
-                PathSegment::Wildcard(name) => Some(json!({
-                    "name": name,
-                    "in": "path",
-                    "required": true,
-                    "schema": { "type": "string" },
-                    "x-pactum-wildcard": true
-                })),
+                PathSegment::Param(name) => {
+                    let schema = param_schema(&name);
+                    Some(json!({
+                        "name": name,
+                        "in": "path",
+                        "required": true,
+                        "schema": schema,
+                    }))
+                }
+                PathSegment::Wildcard(name) => {
+                    let schema = param_schema(&name);
+                    Some(json!({
+                        "name": name,
+                        "in": "path",
+                        "required": true,
+                        "schema": schema,
+                        "x-pactum-wildcard": true
+                    }))
+                }
             })
             .collect();
         return (openapi_path, params);
@@ -266,11 +410,12 @@ fn openapi_path_and_params(raw_path: &str) -> (String, Vec<Value>) {
     let params = extract_path_params(raw_path)
         .into_iter()
         .map(|(name, is_wildcard)| {
+            let schema = param_schema(&name);
             let mut obj = json!({
                 "name": name,
                 "in": "path",
                 "required": true,
-                "schema": { "type": "string" }
+                "schema": schema,
             });
             if is_wildcard {
                 if let Value::Object(ref mut m) = obj {
@@ -1027,5 +1172,69 @@ mod tests {
             "string"
         );
         assert!(js["$defs"]["UntaggedCmd"]["oneOf"][1]["properties"].get("command").is_none());
+    }
+
+    #[test]
+    fn agent_tools_collision_preserves_optional_body_and_legacy_operation_deserializes() {
+        let legacy_json = r#"{
+            "name": "legacy",
+            "version": "0.1.0",
+            "commands": [],
+            "operations": [
+                { "name": "ping", "response": "OkView", "method": "GET", "path": "/ping", "status": 200 }
+            ],
+            "events": [],
+            "models": []
+        }"#;
+        let legacy: ContractCatalog = serde_json::from_str(legacy_json).unwrap();
+        assert!(legacy.operations[0].path_params.is_none());
+        assert!(legacy.operations[0].query.is_none());
+        assert!(legacy.operations[0].headers.is_none());
+        assert!(legacy.operations[0].errors.is_empty());
+
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[allow(dead_code)]
+        struct BodyWithLimit {
+            limit: Option<u32>,
+        }
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[allow(dead_code)]
+        struct QueryWithLimit {
+            limit: u32,
+            cursor: Option<String>,
+        }
+        #[derive(serde::Serialize, serde::Deserialize, Model)]
+        #[allow(dead_code)]
+        struct OkView {
+            ok: bool,
+        }
+
+        let catalog = ContractCatalog::new("collision", "0.1.0")
+            .with_operations(vec![
+                OperationSpec::new("search", Some("BodyWithLimit".into()), "OkView")
+                    .with_route("POST", "/search", Some(200))
+                    .with_query("QueryWithLimit")
+                    .with_errors(vec![422]),
+                OperationSpec::new("health", None, "OkView")
+                    .with_route("GET", "/health", Some(200))
+                    .with_errors(vec![422]),
+            ])
+            .with_models(vec![
+                BodyWithLimit::model_schema(),
+                QueryWithLimit::model_schema(),
+                OkView::model_schema(),
+            ]);
+
+        let tools: Value =
+            serde_json::from_str(&render_agent_tools_json(&catalog).unwrap()).unwrap();
+        let search_req = tools[0]["input_schema"]["required"].as_array().unwrap();
+        assert!(
+            !search_req.iter().any(|v| v == "limit"),
+            "optional body field `limit` must not be forced into required on query collision: {search_req:?}"
+        );
+        assert!(tools[0]["input_schema"]["properties"]["cursor"]["x-pactum-in"] == "query");
+
+        let oa: Value = serde_json::from_str(&render_openapi_json(&catalog, None).unwrap()).unwrap();
+        assert!(oa["paths"]["/health"]["get"]["responses"]["422"].is_object());
     }
 }

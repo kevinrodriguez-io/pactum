@@ -23,6 +23,10 @@ struct OpDef {
     method: Option<Ident>,
     path: Option<LitStr>,
     status: Option<u16>,
+    path_params: Option<Path>,
+    query: Option<Path>,
+    headers: Option<Path>,
+    errors: Vec<u16>,
 }
 
 impl Parse for ContractInput {
@@ -122,6 +126,76 @@ impl Parse for OpDef {
         } else {
             (None, None, None)
         };
+        let mut path_params: Option<Path> = None;
+        let mut query: Option<Path> = None;
+        let mut headers: Option<Path> = None;
+        let mut errors: Vec<u16> = Vec::new();
+        let mut saw_errors = false;
+
+        while input.peek(Ident) {
+            let kw: Ident = input.parse()?;
+            match kw.to_string().as_str() {
+                "params" | "path_params" => {
+                    if path_params.is_some() {
+                        return Err(syn::Error::new(
+                            kw.span(),
+                            "duplicate `params` clause on operation",
+                        ));
+                    }
+                    path_params = Some(input.parse()?);
+                }
+                "query" => {
+                    if query.is_some() {
+                        return Err(syn::Error::new(
+                            kw.span(),
+                            "duplicate `query` clause on operation",
+                        ));
+                    }
+                    query = Some(input.parse()?);
+                }
+                "headers" => {
+                    if headers.is_some() {
+                        return Err(syn::Error::new(
+                            kw.span(),
+                            "duplicate `headers` clause on operation",
+                        ));
+                    }
+                    headers = Some(input.parse()?);
+                }
+                "errors" => {
+                    if saw_errors {
+                        return Err(syn::Error::new(
+                            kw.span(),
+                            "duplicate `errors` clause on operation",
+                        ));
+                    }
+                    saw_errors = true;
+                    let content;
+                    bracketed!(content in input);
+                    let list = Punctuated::<LitInt, Token![,]>::parse_terminated(&content)?;
+                    for lit in list {
+                        let code = lit.base10_parse::<u16>()?;
+                        if !(400..=599).contains(&code) {
+                            return Err(syn::Error::new(
+                                lit.span(),
+                                format!("operation error status `{code}` must be in 400..=599"),
+                            ));
+                        }
+                        if !errors.contains(&code) {
+                            errors.push(code);
+                        }
+                    }
+                }
+                other => {
+                    return Err(syn::Error::new(
+                        kw.span(),
+                        format!(
+                            "unknown operation clause `{other}` (expected params, query, headers, or errors)"
+                        ),
+                    ));
+                }
+            }
+        }
         Ok(Self {
             name,
             body,
@@ -129,6 +203,10 @@ impl Parse for OpDef {
             method,
             path,
             status,
+            path_params,
+            query,
+            headers,
+            errors,
         })
     }
 }
@@ -312,6 +390,15 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         if let Some(b) = &op.body {
             push_model(b.clone());
         }
+        if let Some(p) = &op.path_params {
+            push_model(p.clone());
+        }
+        if let Some(q) = &op.query {
+            push_model(q.clone());
+        }
+        if let Some(h) = &op.headers {
+            push_model(h.clone());
+        }
         push_model(op.response.clone());
     }
     for p in &spec.models {
@@ -385,8 +472,46 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 }
                 _ => quote! {},
             };
+            let short_name = |p: &Path| {
+                p.segments
+                    .last()
+                    .map(|s| s.ident.to_string())
+                    .unwrap_or_default()
+            };
+            let params_chain = match &op.path_params {
+                Some(p) => {
+                    let s = short_name(p);
+                    quote! { .with_path_params(#s) }
+                }
+                None => quote! {},
+            };
+            let query_chain = match &op.query {
+                Some(q) => {
+                    let s = short_name(q);
+                    quote! { .with_query(#s) }
+                }
+                None => quote! {},
+            };
+            let headers_chain = match &op.headers {
+                Some(h) => {
+                    let s = short_name(h);
+                    quote! { .with_headers(#s) }
+                }
+                None => quote! {},
+            };
+            let errors_chain = if op.errors.is_empty() {
+                quote! {}
+            } else {
+                let codes = &op.errors;
+                quote! { .with_errors(vec![#(#codes),*]) }
+            };
             Ok(quote! {
-                ::pactum::OperationSpec::new(#op_name, #body_expr, #resp_short) #route_chain
+                ::pactum::OperationSpec::new(#op_name, #body_expr, #resp_short)
+                    #route_chain
+                    #params_chain
+                    #query_chain
+                    #headers_chain
+                    #errors_chain
             })
         })
         .collect::<Result<Vec<_>>>()?;
@@ -842,6 +967,66 @@ mod tests {
         assert!(
             duplicate_param.contains("duplicate path parameter `id`"),
             "got: {duplicate_param}"
+        );
+    }
+
+    #[test]
+    fn rich_operation_clauses_expand_and_validate() {
+        let out = expand(quote! {
+            name: "shop",
+            operations: [
+                get_item() -> ItemView @ GET "/items/{id}" = 200
+                    params ItemParams
+                    query ItemQuery
+                    headers AuthHeaders
+                    errors [404, 409],
+                list_items() -> ItemView @ GET "/items" = 200
+                    path_params EmptyParams
+                    errors [],
+            ],
+        })
+        .expect("valid rich operation should expand")
+        .to_string();
+        assert!(out.contains("with_path_params"), "missing with_path_params");
+        assert!(out.contains("with_query"), "missing with_query");
+        assert!(out.contains("with_headers"), "missing with_headers");
+        assert!(out.contains("with_errors"), "missing with_errors");
+        assert!(out.contains("ItemParams"), "missing ItemParams model registration");
+        assert!(out.contains("ItemQuery"), "missing ItemQuery model registration");
+        assert!(out.contains("AuthHeaders"), "missing AuthHeaders model registration");
+        assert!(out.contains("EmptyParams"), "missing EmptyParams model registration");
+
+        let bad_err_code = expand_err(quote! {
+            name: "shop",
+            operations: [
+                get_item() -> ItemView @ GET "/items" = 200 errors [200],
+            ],
+        });
+        assert!(
+            bad_err_code.contains("must be in 400..=599"),
+            "got: {bad_err_code}"
+        );
+
+        let unknown_clause = expand_err(quote! {
+            name: "shop",
+            operations: [
+                get_item() -> ItemView @ GET "/items" = 200 bogus Foo,
+            ],
+        });
+        assert!(
+            unknown_clause.contains("unknown operation clause `bogus`"),
+            "got: {unknown_clause}"
+        );
+
+        let dup_query = expand_err(quote! {
+            name: "shop",
+            operations: [
+                get_item() -> ItemView @ GET "/items" = 200 query Q1 query Q2,
+            ],
+        });
+        assert!(
+            dup_query.contains("duplicate `query` clause"),
+            "got: {dup_query}"
         );
     }
 }

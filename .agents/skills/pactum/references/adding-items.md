@@ -47,13 +47,13 @@ cargo pactum add logic validate_product_draft
    contract! {
        name: "catalog",
        operations: [
-           create_product(CreateProductBody) -> ProductView @ POST "/api/products" = 201,
-           get_product() -> ProductView @ GET "/api/products/{id}" = 200,
+           create_product(CreateProductBody) -> ProductView @ POST "/api/products" = 201 errors [409],
+           get_product() -> ProductView @ GET "/api/products/{id}" = 200 params ProductPathParams query ProductQuery headers TenantHeaders errors [404],
        ],
        models: [CreateProductBody, ProductView],
    }
    ```
-   *(Note: types referenced in `operations` are automatically included in schemas, and listing response/extra models in `models: [...]` keeps the catalog explicit.)*
+   *(Note: types referenced in `operations` — including optional `params`, `query`, and `headers` models — are automatically registered into schemas, and listing response/extra models in `models: [...]` keeps the catalog explicit.)*
 3. **Bind the route in your host** using `Endpoint::CreateProduct` / `route_of(Endpoint.CREATE_PRODUCT)` instead of hardcoding `"/api/products"` in the host.
 
 ---

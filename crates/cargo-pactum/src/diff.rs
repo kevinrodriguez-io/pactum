@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Args;
 use pactum_annotations::{FieldSchema, InvariantSpec, ModelKind, ModelSchema};
@@ -9,13 +12,27 @@ use pactum_core::{
     ContractCatalog, RouteBinding,
 };
 
+static NEXT_WT_ID: AtomicU64 = AtomicU64::new(1);
+
 #[derive(Args, Debug, Clone)]
 pub(crate) struct SchemaArgs {
-    /// Contract IDL JSON file path
-    pub idl: String,
+    /// Contract IDL JSON file path (if omitted, extracts IDL from `-p`/`--dir` crate)
+    pub idl: Option<String>,
     /// Output format (json-schema, agent-tools, typescript)
     #[arg(long, default_value = "json-schema")]
     pub format: String,
+    /// Contract crate package name when extracting directly without an IDL file
+    #[arg(long = "crate", short = 'p', conflicts_with = "idl")]
+    pub crate_name: Option<String>,
+    /// Workspace or crate directory when extracting directly
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Comma-separated Cargo features when extracting directly
+    #[arg(long = "features", short = 'F', value_delimiter = ',')]
+    pub features: Vec<String>,
+    /// Pass `--offline` to Cargo when extracting directly
+    #[arg(long)]
+    pub offline: bool,
     /// Output file path (prints to stdout if omitted)
     #[arg(long, short = 'o')]
     pub out: Option<String>,
@@ -23,8 +40,20 @@ pub(crate) struct SchemaArgs {
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct TypescriptArgs {
-    /// Contract IDL JSON file path
-    pub idl: String,
+    /// Contract IDL JSON file path (if omitted, extracts IDL from `-p`/`--dir` crate)
+    pub idl: Option<String>,
+    /// Contract crate package name when extracting directly without an IDL file
+    #[arg(long = "crate", short = 'p', conflicts_with = "idl")]
+    pub crate_name: Option<String>,
+    /// Workspace or crate directory when extracting directly
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Comma-separated Cargo features when extracting directly
+    #[arg(long = "features", short = 'F', value_delimiter = ',')]
+    pub features: Vec<String>,
+    /// Pass `--offline` to Cargo when extracting directly
+    #[arg(long)]
+    pub offline: bool,
     /// Output file path (prints to stdout if omitted)
     #[arg(long, short = 'o')]
     pub out: Option<String>,
@@ -32,11 +61,23 @@ pub(crate) struct TypescriptArgs {
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct OpenapiArgs {
-    /// Contract IDL JSON file path
-    pub idl: String,
+    /// Contract IDL JSON file path (if omitted, extracts IDL from `-p`/`--dir` crate)
+    pub idl: Option<String>,
     /// Optional routes JSON override path
     #[arg(long)]
     pub routes: Option<String>,
+    /// Contract crate package name when extracting directly without an IDL file
+    #[arg(long = "crate", short = 'p', conflicts_with = "idl")]
+    pub crate_name: Option<String>,
+    /// Workspace or crate directory when extracting directly
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Comma-separated Cargo features when extracting directly
+    #[arg(long = "features", short = 'F', value_delimiter = ',')]
+    pub features: Vec<String>,
+    /// Pass `--offline` to Cargo when extracting directly
+    #[arg(long)]
+    pub offline: bool,
     /// Output file path (prints to stdout if omitted)
     #[arg(long, short = 'o')]
     pub out: Option<String>,
@@ -47,40 +88,54 @@ pub(crate) struct DiffArgs {
     /// Allow nominal refinement for comma-separated or repeated type names
     #[arg(long = "refine", value_name = "TYPE")]
     pub refine: Vec<String>,
-    /// Previous contract IDL JSON file path
-    pub old_idl: String,
-    /// New contract IDL JSON file path
-    pub new_idl: String,
+    /// Git ref (branch, tag, or commit) to compare against
+    #[arg(long = "against", value_name = "GIT_REF")]
+    pub against: Option<String>,
+    /// Contract crate package name when diffing live against `--against`
+    #[arg(long = "crate", short = 'p')]
+    pub crate_name: Option<String>,
+    /// Workspace or crate directory when diffing live against `--against`
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Comma-separated Cargo features when extracting IDL against `--against`
+    #[arg(long = "features", short = 'F', value_delimiter = ',')]
+    pub features: Vec<String>,
+    /// Pass `--offline` to Cargo when extracting IDL against `--against`
+    #[arg(long)]
+    pub offline: bool,
+    /// Contract IDL files: `<old.idl.json> <new.idl.json>`, or `<idl.json>` (or none) with `--against`
+    #[arg(value_name = "IDL")]
+    pub files: Vec<String>,
+}
+
+fn load_idl_catalog(
+    idl_path: Option<&str>,
+    crate_name: Option<&str>,
+    dir: &Path,
+    features: &[String],
+    offline: bool,
+) -> Result<ContractCatalog, String> {
+    let raw = match idl_path {
+        Some(path) => {
+            fs::read_to_string(path).map_err(|e| format!("failed to read {path}: {e}"))?
+        }
+        None => crate::idl::extract_idl_from_crate(dir, crate_name, features, offline)?,
+    };
+    serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))
 }
 
 fn write_or_print(output: &str, out_path: Option<&str>) -> Result<(), String> {
-    if let Some(dest) = out_path {
-        let p = Path::new(dest);
-        if let Some(parent) = p.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-            fs::create_dir_all(parent)
-                .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
-        }
-        let content = if output.ends_with('\n') {
-            output.to_string()
-        } else {
-            format!("{output}\n")
-        };
-        fs::write(p, content).map_err(|e| format!("failed to write {dest}: {e}"))?;
-        println!("wrote {dest}");
-    } else {
-        print!("{output}");
-        if !output.ends_with('\n') {
-            println!();
-        }
-    }
-    Ok(())
+    crate::idl::write_idl_output(output, out_path)
 }
 
 pub(crate) fn run_schema_args(args: SchemaArgs) -> Result<i32, String> {
-    let raw = fs::read_to_string(&args.idl)
-        .map_err(|e| format!("failed to read {}: {e}", args.idl))?;
-    let catalog: ContractCatalog =
-        serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
+    let catalog = load_idl_catalog(
+        args.idl.as_deref(),
+        args.crate_name.as_deref(),
+        &args.dir,
+        &args.features,
+        args.offline,
+    )?;
     let output = match args.format.as_str() {
         "json-schema" => render_json_schema(&catalog).map_err(|e| e.to_string())?,
         "agent-tools" => render_agent_tools_json(&catalog).map_err(|e| e.to_string())?,
@@ -92,20 +147,26 @@ pub(crate) fn run_schema_args(args: SchemaArgs) -> Result<i32, String> {
 }
 
 pub(crate) fn run_typescript_args(args: TypescriptArgs) -> Result<i32, String> {
-    let raw = fs::read_to_string(&args.idl)
-        .map_err(|e| format!("failed to read {}: {e}", args.idl))?;
-    let catalog: ContractCatalog =
-        serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
+    let catalog = load_idl_catalog(
+        args.idl.as_deref(),
+        args.crate_name.as_deref(),
+        &args.dir,
+        &args.features,
+        args.offline,
+    )?;
     let output = render_typescript(&catalog).map_err(|e| e.to_string())?;
     write_or_print(&output, args.out.as_deref())?;
     Ok(0)
 }
 
 pub(crate) fn run_openapi_args(args: OpenapiArgs) -> Result<i32, String> {
-    let raw = fs::read_to_string(&args.idl)
-        .map_err(|e| format!("failed to read {}: {e}", args.idl))?;
-    let catalog: ContractCatalog =
-        serde_json::from_str(&raw).map_err(|e| format!("invalid IDL JSON: {e}"))?;
+    let catalog = load_idl_catalog(
+        args.idl.as_deref(),
+        args.crate_name.as_deref(),
+        &args.dir,
+        &args.features,
+        args.offline,
+    )?;
     let overrides: Option<BTreeMap<String, RouteBinding>> = match args.routes {
         Some(rp) => {
             let rraw = fs::read_to_string(&rp).map_err(|e| format!("failed to read {rp}: {e}"))?;
@@ -162,17 +223,177 @@ fn push_refine_types(opts: &mut DiffOptions, raw: &str, flag: &str) -> Result<()
     Ok(())
 }
 
+struct GitWorktreeGuard {
+    repo_root: PathBuf,
+    wt_dir: PathBuf,
+}
+
+impl Drop for GitWorktreeGuard {
+    fn drop(&mut self) {
+        let _ = Command::new("git")
+            .args(["-C"])
+            .arg(&self.repo_root)
+            .args(["worktree", "remove", "--force"])
+            .arg(&self.wt_dir)
+            .output();
+        let _ = fs::remove_dir_all(&self.wt_dir);
+    }
+}
+
+fn git_repo_root(start_dir: &Path) -> Result<PathBuf, String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(start_dir)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .map_err(|e| format!("failed to invoke git: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "`git rev-parse --show-toplevel` failed in {}: {}",
+            start_dir.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let root_str = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok(PathBuf::from(root_str))
+}
+
+fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, ContractCatalog), String> {
+    if args.files.len() > 1 {
+        return Err(
+            "when `--against <git-ref>` is set, pass zero files or one tracked IDL file path"
+                .to_string(),
+        );
+    }
+    if let Some(idl_file) = args.files.first() {
+        let file_path = Path::new(idl_file);
+        let new_raw = fs::read_to_string(file_path)
+            .map_err(|e| format!("failed to read {}: {e}", file_path.display()))?;
+        let new: ContractCatalog =
+            serde_json::from_str(&new_raw).map_err(|e| format!("invalid new IDL JSON: {e}"))?;
+
+        let canon_file = fs::canonicalize(file_path)
+            .map_err(|e| format!("failed to resolve {}: {e}", file_path.display()))?;
+        let parent_dir = canon_file.parent().unwrap_or(&args.dir);
+        let repo_root = git_repo_root(parent_dir)?;
+        let canon_root = fs::canonicalize(&repo_root).unwrap_or_else(|_| repo_root.clone());
+        let rel = canon_file
+            .strip_prefix(&canon_root)
+            .map_err(|_| {
+                format!(
+                    "{} is outside git repository {}",
+                    canon_file.display(),
+                    canon_root.display()
+                )
+            })?
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        let spec = format!("{git_ref}:{rel}");
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(&canon_root)
+            .args(["show", &spec])
+            .output()
+            .map_err(|e| format!("failed to run git show {spec}: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "`git show {spec}` failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        let old: ContractCatalog = serde_json::from_slice(&out.stdout)
+            .map_err(|e| format!("invalid IDL JSON at `{spec}`: {e}"))?;
+        return Ok((old, new));
+    }
+
+    let new_raw = crate::idl::extract_idl_from_crate(
+        &args.dir,
+        args.crate_name.as_deref(),
+        &args.features,
+        args.offline,
+    )?;
+    let new: ContractCatalog = serde_json::from_str(&new_raw).map_err(|e| e.to_string())?;
+
+    let canon_dir = fs::canonicalize(&args.dir)
+        .map_err(|e| format!("failed to resolve {}: {e}", args.dir.display()))?;
+    let repo_root = git_repo_root(&canon_dir)?;
+    let canon_root = fs::canonicalize(&repo_root).unwrap_or_else(|_| repo_root.clone());
+    let rel_dir = canon_dir
+        .strip_prefix(&canon_root)
+        .unwrap_or_else(|_| Path::new(""));
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = NEXT_WT_ID.fetch_add(1, Ordering::Relaxed);
+    let wt_dir = std::env::temp_dir().join(format!(
+        "pactum-diff-wt-{}-{}-{}",
+        std::process::id(),
+        nanos,
+        seq
+    ));
+    let shared_target_dir = canon_root.join("target/pactum-idl-runner");
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(&canon_root)
+        .args(["worktree", "add", "--detach"])
+        .arg(&wt_dir)
+        .arg(git_ref)
+        .output()
+        .map_err(|e| format!("failed to run git worktree add: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "`git worktree add --detach` for `{git_ref}` failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let _wt_guard = GitWorktreeGuard {
+        repo_root: canon_root,
+        wt_dir: wt_dir.clone(),
+    };
+
+    let old_dir = if rel_dir.as_os_str().is_empty() {
+        wt_dir
+    } else {
+        wt_dir.join(rel_dir)
+    };
+    let old_raw = crate::idl::extract_idl_from_crate_with_target(
+        &old_dir,
+        args.crate_name.as_deref(),
+        &args.features,
+        args.offline,
+        Some(&shared_target_dir),
+    )?;
+    let old: ContractCatalog = serde_json::from_str(&old_raw).map_err(|e| e.to_string())?;
+    Ok((old, new))
+}
+
 pub(crate) fn run_diff_args(args: DiffArgs) -> Result<i32, String> {
     let mut opts = DiffOptions::default();
     for val in &args.refine {
         push_refine_types(&mut opts, val, "--refine")?;
     }
-    let old_raw = fs::read_to_string(&args.old_idl)
-        .map_err(|e| format!("failed to read {}: {e}", args.old_idl))?;
-    let new_raw = fs::read_to_string(&args.new_idl)
-        .map_err(|e| format!("failed to read {}: {e}", args.new_idl))?;
-    let old: ContractCatalog = serde_json::from_str(&old_raw).map_err(|e| e.to_string())?;
-    let new: ContractCatalog = serde_json::from_str(&new_raw).map_err(|e| e.to_string())?;
+
+    let (old, new) = match args.against.as_deref() {
+        Some(git_ref) => diff_against_git(&args, git_ref)?,
+        None => {
+            if args.files.len() != 2 {
+                return Err(
+                    "usage: cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json> (or pass `--against <git-ref>`)"
+                        .to_string(),
+                );
+            }
+            let old_raw = fs::read_to_string(&args.files[0])
+                .map_err(|e| format!("failed to read {}: {e}", args.files[0]))?;
+            let new_raw = fs::read_to_string(&args.files[1])
+                .map_err(|e| format!("failed to read {}: {e}", args.files[1]))?;
+            let old: ContractCatalog = serde_json::from_str(&old_raw).map_err(|e| e.to_string())?;
+            let new: ContractCatalog = serde_json::from_str(&new_raw).map_err(|e| e.to_string())?;
+            (old, new)
+        }
+    };
 
     let report = diff_catalogs_with(&old, &new, &opts);
     for msg in &report.non_breaking {
@@ -249,6 +470,9 @@ pub(crate) fn diff_catalogs_with(
         }
     }
 
+    let old_models: BTreeMap<_, _> = old.models.iter().map(|m| (m.name.as_str(), m)).collect();
+    let new_models: BTreeMap<_, _> = new.models.iter().map(|m| (m.name.as_str(), m)).collect();
+
     let old_ops: BTreeMap<_, _> = old.operations.iter().map(|o| (o.name.as_str(), o)).collect();
     let new_ops: BTreeMap<_, _> = new.operations.iter().map(|o| (o.name.as_str(), o)).collect();
     for (name, old_op) in &old_ops {
@@ -293,6 +517,47 @@ pub(crate) fn diff_catalogs_with(
                         old_op.method, old_op.path, new_op.method, new_op.path
                     ));
                 }
+                diff_optional_op_model(
+                    name,
+                    "params",
+                    old_op.path_params.as_deref(),
+                    new_op.path_params.as_deref(),
+                    true,
+                    &new_models,
+                    opts,
+                    &mut breaking,
+                    &mut non_breaking,
+                );
+                diff_optional_op_model(
+                    name,
+                    "query",
+                    old_op.query.as_deref(),
+                    new_op.query.as_deref(),
+                    false,
+                    &new_models,
+                    opts,
+                    &mut breaking,
+                    &mut non_breaking,
+                );
+                diff_optional_op_model(
+                    name,
+                    "headers",
+                    old_op.headers.as_deref(),
+                    new_op.headers.as_deref(),
+                    false,
+                    &new_models,
+                    opts,
+                    &mut breaking,
+                    &mut non_breaking,
+                );
+                let old_errs: BTreeSet<u16> = old_op.errors.iter().copied().collect();
+                let new_errs: BTreeSet<u16> = new_op.errors.iter().copied().collect();
+                for code in new_errs.difference(&old_errs) {
+                    non_breaking.push(format!("operation `{name}` error status `{code}` added"));
+                }
+                for code in old_errs.difference(&new_errs) {
+                    non_breaking.push(format!("operation `{name}` error status `{code}` removed"));
+                }
             }
         }
     }
@@ -301,9 +566,6 @@ pub(crate) fn diff_catalogs_with(
             non_breaking.push(format!("operation `{name}` added"));
         }
     }
-
-    let old_models: BTreeMap<_, _> = old.models.iter().map(|m| (m.name.as_str(), m)).collect();
-    let new_models: BTreeMap<_, _> = new.models.iter().map(|m| (m.name.as_str(), m)).collect();
     for (name, old_m) in &old_models {
         match new_models.get(name) {
             None => {
@@ -404,6 +666,54 @@ fn diff_enum_variants(
     for vname in new_v.keys() {
         if !old_v.contains_key(vname) {
             non_breaking.push(format!("model `{model_name}` variant `{vname}` added"));
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn diff_optional_op_model(
+    op_name: &str,
+    slot: &str,
+    old_ty: Option<&str>,
+    new_ty: Option<&str>,
+    removal_is_breaking: bool,
+    new_models: &BTreeMap<&str, &ModelSchema>,
+    opts: &DiffOptions,
+    breaking: &mut Vec<String>,
+    non_breaking: &mut Vec<String>,
+) {
+    match (old_ty, new_ty) {
+        (None, None) => {}
+        (Some(o), Some(n)) => {
+            if o != n {
+                if is_refined_type(o, n, opts) {
+                    non_breaking.push(format!("operation `{op_name}` {slot} refined `{o}` -> `{n}`"));
+                } else {
+                    breaking.push(format!("operation `{op_name}` {slot} changed `{o}` -> `{n}`"));
+                }
+            }
+        }
+        (None, Some(n)) => {
+            let has_required = new_models
+                .get(n)
+                .map(|m| m.kind != ModelKind::Struct || m.fields.iter().any(|f| !f.optional))
+                .unwrap_or(true);
+            if has_required {
+                breaking.push(format!(
+                    "operation `{op_name}` added required {slot} model `{n}`"
+                ));
+            } else {
+                non_breaking.push(format!(
+                    "operation `{op_name}` added optional {slot} model `{n}`"
+                ));
+            }
+        }
+        (Some(o), None) => {
+            if removal_is_breaking {
+                breaking.push(format!("operation `{op_name}` removed {slot} model `{o}`"));
+            } else {
+                non_breaking.push(format!("operation `{op_name}` removed {slot} model `{o}`"));
+            }
         }
     }
 }
@@ -777,15 +1087,23 @@ mod tests {
         fs::write(&idl_path, serde_json::to_string_pretty(&catalog).unwrap()).unwrap();
 
         let rc1 = run_typescript_args(TypescriptArgs {
-            idl: idl_path.to_str().unwrap().to_string(),
+            idl: Some(idl_path.to_str().unwrap().to_string()),
+            crate_name: None,
+            dir: PathBuf::from("."),
+            features: vec![],
+            offline: false,
             out: Some(ts_out_1.to_str().unwrap().to_string()),
         })
         .unwrap();
         assert_eq!(rc1, 0);
 
         let rc2 = run_schema_args(SchemaArgs {
-            idl: idl_path.to_str().unwrap().to_string(),
+            idl: Some(idl_path.to_str().unwrap().to_string()),
             format: "typescript".to_string(),
+            crate_name: None,
+            dir: PathBuf::from("."),
+            features: vec![],
+            offline: false,
             out: Some(ts_out_2.to_str().unwrap().to_string()),
         })
         .unwrap();
@@ -947,8 +1265,15 @@ mod tests {
         assert_eq!(
             run_diff_args(DiffArgs {
                 refine: vec![],
-                old_idl: old_path.to_str().unwrap().to_string(),
-                new_idl: new_path.to_str().unwrap().to_string(),
+                against: None,
+                crate_name: None,
+                dir: PathBuf::from("."),
+                features: vec![],
+                offline: false,
+                files: vec![
+                    old_path.to_str().unwrap().to_string(),
+                    new_path.to_str().unwrap().to_string(),
+                ],
             })
             .unwrap(),
             1
@@ -956,8 +1281,15 @@ mod tests {
 
         let rc = run_diff_args(DiffArgs {
             refine: vec!["LiveJsonReply".to_string(), "LiveJsonBody".to_string()],
-            old_idl: old_path.to_str().unwrap().to_string(),
-            new_idl: new_path.to_str().unwrap().to_string(),
+            against: None,
+            crate_name: None,
+            dir: PathBuf::from("."),
+            features: vec![],
+            offline: false,
+            files: vec![
+                old_path.to_str().unwrap().to_string(),
+                new_path.to_str().unwrap().to_string(),
+            ],
         })
         .unwrap();
         assert_eq!(rc, 0);
@@ -1093,16 +1425,24 @@ mod tests {
 
         let err_empty = run_diff_args(DiffArgs {
             refine: vec!["".to_string()],
-            old_idl: "a.json".to_string(),
-            new_idl: "b.json".to_string(),
+            against: None,
+            crate_name: None,
+            dir: PathBuf::from("."),
+            features: vec![],
+            offline: false,
+            files: vec!["a.json".to_string(), "b.json".to_string()],
         })
         .unwrap_err();
         assert!(err_empty.contains("non-empty"));
 
         let err_comma = run_diff_args(DiffArgs {
             refine: vec![",".to_string()],
-            old_idl: "a.json".to_string(),
-            new_idl: "b.json".to_string(),
+            against: None,
+            crate_name: None,
+            dir: PathBuf::from("."),
+            features: vec![],
+            offline: false,
+            files: vec!["a.json".to_string(), "b.json".to_string()],
         })
         .unwrap_err();
         assert!(err_comma.contains("non-empty"));
@@ -1159,6 +1499,156 @@ mod tests {
         };
         let rc = run_diff_args(diff_args).unwrap();
         assert_eq!(rc, 0);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_handles_operation_params_query_headers_and_errors() {
+        let req_field = |name: &str, ty: &str| FieldSchema {
+            name: name.into(),
+            type_name: ty.into(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+        let opt_field = |name: &str, ty: &str| FieldSchema {
+            optional: true,
+            ..req_field(name, ty)
+        };
+
+        let old = ContractCatalog::new("shop", "0.1.0")
+            .with_operations(vec![OperationSpec::new("get_item", None, "ItemView")
+                .with_route("GET", "/items/{id}", Some(200))
+                .with_path_params("ItemParams")
+                .with_errors(vec![404])])
+            .with_models(vec![
+                ModelSchema::struct_model("ItemParams", vec![req_field("id", "u64")]),
+                ModelSchema::struct_model("ItemView", vec![req_field("id", "u64")]),
+            ]);
+
+        let mut new_opt = old.clone();
+        new_opt.operations[0] = new_opt.operations[0]
+            .clone()
+            .with_query("OptionalQuery")
+            .with_errors(vec![404, 409]);
+        new_opt.models.push(ModelSchema::struct_model(
+            "OptionalQuery",
+            vec![opt_field("limit", "Option<u32>")],
+        ));
+
+        let rep_ok = diff_catalogs(&old, &new_opt);
+        assert!(
+            rep_ok.breaking.is_empty(),
+            "unexpected breaking: {:?}",
+            rep_ok.breaking
+        );
+        assert!(rep_ok.non_breaking.iter().any(|m| m.contains("optional query")));
+        assert!(rep_ok.non_breaking.iter().any(|m| m.contains("error status `409` added")));
+
+        let mut new_req = old.clone();
+        new_req.operations[0] = new_req.operations[0].clone().with_headers("RequiredHeaders");
+        new_req.models.push(ModelSchema::struct_model(
+            "RequiredHeaders",
+            vec![req_field("x-tenant", "String")],
+        ));
+        let rep_break = diff_catalogs(&old, &new_req);
+        assert!(
+            rep_break
+                .breaking
+                .iter()
+                .any(|m| m.contains("added required headers model `RequiredHeaders`")),
+            "got: {:?}",
+            rep_break.breaking
+        );
+    }
+
+    #[test]
+    fn diff_against_git_ref_compares_tracked_idl_file() {
+        let dir = std::env::temp_dir().join(format!("pactum-cli-git-diff-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let git = |args: &[&str]| {
+            let out = Command::new("git").arg("-C").arg(&dir).args(args).output().unwrap();
+            assert!(
+                out.status.success(),
+                "git {:?} failed: {}",
+                args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        git(&["init"]);
+        git(&["config", "user.email", "test@example.com"]);
+        git(&["config", "user.name", "Test User"]);
+        git(&["config", "commit.gpgsign", "false"]);
+
+        let idl_path = dir.join("contract.idl.json");
+        let old = ContractCatalog::new("shop", "0.1.0")
+            .with_operations(vec![OperationSpec::new("health", None, "OkView")]);
+        fs::write(&idl_path, serde_json::to_string_pretty(&old).unwrap()).unwrap();
+        git(&["add", "contract.idl.json"]);
+        git(&["commit", "--no-gpg-sign", "-m", "init"]);
+
+        // Non-breaking addition: exit 0
+        let new_nonbreaking = ContractCatalog::new("shop", "0.2.0").with_operations(vec![
+            OperationSpec::new("health", None, "OkView"),
+            OperationSpec::new("ping", None, "OkView"),
+        ]);
+        fs::write(
+            &idl_path,
+            serde_json::to_string_pretty(&new_nonbreaking).unwrap(),
+        )
+        .unwrap();
+        let rc_ok = run_diff_args(DiffArgs {
+            refine: vec![],
+            against: Some("HEAD".to_string()),
+            crate_name: None,
+            dir: dir.clone(),
+            features: vec![],
+            offline: false,
+            files: vec![idl_path.to_str().unwrap().to_string()],
+        })
+        .unwrap();
+        assert_eq!(rc_ok, 0);
+
+        // Breaking removal: exit 1
+        let new_breaking = ContractCatalog::new("shop", "0.3.0");
+        fs::write(
+            &idl_path,
+            serde_json::to_string_pretty(&new_breaking).unwrap(),
+        )
+        .unwrap();
+        let rc_break = run_diff_args(DiffArgs {
+            refine: vec![],
+            against: Some("HEAD".to_string()),
+            crate_name: None,
+            dir: dir.clone(),
+            features: vec![],
+            offline: false,
+            files: vec![idl_path.to_str().unwrap().to_string()],
+        })
+        .unwrap();
+        assert_eq!(rc_break, 1);
+
+        let err_too_many = run_diff_args(DiffArgs {
+            refine: vec![],
+            against: Some("HEAD".to_string()),
+            crate_name: None,
+            dir: dir.clone(),
+            features: vec![],
+            offline: false,
+            files: vec!["a.json".to_string(), "b.json".to_string()],
+        })
+        .unwrap_err();
+        assert!(
+            err_too_many.contains("pass zero files or one tracked IDL file path"),
+            "got: {err_too_many}"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

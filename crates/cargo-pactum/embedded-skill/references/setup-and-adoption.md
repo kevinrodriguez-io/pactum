@@ -131,5 +131,8 @@ cargo pactum bindgen --lang node --out backend/native --release
 
 # Go & C# (requires pinned uniffi-bindgen-go / uniffi-bindgen-cs on PATH):
 cargo pactum bindgen --lang go --out backend/internal
-cargo pactum bindgen --lang cs --out backend/Generated
+cargo pactum bindgen --lang cs --out backend/Generated [--lib-out backend/native] [--no-format]
+
+# Run every `[[target]]` configured in `pactum.toml`:
+cargo pactum bindgen --all [--only <csv>]
 ```

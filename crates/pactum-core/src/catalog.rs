@@ -25,6 +25,14 @@ pub struct OperationSpec {
     pub path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub status: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub path_params: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub query: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub headers: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub errors: Vec<u16>,
 }
 
 /// Compile-time HTTP route metadata emitted for `operations` with `@ METHOD "/path"`.
@@ -55,6 +63,10 @@ impl OperationSpec {
             method: None,
             path: None,
             status: None,
+            path_params: None,
+            query: None,
+            headers: None,
+            errors: Vec::new(),
         }
     }
 
@@ -67,6 +79,26 @@ impl OperationSpec {
         self.method = Some(method.into());
         self.path = Some(path.into());
         self.status = status;
+        self
+    }
+
+    pub fn with_path_params(mut self, ty: impl Into<String>) -> Self {
+        self.path_params = Some(ty.into());
+        self
+    }
+
+    pub fn with_query(mut self, ty: impl Into<String>) -> Self {
+        self.query = Some(ty.into());
+        self
+    }
+
+    pub fn with_headers(mut self, ty: impl Into<String>) -> Self {
+        self.headers = Some(ty.into());
+        self
+    }
+
+    pub fn with_errors(mut self, errors: Vec<u16>) -> Self {
+        self.errors = errors;
         self
     }
 }
