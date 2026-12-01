@@ -70,9 +70,10 @@ print("todos ok")
 PY
 )
 
-echo "== typecheck node, openapi-client, and react wasm2 frontends =="
+echo "== typecheck node, openapi-client, ts-client, and react wasm2 frontends =="
 (cd examples/peer-chat/backend-node && npx tsc --noEmit)
 ./examples/todos/frontend-react/node_modules/.bin/tsc -p examples/contacts/client-openapi/tsconfig.json --noEmit
+./examples/todos/frontend-react/node_modules/.bin/tsc -p examples/contacts/client-ts/tsconfig.json --noEmit
 for app in todos bookmarks group-chat kanban; do
   (cd "examples/$app/frontend-react" && npx tsc --noEmit)
 done
@@ -137,6 +138,17 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.2
 done
 CONTACTS_URL=http://127.0.0.1:3195 node examples/contacts/client-openapi/client.test.ts
+./examples/todos/frontend-react/node_modules/.bin/tsc -p packages/pactum-client/tsconfig.build.json
+created_ts_link=false
+if [ ! -e examples/contacts/client-ts/node_modules/@pactum/client ]; then
+  mkdir -p examples/contacts/client-ts/node_modules/@pactum
+  ln -s "$root/packages/pactum-client" examples/contacts/client-ts/node_modules/@pactum/client
+  created_ts_link=true
+fi
+CONTACTS_URL=http://127.0.0.1:3195 node examples/contacts/client-ts/client.test.mjs
+if [ "$created_ts_link" = "true" ]; then
+  rm -rf examples/contacts/client-ts/node_modules
+fi
 kill "$pid" || true
 wait "$pid" || true
 

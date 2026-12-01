@@ -63,4 +63,9 @@ cargo_ts -p group-chat-contract --client --runtime-import ../dist/index.js --out
 "$TSC" -p "$pkg_dir/test/tsconfig.e2e-emit.json"
 node --test "$pkg_dir/test/e2e.test.mjs"
 
+echo "=== Verify examples/contacts/client-ts is up to date & typechecks ==="
+cargo_ts -p contacts-contract --client --out "$gen_dir/contacts-client.ts"
+diff -u "$root/examples/contacts/client-ts/client.generated.ts" "$gen_dir/contacts-client.ts"
+"$TSC" -p "$root/examples/contacts/client-ts/tsconfig.json" --noEmit
+
 echo "TS_CLIENT_VERIFY_OK"

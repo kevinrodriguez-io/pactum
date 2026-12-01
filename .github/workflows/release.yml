@@ -26,10 +26,13 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      - name: Resolve tag & verify Cargo.toml workspace version
+      - name: Resolve tag & verify workspace and @pactum/client versions
         id: meta
         env:
           INPUT_TAG: ${{ inputs.tag }}
@@ -49,13 +52,23 @@ jobs:
             echo "error: tag ${TAG} does not match Cargo.toml workspace version ${WS_VERSION}" >&2
             exit 1
           fi
+          TS_VERSION="$(python3 -c 'import json; print(json.load(open("packages/pactum-client/package.json"))["version"])')"
+          if [ "$VERSION" != "$TS_VERSION" ]; then
+            echo "error: tag ${TAG} does not match packages/pactum-client/package.json version ${TS_VERSION}" >&2
+            exit 1
+          fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Run workspace tests, check, and packaging dry-run
+      - name: Install @pactum/client devDependencies
+        working-directory: packages/pactum-client
+        run: npm install --no-audit --no-fund
+
+      - name: Run workspace tests, TS client verification, check, and packaging dry-run
         run: |
           cargo test --workspace
           cargo run -p cargo-pactum -- check
+          bash scripts/verify-ts-client.sh
           bash scripts/publish.sh --dry-run
 
       - name: Extract changelog notes

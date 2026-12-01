@@ -1,0 +1,12 @@
+# Normalize line endings across macOS, Linux, and Windows checkouts.
+* text=auto eol=lf
+
+# Binary assets and native build outputs
+*.png binary
+*.ico binary
+*.wasm binary
+*.dylib binary
+*.so binary
+*.dll binary
+*.node binary
+*.sqlite binary
