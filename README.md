@@ -23,7 +23,7 @@
 - **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases, while running the exact same Rust contracts and business logic.
 - **Client apps:** Compute quotes/scores, query valid transitions and derived UI state, validate drafts before leaving the device, and encode/decode payloads via UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
 
-> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `Controller` traits, or `dispatch` macros (enforced by `cargo pactum check`).
+> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `std::{fs,net,process,env}` calls, `trait Controller`, `fn dispatch`, or `fn/mod ws_channel` definitions (enforced by `cargo pactum check` across default + `--all-features` dependency trees and `syn` AST inspection).
 
 ## Architecture
 
@@ -586,7 +586,7 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 
 ## CLI (`cargo-pactum`)
 
-`cargo install cargo-pactum` provides `cargo pactum <cmd>` (and `pactum <cmd>`):
+`cargo install cargo-pactum` provides `cargo pactum <cmd>` (and `pactum <cmd>`) with `clap`-powered help (`--help` / `-V` on every subcommand):
 
 ```bash
 # Scaffold a contract workspace (or add to an existing Rust/polyglot repo) + agent skill
@@ -601,15 +601,16 @@ cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <c
 # Install the `.agents/skills/pactum/` skill offline
 cargo pactum skill [--dir <path>] [--global] [--claude]
 
-# Verify *-contract and *-logic crates pull zero banned IO/DB/runtime crates or handler tokens
-cargo pactum check [-p <crate>]
+# Expand globbed workspace members (honoring exclude), check default + --all-features
+# dep trees for banned IO crates, and AST-check .rs files (ignoring #[cfg(test)]/comments/strings)
+cargo pactum check [--dir <path>] [--skill <dir>] [-p <crate>]
 
 # Detect breaking vs non-breaking contract changes between two IDL snapshots (exits 1 on breaking)
-cargo pactum diff <old.idl.json> <new.idl.json>
+cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>
 
 # Render JSON Schema (Draft 2020-12), function-schema JSON, or TypeScript declarations from an IDL snapshot
 cargo pactum schema <idl.json> [--format json-schema|agent-tools|typescript] [--out <file>]
-cargo pactum typescript <idl.json> [--out <file>]
+cargo pactum typescript <idl.json> [--out <file>]   # alias: `ts`
 
 # Render OpenAPI 3.1.0 from an IDL snapshot (with optional route overrides JSON)
 cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]
@@ -624,13 +625,13 @@ cargo pactum openapi <idl.json> [--routes <routes.json>] [--out <file>]
 | Crate | Role |
 |---|---|
 | `crates/pactum` | Single-import facade (`Model`, `Error`, `Format`, `setup_uniffi!`, `setup_napi!`) |
-| `crates/pactum-syntax` | Shared `syn`/`quote` expansion engine for `Model`, `#[pactum_rule]`, and `define_rule!` |
+| `crates/pactum-syntax` | Shared `syn`/`quote` expansion engine for `Model`, `#[pactum_rule]`, `define_rule!`, and `scope(...)` parsing |
 | `crates/pactum-annotations` | Normalizers, composable checks, `define_rule!` support traits, `CivilDate`, `ValidationContext`, and schemas |
 | `crates/pactum-annotations-macros` | `#[derive(Model)]`, `#[pactum_rule]`, `define_rule!` |
 | `crates/pactum-core` | MessagePack/JSON codec (`msgpack` / `json` features), envelopes, path AST, catalog, IDL, JSON Schema, OpenAPI 3.1 |
 | `crates/pactum-macros` | `#[export]`, `#[describe]`, and `pactum::contract!` |
-| `crates/cargo-pactum` | `cargo-pactum` / `pactum` CLI (`init`, `add`, `bindgen`, `skill`, `check`, `diff`, `schema`, `openapi`) |
-| `uniffi-bindgen` | Workspace-pinned UniFFI (`=0.31.2`) CLI binaries (`uniffi-bindgen-go`, `uniffi-bindgen-cs`, etc.) |
+| `crates/cargo-pactum` | `cargo-pactum` / `pactum` CLI (`init`, `add`, `bindgen`, `skill`, `check`, `diff`, `schema`, `typescript`/`ts`, `openapi`) |
+| `uniffi-bindgen` | Standalone excluded UniFFI (`=0.31.2`) CLI wrapper (`cargo run --manifest-path uniffi-bindgen/Cargo.toml`) for external bindgens |
 
 ### Examples
 

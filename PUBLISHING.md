@@ -35,7 +35,7 @@ If you haven't authenticated Cargo on this machine yet:
 6. `pactum` *(facade crate — depends on `pactum-annotations`, `pactum-core`, `pactum-macros`)*
 7. `cargo-pactum` *(CLI `cargo pactum` / `pactum` — depends on `pactum-annotations`, `pactum-core`, `uniffi`)*
 
-When bumping versions for a new release, update `version = "..."` in each of the 7 crate manifests and in root `[workspace.dependencies]` (`Cargo.toml`).
+When bumping versions for a new release, update `[workspace.package].version` and internal crate versions in `[workspace.dependencies]` in root `Cargo.toml` (all 7 publishable crates inherit `version.workspace = true`).
 
 Run the automated publish script (it waits 20s between fresh uploads so crates.io's sparse index updates, automatically skips already-published crates, and automatically waits/retries on `429 Too Many Requests` rate limits):
 
@@ -49,7 +49,7 @@ To resume explicitly from a specific crate:
 bash scripts/publish.sh --from cargo-pactum
 ```
 
-> **Note:** `uniffi-bindgen` and `examples/*` are internal workspace members and do not need to be published (the `cargo-pactum` CLI embeds UniFFI 0.31.2 directly for Python, Kotlin, and Swift).
+> **Note:** `uniffi-bindgen` (a standalone excluded helper crate invoked via `--manifest-path uniffi-bindgen/Cargo.toml`) and `examples/*` are internal-only and do not need to be published (the `cargo-pactum` CLI embeds UniFFI 0.31.2 directly for Python, Kotlin, and Swift).
 
 ---
 

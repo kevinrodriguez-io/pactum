@@ -52,6 +52,7 @@ pub struct CreateUserBody {
 ```
 
 - Field-level async checks skip fields that already failed sync validation (override with `always = true`).
+- Custom scopes use `scope(name, resolver = ..., feature = "...", scope_type = MyScope)` (or `type = MyScope`; defaults to generating `{Model}{Scope}Scope`).
 - `Error::Host` short-circuits immediately; domain `FieldIssue`s aggregate across fields into `Error::Invalid`.
 - `#[pactum_rule(code = "...")]` supports `pub async fn my_rule<R: MyResolver + ?Sized>(val: &str, resolver: &R) -> Result<bool, Error>`.
 - `#[constraint(async_with(fn_expr), code = "...", field = "...", reason = "...", scope = "server")]` and `#[constraint(resolve(server::method), ...)]` support cross-field async constraints.
