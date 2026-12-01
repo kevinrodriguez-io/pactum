@@ -1,6 +1,6 @@
 [package]
 name = "cargo-pactum"
-version = "0.4.0"
+version.workspace = true
 default-run = "cargo-pactum"
 edition.workspace = true
 rust-version.workspace = true
@@ -25,9 +25,16 @@ default = ["bindgen"]
 bindgen = ["dep:uniffi"]
 
 [dependencies]
+clap = { version = "4.5", features = ["derive"] }
+glob = "0.3"
 heck = { workspace = true }
 pactum-annotations = { workspace = true }
 pactum-core = { workspace = true, features = ["json", "msgpack"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+syn = { workspace = true, features = ["visit"] }
+toml_edit = "0.22"
 uniffi = { workspace = true, optional = true }
+
+[lints]
+workspace = true

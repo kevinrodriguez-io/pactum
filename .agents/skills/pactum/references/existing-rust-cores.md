@@ -59,7 +59,7 @@ Pick **one** UniFFI alignment path explicitly based on your target platforms:
 | Manual field checks + flat `CoreError::Invalid { reason }` | `#[derive(Model)]`, `define_rule!`, `#[norm]`, `#[check]`, `#[constraint]` | Emits structured `Error::Invalid { code, reason, issues }` (`PactumBindError::Invalid` + `Vec<PactumIssue>`), plus JSON Schema, OpenAPI 3.1, and `cargo pactum diff` |
 | `bindings/napi/` / `node/addon/` `#[napi(object)]` mirrors + `From` impls + mirror round-trip tests | `pactum::setup_napi!()` (`json_to_napi`/`napi_to_json` + `decode_*`/`encode_*`) or `#[pactum::export]` `*_napi` wrappers | Eliminates hand-maintained NAPI mirror structs and silent field drift |
 | Host DB / BullMQ / APNs / FCM inversion | Stays in the host; use `#[pactum::export] pub trait` + `scope(server, resolver = ..., feature = "server")` only for async validation/policy lookups | Bridges Node via `call_async_catch` (catching sync throws and rejected Promises into `Error::Host`, never `napi_fatal_exception`) and UniFFI via `From<UnexpectedUniFFICallbackError>` |
-| Manual `cargo tree \| grep ...` purity check | `cargo pactum check [-p <crate>]` | Enforces zero banned IO crates and zero `Controller`/`dispatch`/`ws_channel` tokens |
+| Manual `cargo tree \| grep ...` purity check | `cargo pactum check [-p <crate>]` | Checks default + non-NAPI feature dep trees for banned IO crates and AST-inspects `.rs` files (`#[cfg(test)]`, comments, strings, and unrelated domain names are ignored) |
 
 ### What NOT to change from `rust-domain`
 

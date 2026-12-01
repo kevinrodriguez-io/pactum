@@ -5,6 +5,7 @@ use syn::{DeriveInput, ItemFn, Result};
 
 mod model;
 mod rule;
+pub mod scope;
 
 /// Expand `#[derive(Model)]` / `#[derive(PactumModel)]` using `default_crate` as the runtime root.
 pub fn expand_model(input: DeriveInput, default_crate: &str) -> Result<TokenStream> {

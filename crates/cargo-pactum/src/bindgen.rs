@@ -26,66 +26,55 @@ struct MetaTarget {
     kind: Vec<String>,
 }
 
-pub fn run_bindgen(args: &[String]) -> Result<i32, String> {
-    let mut lang: Option<String> = None;
-    let mut crate_name: Option<String> = None;
-    let mut out_dir: Option<PathBuf> = None;
-    let mut config_path: Option<PathBuf> = None;
-    let mut dir = PathBuf::from(".");
-    let mut release = false;
-    let mut copy_lib = true;
+use clap::Args;
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct BindgenArgs {
+    /// Target binding language (python|kotlin|swift|wasm|node|go|cs)
+    #[arg(long)]
+    pub lang: String,
+    /// Contract crate package name
+    #[arg(long = "crate", short = 'p')]
+    pub pkg: Option<String>,
+    /// Output directory for generated bindings
+    #[arg(long)]
+    pub out: Option<PathBuf>,
+    /// Config path (for wasm or uniffi.toml)
+    #[arg(long)]
+    pub config: Option<PathBuf>,
+    /// Workspace directory
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Comma-separated Cargo features to enable
+    #[arg(long = "features", short = 'F', value_delimiter = ',')]
+    pub features: Vec<String>,
+    /// Build in release mode
+    #[arg(long)]
+    pub release: bool,
+    /// Skip copying compiled native library next to generated bindings
+    #[arg(long = "no-copy-lib")]
+    pub no_copy_lib: bool,
+}
+
+pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
+    let lang = args.lang.to_ascii_lowercase();
+    let crate_name = args.pkg;
+    let out_dir = args.out;
+    let config_path = args.config;
+    let dir = args.dir;
+    let release = args.release;
+    let copy_lib = !args.no_copy_lib;
     let mut extra_features: Vec<String> = Vec::new();
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--lang" => {
-                i += 1;
-                lang = Some(
-                    args.get(i)
-                        .ok_or("--lang requires python|kotlin|swift|wasm|node|go|cs")?
-                        .to_ascii_lowercase(),
-                );
-            }
-            "--crate" | "-p" => {
-                i += 1;
-                crate_name = Some(args.get(i).ok_or("--crate requires a package name")?.clone());
-            }
-            "--out" => {
-                i += 1;
-                out_dir = Some(PathBuf::from(args.get(i).ok_or("--out requires a directory")?));
-            }
-            "--config" => {
-                i += 1;
-                config_path = Some(PathBuf::from(args.get(i).ok_or("--config requires a path")?));
-            }
-            "--dir" => {
-                i += 1;
-                dir = PathBuf::from(args.get(i).ok_or("--dir requires a directory path")?);
-            }
-            "--features" | "-F" => {
-                i += 1;
-                let val = args
-                    .get(i)
-                    .ok_or("--features requires a comma-separated list of Cargo features")?;
-                for feat in val.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                    if !extra_features.iter().any(|f| f == feat) {
-                        extra_features.push(feat.to_string());
-                    }
-                }
-            }
-            "--release" => release = true,
-            "--no-copy-lib" => copy_lib = false,
-            "-h" | "--help" => {
-                print_bindgen_help();
-                return Ok(0);
-            }
-            other => return Err(format!("unknown flag `{other}`")),
+    for feat in args
+        .features
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        if !extra_features.iter().any(|f| f == &feat) {
+            extra_features.push(feat);
         }
-        i += 1;
     }
-
-    let lang = lang.ok_or("usage: cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [options]")?;
 
     if lang == "wasm" || lang == "wasm2" {
         return run_wasm_bindgen(&dir, config_path.as_deref(), release);
@@ -227,35 +216,17 @@ pub fn run_bindgen(args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
-fn print_bindgen_help() {
-    println!(
-        "Usage: cargo pactum bindgen --lang <lang> [options]\n\
-         \n\
-         Languages:\n\
-         \tpython | kotlin | swift   Built-in UniFFI 0.31.2 bindgen (zero extra installs)\n\
-         \twasm                      Browser WASM2 via `npx ubrn build wasm2`\n\
-         \tnode                      Node.js NAPI-RS addon (`.node`)\n\
-         \tgo | cs                   Uses `uniffi-bindgen-go` / `uniffi-bindgen-cs` on PATH (or workspace `uniffi-bindgen`)\n\
-         \n\
-         Options:\n\
-         \t--crate, -p <pkg>         Contract or NAPI crate name (auto-detected if unique)\n\
-         \t--out <dir>               Output directory (default: generated/<lang>)\n\
-         \t--features, -F <csv>      Extra Cargo features (e.g. `server`, `client`)\n\
-         \t--config <file>           `ubrn.config.yaml` path for `--lang wasm`\n\
-         \t--release                 Build with release / wasm profile\n\
-         \t--no-copy-lib             Skip copying `.dylib`/`.so` into Python/C# output dir"
-    );
-}
-
 fn resolve_default_contract(dir: &Path, lang: &str) -> Result<String, String> {
     if lang == "node" || lang == "napi" {
         let manifest = fs::read_to_string(dir.join("Cargo.toml"))
             .map_err(|e| format!("failed to read Cargo.toml: {e}"))?;
-        for m in crate::check::extract_workspace_members(&manifest) {
-            if let Ok(c) = fs::read_to_string(dir.join(&m).join("Cargo.toml")) {
-                if let Some(name) = crate::check::extract_package_name(&c) {
-                    if name.ends_with("-node") {
-                        return Ok(name);
+        if let Ok(member_dirs) = crate::check::expand_workspace_member_dirs(dir, &manifest) {
+            for member_dir in member_dirs {
+                if let Ok(c) = fs::read_to_string(member_dir.join("Cargo.toml")) {
+                    if let Some(name) = crate::check::extract_package_name(&c) {
+                        if name.ends_with("-node") {
+                            return Ok(name);
+                        }
                     }
                 }
             }
@@ -441,11 +412,19 @@ fn run_external_bindgen(
         }
         return Ok(());
     }
-    if dir.join("uniffi-bindgen/Cargo.toml").exists() {
+    let manifest = dir.join("uniffi-bindgen/Cargo.toml");
+    if manifest.exists() {
         let mut cmd = Command::new("cargo");
-        cmd.args(["run", "-p", "uniffi-bindgen", "--bin", bin, "--"])
-            .args(args)
-            .current_dir(dir);
+        cmd.args([
+            "run",
+            "--manifest-path",
+            "uniffi-bindgen/Cargo.toml",
+            "--bin",
+            bin,
+            "--",
+        ])
+        .args(args)
+        .current_dir(dir);
         let status = cmd
             .status()
             .map_err(|e| format!("failed to run workspace {bin}: {e}"))?;

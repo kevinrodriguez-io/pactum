@@ -1,10 +1,12 @@
 [package]
 name = "uniffi-bindgen"
 version = "0.1.0"
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
+edition = "2021"
+rust-version = "1.90"
+license = "Apache-2.0"
 publish = false
+
+[workspace]
 
 [[bin]]
 name = "uniffi-bindgen"
@@ -23,6 +25,6 @@ name = "uniffi-bindgen-cs"
 path = "src/cs.rs"
 
 [dependencies]
-uniffi = { workspace = true, features = ["cli"] }
+uniffi = { version = "=0.31.2", features = ["cli"] }
 uniffi-bindgen-go = { git = "https://github.com/NordSecurity/uniffi-bindgen-go", tag = "v0.7.1+v0.31.0" }
 uniffi-bindgen-cs = { git = "https://github.com/NordSecurity/uniffi-bindgen-cs", tag = "v0.11.1+v0.31.0" }

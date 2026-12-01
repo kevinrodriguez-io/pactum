@@ -1,144 +1,111 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use clap::{Args, ValueEnum};
 use heck::{ToSnakeCase, ToUpperCamelCase};
 
 use crate::check::{discover_pactum_crates, find_crate_dir, is_contract_crate_name};
 
-pub fn run_add(args: &[String]) -> Result<i32, String> {
-    if args.is_empty() || args.first().is_some_and(|a| a == "-h" || a == "--help") {
-        print_add_help();
-        return Ok(0);
-    }
+#[derive(ValueEnum, Debug, Clone, Copy)]
+pub(crate) enum AddKind {
+    Model,
+    Operation,
+    Command,
+    Rule,
+    Logic,
+}
 
-    let kind = args[0].as_str();
-    let Some(name) = args.get(1) else {
-        return Err(format!("missing name for `cargo pactum add {kind} <name>`"));
-    };
-    if name.starts_with('-') {
-        return Err(format!("expected item name after `{kind}`, found `{name}`"));
-    }
-
-    let mut dir = PathBuf::from(".");
-    let mut pkg_override: Option<String> = None;
-    let mut fields: Option<String> = None;
-    let mut method: Option<String> = None;
-    let mut path: Option<String> = None;
-    let mut body: Option<String> = None;
-    let mut response: Option<String> = None;
-    let mut status: Option<u16> = None;
-    let mut reply: Option<String> = None;
-    let mut cmd_enum: Option<String> = None;
-    let mut rule_type = "String".to_string();
-
-    let mut i = 2;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--dir" => {
-                i += 1;
-                dir = PathBuf::from(args.get(i).ok_or("--dir requires a path")?);
-            }
-            "-p" | "--crate" => {
-                i += 1;
-                pkg_override = Some(args.get(i).ok_or("--crate requires a crate name")?.clone());
-            }
-            "--fields" => {
-                i += 1;
-                fields = Some(args.get(i).ok_or("--fields requires field:Type,...")?.clone());
-            }
-            "--method" => {
-                i += 1;
-                method = Some(args.get(i).ok_or("--method requires GET|POST|PUT|PATCH|DELETE")?.clone());
-            }
-            "--path" => {
-                i += 1;
-                path = Some(args.get(i).ok_or("--path requires a route string")?.clone());
-            }
-            "--body" => {
-                i += 1;
-                body = Some(args.get(i).ok_or("--body requires a struct name")?.clone());
-            }
-            "--response" => {
-                i += 1;
-                response = Some(args.get(i).ok_or("--response requires a view type name")?.clone());
-            }
-            "--status" => {
-                i += 1;
-                let s = args.get(i).ok_or("--status requires an HTTP status code")?;
-                status = Some(s.parse::<u16>().map_err(|_| format!("invalid status code `{s}`"))?);
-            }
-            "--reply" => {
-                i += 1;
-                reply = Some(args.get(i).ok_or("--reply requires a reply type name")?.clone());
-            }
-            "--enum" => {
-                i += 1;
-                cmd_enum = Some(args.get(i).ok_or("--enum requires a command enum name")?.clone());
-            }
-            "--type" => {
-                i += 1;
-                rule_type = args.get(i).ok_or("--type requires a Rust type")?.clone();
-            }
-            "-h" | "--help" => {
-                print_add_help();
-                return Ok(0);
-            }
-            other => return Err(format!("unknown flag `{other}`")),
+impl AddKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Model => "model",
+            Self::Operation => "operation",
+            Self::Command => "command",
+            Self::Rule => "rule",
+            Self::Logic => "logic",
         }
-        i += 1;
     }
+}
 
-    let crate_dir = resolve_contract_dir(&dir, pkg_override.as_deref())?;
+#[derive(Args, Debug, Clone)]
+pub(crate) struct AddArgs {
+    /// Item kind to add (model, operation, command, rule, logic)
+    #[arg(value_enum)]
+    pub kind: AddKind,
+    /// Item name
+    pub name: String,
+    /// Workspace directory
+    #[arg(long, default_value = ".")]
+    pub dir: PathBuf,
+    /// Target contract crate name
+    #[arg(long = "crate", short = 'p')]
+    pub crate_name: Option<String>,
+    /// Comma-separated field definitions (`name:Type,...`)
+    #[arg(long)]
+    pub fields: Option<String>,
+    /// HTTP method for `operation` (GET|POST|PUT|PATCH|DELETE)
+    #[arg(long)]
+    pub method: Option<String>,
+    /// Route path for `operation` (must start with `/`)
+    #[arg(long)]
+    pub path: Option<String>,
+    /// Request body struct name for `operation`
+    #[arg(long)]
+    pub body: Option<String>,
+    /// Response view struct name for `operation`
+    #[arg(long)]
+    pub response: Option<String>,
+    /// Success HTTP status code for `operation`
+    #[arg(long)]
+    pub status: Option<u16>,
+    /// Reply type name for `command`
+    #[arg(long)]
+    pub reply: Option<String>,
+    /// Command enum name for `command`
+    #[arg(long = "enum")]
+    pub cmd_enum: Option<String>,
+    /// Target Rust type for `rule`
+    #[arg(long = "type", default_value = "String")]
+    pub rule_type: String,
+}
+
+pub(crate) fn run_add_args(args: AddArgs) -> Result<i32, String> {
+    let crate_dir = resolve_contract_dir(&args.dir, args.crate_name.as_deref())?;
     let lib_rs = crate_dir.join("src/lib.rs");
     if !lib_rs.exists() {
         return Err(format!("missing {}", lib_rs.display()));
     }
 
-    match kind {
-        "model" => add_model(&lib_rs, name, fields.as_deref())?,
-        "operation" => add_operation(
+    let kind = args.kind.as_str();
+    let name = &args.name;
+    match args.kind {
+        AddKind::Model => add_model(&lib_rs, name, args.fields.as_deref())?,
+        AddKind::Operation => add_operation(
             &lib_rs,
             name,
-            method.as_deref().unwrap_or("GET"),
-            path.as_deref()
+            args.method.as_deref().unwrap_or("GET"),
+            args.path
+                .as_deref()
                 .ok_or("`add operation` requires `--path \"/...\"`")?,
-            body.as_deref(),
-            response.as_deref(),
-            status,
+            args.body.as_deref(),
+            args.response.as_deref(),
+            args.status,
         )?,
-        "command" => add_command(
+        AddKind::Command => add_command(
             &lib_rs,
             name,
-            reply
+            args.reply
                 .as_deref()
                 .ok_or("`add command` requires `--reply <ReplyType>`")?,
-            cmd_enum.as_deref(),
-            fields.as_deref(),
+            args.cmd_enum.as_deref(),
+            args.fields.as_deref(),
         )?,
-        "rule" => add_rule(&lib_rs, name, &rule_type)?,
-        "logic" => add_logic(&crate_dir, name)?,
-        other => {
-            return Err(format!(
-                "unknown item kind `{other}` (expected model, operation, command, rule, or logic)"
-            ))
-        }
+        AddKind::Rule => add_rule(&lib_rs, name, &args.rule_type)?,
+        AddKind::Logic => add_logic(&crate_dir, name)?,
     }
 
     println!("updated {} ({kind} `{name}`)", lib_rs.display());
     Ok(0)
-}
-
-fn print_add_help() {
-    println!(
-        "Usage: cargo pactum add <kind> <name> [options]\n\
-         \n\
-         Kinds:\n\
-         \tmodel <Name> [--fields \"title:String,count:u32\"]\n\
-         \toperation <op_name> --method <METHOD> --path <\"/path\"> [--body <Body>] [--response <View>] [--status <code>]\n\
-         \tcommand <VariantName> --reply <ReplyType> [--enum <CmdEnum>] [--fields \"field:Type,...\"]\n\
-         \trule <rule_name> [--type <Type>]\n\
-         \tlogic <fn_name>   (shared pure business logic #[export] fn)"
-    );
 }
 
 fn resolve_contract_dir(root: &Path, pkg_override: Option<&str>) -> Result<PathBuf, String> {
