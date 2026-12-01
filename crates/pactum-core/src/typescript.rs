@@ -771,16 +771,21 @@ const RESERVED_CLIENT_EXPORTS: &[&str] = &[
     "PactumFieldIssue",
     "PactumErrorBody",
     "PactumFetch",
-    "PactumClientOptions",
     "PactumRequestOptions",
+    "PactumFetchOptions",
+    "PactumRequest",
+    "PactumTransport",
+    "PactumClientOptions",
     "PactumHttpError",
     "CONTRACT_ROUTES",
     "ContractClient",
+    "createFetchTransport",
     "createClient",
 ];
 
-/// Render a zero-dependency typed TypeScript `fetch` client with custom options (including
-/// optional `types_import` to import contract types from a separate `.d.ts` / `.ts` module).
+/// Render a zero-dependency typed TypeScript client (transport-agnostic `PactumTransport` with a
+/// default `createFetchTransport` adapter) and custom options (including optional `types_import`
+/// to import contract types from a separate `.d.ts` / `.ts` module).
 pub fn render_typescript_client_with(
     catalog: &ContractCatalog,
     opts: &TypeScriptClientOptions,
@@ -885,17 +890,56 @@ pub fn render_typescript_client_with(
         "export type PactumFetch = (input: string, init?: RequestInit) => Promise<Response>;\n\n",
     );
     out.push_str(concat!(
-        "export type PactumClientOptions = {\n",
-        "  baseUrl: string;\n",
-        "  fetch?: PactumFetch;\n",
-        "  headers?: Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);\n",
+        "export type PactumRequestOptions = Omit<RequestInit, \"method\" | \"body\" | \"headers\"> & {\n",
+        "  headers?: HeadersInit | undefined;\n",
         "};\n\n",
     ));
     out.push_str(concat!(
-        "export type PactumRequestOptions = {\n",
-        "  headers?: Record<string, string>;\n",
-        "  signal?: AbortSignal;\n",
+        "export type PactumFetchOptions = {\n",
+        "  baseUrl: string;\n",
+        "  fetch?: PactumFetch | undefined;\n",
+        "  headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>) | undefined;\n",
+        "  requestInit?: Omit<RequestInit, \"method\" | \"body\" | \"headers\"> | undefined;\n",
         "};\n\n",
+    ));
+
+    if routed_ops.is_empty() {
+        out.push_str("export const CONTRACT_ROUTES = {} as const;\n\n");
+    } else {
+        out.push_str("export const CONTRACT_ROUTES = {\n");
+        for op in &routed_ops {
+            let key = format_ts_key(&op.name);
+            let method = json_literal(&op.method.as_deref().unwrap_or("GET").to_ascii_uppercase());
+            let path = json_literal(op.path.as_deref().unwrap_or("/"));
+            let status = op.status.unwrap_or(200);
+            writeln!(out, "  {key}: {{ method: {method}, path: {path}, status: {status} }},")
+                .expect("write route entry");
+        }
+        out.push_str("} as const;\n\n");
+    }
+
+    out.push_str(concat!(
+        "export type PactumRequest = {\n",
+        "  operation: keyof typeof CONTRACT_ROUTES;\n",
+        "  method: string;\n",
+        "  path: string;\n",
+        "  status: number;\n",
+        "  expectsBody: boolean;\n",
+        "  query?: Record<string, unknown> | undefined;\n",
+        "  headers?: Record<string, string> | undefined;\n",
+        "  body?: unknown;\n",
+        "};\n\n",
+    ));
+    out.push_str(concat!(
+        "export type PactumTransport<RequestOptions = PactumRequestOptions> = (\n",
+        "  request: PactumRequest,\n",
+        "  options?: RequestOptions,\n",
+        ") => Promise<unknown>;\n\n",
+    ));
+    out.push_str(concat!(
+        "export type PactumClientOptions<RequestOptions = PactumRequestOptions> =\n",
+        "  | { transport: PactumTransport<RequestOptions> }\n",
+        "  | (RequestOptions extends PactumRequestOptions ? PactumFetchOptions : never);\n\n",
     ));
     out.push_str(concat!(
         "export class PactumHttpError<Status extends number = number> extends Error {\n",
@@ -940,150 +984,209 @@ pub fn render_typescript_client_with(
     let uses_wildcard = parsed_paths
         .iter()
         .any(|segs| segs.iter().any(|s| matches!(s, PathSegment::Wildcard(_))));
-    let uses_query = routed_ops.iter().any(|op| op.query.is_some());
+    let uses_headers = routed_ops.iter().any(|op| op.headers.is_some());
 
-    if !routed_ops.is_empty() {
+    out.push_str(concat!(
+        "function joinUrl(baseUrl: string, path: string): string {\n",
+        "  const base = baseUrl.replace(/\\/+$/, \"\");\n",
+        "  const rel = path.startsWith(\"/\") ? path : `/${path}`;\n",
+        "  return `${base}${rel}`;\n",
+        "}\n\n",
+    ));
+    if uses_param {
         out.push_str(concat!(
-            "function joinUrl(baseUrl: string, path: string): string {\n",
-            "  const base = baseUrl.replace(/\\/+$/, \"\");\n",
-            "  const rel = path.startsWith(\"/\") ? path : `/${path}`;\n",
-            "  return `${base}${rel}`;\n",
+            "function encodePathParam(name: string, value: unknown): string {\n",
+            "  const str = String(value);\n",
+            "  if (str === \"\" || str === \".\" || str === \"..\") {\n",
+            "    throw new Error(`Invalid path parameter \"${name}\": ${JSON.stringify(str)}`);\n",
+            "  }\n",
+            "  return encodeURIComponent(str);\n",
             "}\n\n",
         ));
-        if uses_param {
-            out.push_str(concat!(
-                "function encodePathParam(name: string, value: unknown): string {\n",
-                "  const str = String(value);\n",
-                "  if (str === \"\" || str === \".\" || str === \"..\") {\n",
-                "    throw new Error(`Invalid path parameter \"${name}\": ${JSON.stringify(str)}`);\n",
-                "  }\n",
-                "  return encodeURIComponent(str);\n",
-                "}\n\n",
-            ));
-        }
-        if uses_wildcard {
-            out.push_str(concat!(
-                "function encodeWildcard(name: string, value: unknown): string {\n",
-                "  const raw = String(value);\n",
-                "  const trimmed = raw.startsWith(\"/\") ? raw.slice(1) : raw;\n",
-                "  const segments = trimmed.split(\"/\");\n",
-                "  if (segments.length === 0 || segments.some((seg) => seg === \"\" || seg === \".\" || seg === \"..\")) {\n",
-                "    throw new Error(`Invalid wildcard parameter \"${name}\": ${JSON.stringify(raw)}`);\n",
-                "  }\n",
-                "  return segments.map((seg) => encodeURIComponent(seg)).join(\"/\");\n",
-                "}\n\n",
-            ));
-        }
-        if uses_query {
-            out.push_str(concat!(
-                "function appendQuery(url: string, query?: Record<string, unknown> | undefined): string {\n",
-                "  if (!query) return url;\n",
-                "  const params = new URLSearchParams();\n",
-                "  for (const [k, v] of Object.entries(query)) {\n",
-                "    if (v === undefined || v === null) continue;\n",
-                "    if (Array.isArray(v)) {\n",
-                "      for (const item of v) {\n",
-                "        if (item !== undefined && item !== null) {\n",
-                "          params.append(k, String(item));\n",
-                "        }\n",
-                "      }\n",
-                "    } else {\n",
-                "      params.append(k, String(v));\n",
-                "    }\n",
-                "  }\n",
-                "  const qs = params.toString();\n",
-                "  if (!qs) return url;\n",
-                "  return url.includes(\"?\") ? `${url}&${qs}` : `${url}?${qs}`;\n",
-                "}\n\n",
-            ));
-        }
+    }
+    if uses_wildcard {
         out.push_str(concat!(
-            "async function resolveHeaders(\n",
-            "  defaultHeaders: PactumClientOptions[\"headers\"] | undefined,\n",
-            "  opHeaders: Record<string, unknown> | undefined,\n",
-            "  initHeaders: Record<string, string> | undefined,\n",
-            "  hasBody: boolean,\n",
-            "): Promise<Record<string, string>> {\n",
+            "function encodeWildcard(name: string, value: unknown): string {\n",
+            "  const raw = String(value);\n",
+            "  const trimmed = raw.startsWith(\"/\") ? raw.slice(1) : raw;\n",
+            "  const segments = trimmed.split(\"/\");\n",
+            "  if (segments.length === 0 || segments.some((seg) => seg === \"\" || seg === \".\" || seg === \"..\")) {\n",
+            "    throw new Error(`Invalid wildcard parameter \"${name}\": ${JSON.stringify(raw)}`);\n",
+            "  }\n",
+            "  return segments.map((seg) => encodeURIComponent(seg)).join(\"/\");\n",
+            "}\n\n",
+        ));
+    }
+    if uses_headers {
+        out.push_str(concat!(
+            "function normalizeHeaders(src: Record<string, unknown> | undefined): Record<string, string> | undefined {\n",
+            "  if (!src) return undefined;\n",
             "  const out: Record<string, string> = {};\n",
-            "  const apply = (src: Record<string, unknown> | undefined) => {\n",
-            "    if (!src) return;\n",
-            "    for (const [k, v] of Object.entries(src)) {\n",
-            "      if (v !== undefined && v !== null) {\n",
-            "        out[k.toLowerCase()] = String(v);\n",
-            "      }\n",
+            "  let hasAny = false;\n",
+            "  for (const [k, v] of Object.entries(src)) {\n",
+            "    if (v !== undefined && v !== null) {\n",
+            "      out[k] = String(v);\n",
+            "      hasAny = true;\n",
             "    }\n",
-            "  };\n",
-            "  const base = typeof defaultHeaders === \"function\" ? await defaultHeaders() : defaultHeaders;\n",
-            "  apply(base);\n",
-            "  if (hasBody && !(\"content-type\" in out)) {\n",
-            "    out[\"content-type\"] = \"application/json\";\n",
             "  }\n",
-            "  apply(opHeaders);\n",
-            "  apply(initHeaders);\n",
-            "  return out;\n",
-            "}\n\n",
-            "async function parseErrorBody(res: Response): Promise<PactumErrorBody | string | null> {\n",
-            "  const text = await res.text();\n",
-            "  if (!text) return null;\n",
-            "  try {\n",
-            "    const parsed: unknown = JSON.parse(text);\n",
-            "    if (\n",
-            "      parsed !== null &&\n",
-            "      typeof parsed === \"object\" &&\n",
-            "      typeof (parsed as Record<string, unknown>).code === \"string\" &&\n",
-            "      typeof (parsed as Record<string, unknown>).reason === \"string\"\n",
-            "    ) {\n",
-            "      return parsed as PactumErrorBody;\n",
-            "    }\n",
-            "  } catch {\n",
-            "    // Non-JSON error body; fall back to raw text.\n",
-            "  }\n",
-            "  return text;\n",
+            "  return hasAny ? out : undefined;\n",
             "}\n\n",
         ));
     }
-
-    if routed_ops.is_empty() {
-        out.push_str("export const CONTRACT_ROUTES = {} as const;\n\n");
-    } else {
-        out.push_str("export const CONTRACT_ROUTES = {\n");
-        for op in &routed_ops {
-            let key = format_ts_key(&op.name);
-            let method = json_literal(&op.method.as_deref().unwrap_or("GET").to_ascii_uppercase());
-            let path = json_literal(op.path.as_deref().unwrap_or("/"));
-            let status = op.status.unwrap_or(200);
-            writeln!(out, "  {key}: {{ method: {method}, path: {path}, status: {status} }},")
-                .expect("write route entry");
-        }
-        out.push_str("} as const;\n\n");
-    }
+    out.push_str(concat!(
+        "function appendQuery(url: string, query?: Record<string, unknown> | undefined): string {\n",
+        "  if (!query) return url;\n",
+        "  const params = new URLSearchParams();\n",
+        "  for (const [k, v] of Object.entries(query)) {\n",
+        "    if (v === undefined || v === null) continue;\n",
+        "    if (Array.isArray(v)) {\n",
+        "      for (const item of v) {\n",
+        "        if (item !== undefined && item !== null) {\n",
+        "          params.append(k, String(item));\n",
+        "        }\n",
+        "      }\n",
+        "    } else {\n",
+        "      params.append(k, String(v));\n",
+        "    }\n",
+        "  }\n",
+        "  const qs = params.toString();\n",
+        "  if (!qs) return url;\n",
+        "  return url.includes(\"?\") ? `${url}&${qs}` : `${url}?${qs}`;\n",
+        "}\n\n",
+        "function applyHeadersInit(out: Record<string, string>, src: HeadersInit | undefined): void {\n",
+        "  if (!src) return;\n",
+        "  if (typeof Headers !== \"undefined\" && src instanceof Headers) {\n",
+        "    src.forEach((value, key) => {\n",
+        "      out[key.toLowerCase()] = value;\n",
+        "    });\n",
+        "  } else if (Array.isArray(src)) {\n",
+        "    for (const [k, v] of src) {\n",
+        "      out[k.toLowerCase()] = v;\n",
+        "    }\n",
+        "  } else {\n",
+        "    for (const [k, v] of Object.entries(src)) {\n",
+        "      if (v !== undefined) {\n",
+        "        out[k.toLowerCase()] = v;\n",
+        "      }\n",
+        "    }\n",
+        "  }\n",
+        "}\n\n",
+        "async function resolveHeaders(\n",
+        "  defaultHeaders: PactumFetchOptions[\"headers\"] | undefined,\n",
+        "  opHeaders: Record<string, string> | undefined,\n",
+        "  initHeaders: HeadersInit | undefined,\n",
+        "  hasBody: boolean,\n",
+        "): Promise<Record<string, string>> {\n",
+        "  const out: Record<string, string> = {};\n",
+        "  const base = typeof defaultHeaders === \"function\" ? await defaultHeaders() : defaultHeaders;\n",
+        "  applyHeadersInit(out, base);\n",
+        "  if (hasBody && !(\"content-type\" in out)) {\n",
+        "    out[\"content-type\"] = \"application/json\";\n",
+        "  }\n",
+        "  applyHeadersInit(out, opHeaders);\n",
+        "  applyHeadersInit(out, initHeaders);\n",
+        "  return out;\n",
+        "}\n\n",
+        "async function parseErrorBody(res: Response): Promise<PactumErrorBody | string | null> {\n",
+        "  const text = await res.text();\n",
+        "  if (!text) return null;\n",
+        "  try {\n",
+        "    const parsed: unknown = JSON.parse(text);\n",
+        "    if (\n",
+        "      parsed !== null &&\n",
+        "      typeof parsed === \"object\" &&\n",
+        "      typeof (parsed as Record<string, unknown>).code === \"string\" &&\n",
+        "      typeof (parsed as Record<string, unknown>).reason === \"string\"\n",
+        "    ) {\n",
+        "      return parsed as PactumErrorBody;\n",
+        "    }\n",
+        "  } catch {\n",
+        "    // Non-JSON error body; fall back to raw text.\n",
+        "  }\n",
+        "  return text;\n",
+        "}\n\n",
+        "export function createFetchTransport(\n",
+        "  options: PactumFetchOptions,\n",
+        "): PactumTransport<PactumRequestOptions> {\n",
+        "  const fetcher: PactumFetch =\n",
+        "    options.fetch ?? ((input, init) => globalThis.fetch(input, init));\n",
+        "  return async (req: PactumRequest, init?: PactumRequestOptions): Promise<unknown> => {\n",
+        "    const url = appendQuery(joinUrl(options.baseUrl, req.path), req.query);\n",
+        "    const hasBody = req.body !== undefined;\n",
+        "    const headers = await resolveHeaders(options.headers, req.headers, init?.headers, hasBody);\n",
+        "    const { headers: _ignoredHeaders, ...perCallInit } = init ?? {};\n",
+        "    const fetchInit: RequestInit = {\n",
+        "      ...(options.requestInit ?? {}),\n",
+        "      ...perCallInit,\n",
+        "      method: req.method,\n",
+        "      headers,\n",
+        "    };\n",
+        "    if (hasBody) {\n",
+        "      fetchInit.body = JSON.stringify(req.body);\n",
+        "    }\n",
+        "    const res = await fetcher(url, fetchInit);\n",
+        "    if (!res.ok) {\n",
+        "      throw new PactumHttpError(res.status, res, await parseErrorBody(res));\n",
+        "    }\n",
+        "    if (!req.expectsBody || res.status === 204) {\n",
+        "      await res.body?.cancel();\n",
+        "      return undefined;\n",
+        "    }\n",
+        "    const text = await res.text();\n",
+        "    return text ? JSON.parse(text) : undefined;\n",
+        "  };\n",
+        "}\n\n",
+    ));
 
     let method_names = resolve_client_method_names(&routed_ops);
+    let methods: Vec<ClientMethodMeta<'_>> = routed_ops
+        .iter()
+        .zip(parsed_paths.iter())
+        .zip(method_names.iter())
+        .map(|((op, segs), method_name)| build_client_method_meta(op, segs, method_name, &model_map))
+        .collect();
 
-    if routed_ops.is_empty() {
+    if methods.is_empty() {
+        out.push_str(
+            "export type ContractClient<_RequestOptions = PactumRequestOptions> = Record<string, never>;\n\n",
+        );
         out.push_str(concat!(
-            "export function createClient(_options: PactumClientOptions) {\n",
+            "export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;\n",
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n",
+            "  options: { transport: PactumTransport<RequestOptions> },\n",
+            "): ContractClient<RequestOptions>;\n",
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n",
+            "  _options: PactumClientOptions<RequestOptions>,\n",
+            "): ContractClient<RequestOptions> {\n",
             "  return {};\n",
-            "}\n\n",
+            "}\n",
         ));
     } else {
+        out.push_str("export type ContractClient<RequestOptions = PactumRequestOptions> = {\n");
+        for meta in &methods {
+            render_client_method_sig(&mut out, meta);
+        }
+        out.push_str("};\n\n");
+
         out.push_str(concat!(
-            "export function createClient(options: PactumClientOptions) {\n",
-            "  const fetcher: PactumFetch =\n",
-            "    options.fetch ?? ((input, init) => globalThis.fetch(input, init));\n",
+            "export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;\n",
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n",
+            "  options: { transport: PactumTransport<RequestOptions> },\n",
+            "): ContractClient<RequestOptions>;\n",
+            "export function createClient<RequestOptions = PactumRequestOptions>(\n",
+            "  options: PactumClientOptions<RequestOptions>,\n",
+            "): ContractClient<RequestOptions> {\n",
+            "  const transport: PactumTransport<RequestOptions> =\n",
+            "    \"transport\" in options\n",
+            "      ? options.transport\n",
+            "      : (createFetchTransport(options) as unknown as PactumTransport<RequestOptions>);\n",
             "  return {\n",
         ));
-        for ((op, segs), method_name) in routed_ops
-            .iter()
-            .zip(parsed_paths.iter())
-            .zip(method_names.iter())
-        {
-            render_client_method(&mut out, op, segs, method_name, &model_map);
+        for meta in &methods {
+            render_client_method_impl(&mut out, meta, &model_map);
         }
-        out.push_str("  };\n}\n\n");
+        out.push_str("  };\n}\n");
     }
-
-    out.push_str("export type ContractClient = ReturnType<typeof createClient>;\n");
 
     while out.ends_with("\n\n") {
         out.pop();
@@ -1354,15 +1457,27 @@ fn format_ts_prop_access(obj: &str, key: &str) -> String {
     }
 }
 
-fn render_client_method(
-    out: &mut String,
-    op: &OperationSpec,
-    segs: &[PathSegment],
+struct ClientMethodMeta<'a> {
+    op: &'a OperationSpec,
+    segs: &'a [PathSegment],
+    method_key: String,
+    method_upper: String,
+    status: u16,
+    is_unit_response: bool,
+    resp_ts: String,
+    placeholders: Vec<(&'a str, bool)>,
+    input_fields: Vec<(String, bool)>,
+    throws_doc: Option<String>,
+}
+
+fn build_client_method_meta<'a>(
+    op: &'a OperationSpec,
+    segs: &'a [PathSegment],
     method_name: &str,
     model_map: &BTreeMap<&str, &ModelSchema>,
-) {
+) -> ClientMethodMeta<'a> {
     let method_upper = op.method.as_deref().unwrap_or("GET").to_ascii_uppercase();
-    let method_lit = json_literal(&method_upper);
+    let status = op.status.unwrap_or(200);
     let is_unit_response = op.response.trim() == "()";
     let resp_ts = if is_unit_response {
         "void".to_string()
@@ -1427,39 +1542,96 @@ fn render_client_method(
             .join(" | ");
         Some(format!("@throws {{PactumHttpError<{union}>}}"))
     };
-    write_method_jsdoc(out, "    ", op.doc.as_deref(), op.deprecated, throws_doc.as_deref());
 
-    let uses_input = !placeholders.is_empty()
+    ClientMethodMeta {
+        op,
+        segs,
+        method_key,
+        method_upper,
+        status,
+        is_unit_response,
+        resp_ts,
+        placeholders,
+        input_fields,
+        throws_doc,
+    }
+}
+
+fn render_client_method_sig(out: &mut String, meta: &ClientMethodMeta<'_>) {
+    write_method_jsdoc(
+        out,
+        "  ",
+        meta.op.doc.as_deref(),
+        meta.op.deprecated,
+        meta.throws_doc.as_deref(),
+    );
+    let params_sig = if meta.input_fields.is_empty() {
+        "init?: RequestOptions".to_string()
+    } else {
+        let all_opt = meta.input_fields.iter().all(|(_, opt)| *opt);
+        let inner = meta
+            .input_fields
+            .iter()
+            .map(|(decl, _)| decl.as_str())
+            .collect::<Vec<_>>()
+            .join("; ");
+        let opt_mark = if all_opt { "?" } else { "" };
+        format!("input{opt_mark}: {{ {inner} }}, init?: RequestOptions")
+    };
+    writeln!(
+        out,
+        "  {}({params_sig}): Promise<{}>;",
+        meta.method_key, meta.resp_ts
+    )
+    .expect("write client interface method");
+}
+
+fn render_client_method_impl(
+    out: &mut String,
+    meta: &ClientMethodMeta<'_>,
+    model_map: &BTreeMap<&str, &ModelSchema>,
+) {
+    let op = meta.op;
+    let op_lit = json_literal(&op.name);
+    let method_lit = json_literal(&meta.method_upper);
+
+    let uses_input = !meta.placeholders.is_empty()
         || op.query.is_some()
         || op.headers.is_some()
         || op.body.is_some();
     let input_param_name = if uses_input { "input" } else { "_input" };
 
-    let params_sig = if input_fields.is_empty() {
-        "init?: PactumRequestOptions".to_string()
+    let params_sig = if meta.input_fields.is_empty() {
+        "init?: RequestOptions".to_string()
     } else {
-        let all_opt = input_fields.iter().all(|(_, opt)| *opt);
-        let inner = input_fields
+        let all_opt = meta.input_fields.iter().all(|(_, opt)| *opt);
+        let inner = meta
+            .input_fields
             .iter()
             .map(|(decl, _)| decl.as_str())
             .collect::<Vec<_>>()
             .join("; ");
         if all_opt {
-            format!("{input_param_name}: {{ {inner} }} = {{}}, init?: PactumRequestOptions")
+            format!("{input_param_name}: {{ {inner} }} = {{}}, init?: RequestOptions")
         } else {
-            format!("{input_param_name}: {{ {inner} }}, init?: PactumRequestOptions")
+            format!("{input_param_name}: {{ {inner} }}, init?: RequestOptions")
         }
     };
 
-    writeln!(out, "    async {method_key}({params_sig}): Promise<{resp_ts}> {{")
-        .expect("write method sig");
+    writeln!(
+        out,
+        "    async {}({params_sig}): Promise<{}> {{",
+        meta.method_key, meta.resp_ts
+    )
+    .expect("write method sig");
 
-    let path_expr = if segs.is_empty() {
+    let path_expr = if meta.segs.is_empty() {
         "\"/\"".to_string()
-    } else if placeholders.is_empty() {
+    } else if meta.placeholders.is_empty() {
         let static_path = format!(
             "/{}",
-            segs.iter()
+            meta.segs
+                .iter()
                 .filter_map(|s| match s {
                     PathSegment::Static(v) => Some(v.as_str()),
                     _ => None,
@@ -1470,19 +1642,21 @@ fn render_client_method(
         json_literal(&static_path)
     } else {
         let mut tpl = String::from("`");
-        for seg in segs {
+        for seg in meta.segs {
             tpl.push('/');
             match seg {
                 PathSegment::Static(s) => tpl.push_str(&escape_js_template_literal(s)),
                 PathSegment::Param(name) => {
-                    let wire_key = resolve_param_wire_key(name, op.path_params.as_deref(), model_map);
+                    let wire_key =
+                        resolve_param_wire_key(name, op.path_params.as_deref(), model_map);
                     let access = format_ts_prop_access("input.params", &wire_key);
                     let name_lit = json_literal(name);
                     write!(tpl, "${{encodePathParam({name_lit}, {access})}}")
                         .expect("write param interp");
                 }
                 PathSegment::Wildcard(name) => {
-                    let wire_key = resolve_param_wire_key(name, op.path_params.as_deref(), model_map);
+                    let wire_key =
+                        resolve_param_wire_key(name, op.path_params.as_deref(), model_map);
                     let access = format_ts_prop_access("input.params", &wire_key);
                     let name_lit = json_literal(name);
                     write!(tpl, "${{encodeWildcard({name_lit}, {access})}}")
@@ -1494,61 +1668,44 @@ fn render_client_method(
         tpl
     };
 
-    let base_url_expr = format!("joinUrl(options.baseUrl, {path_expr})");
+    if op.headers.is_some() {
+        out.push_str(
+            "      const headers = normalizeHeaders(input.headers as unknown as Record<string, unknown> | undefined);\n",
+        );
+    }
+
+    let expects_body = !meta.is_unit_response;
+    let mut req_fields: Vec<String> = vec![
+        format!("operation: {op_lit}"),
+        format!("method: {method_lit}"),
+        format!("path: {path_expr}"),
+        format!("status: {}", meta.status),
+        format!("expectsBody: {expects_body}"),
+    ];
     if op.query.is_some() {
-        writeln!(
-            out,
-            "      const url = appendQuery({base_url_expr}, input.query as unknown as Record<string, unknown> | undefined);"
-        )
-        .expect("write query url");
-    } else {
-        writeln!(out, "      const url = {base_url_expr};").expect("write url");
+        req_fields.push(
+            "...(input.query !== undefined ? { query: input.query as unknown as Record<string, unknown> } : {})"
+                .to_string(),
+        );
     }
-
-    let op_headers_arg = if op.headers.is_some() {
-        "input.headers as unknown as Record<string, unknown> | undefined"
-    } else {
-        "undefined"
-    };
-    let has_body = op.body.is_some();
-    writeln!(
-        out,
-        "      const headers = await resolveHeaders(options.headers, {op_headers_arg}, init?.headers, {has_body});"
-    )
-    .expect("write headers");
-
-    let signal_spread = "...(init?.signal !== undefined ? { signal: init.signal } : {})";
-    if has_body {
-        writeln!(
-            out,
-            "      const res = await fetcher(url, {{ method: {method_lit}, headers, body: JSON.stringify(input.body), {signal_spread} }});"
-        )
-        .expect("write fetch with body");
-    } else {
-        writeln!(
-            out,
-            "      const res = await fetcher(url, {{ method: {method_lit}, headers, {signal_spread} }});"
-        )
-        .expect("write fetch");
+    if op.headers.is_some() {
+        req_fields.push("...(headers !== undefined ? { headers } : {})".to_string());
     }
+    if op.body.is_some() {
+        req_fields.push("body: input.body".to_string());
+    }
+    let req_obj = format!("{{ {} }}", req_fields.join(", "));
 
-    out.push_str(concat!(
-        "      if (!res.ok) {\n",
-        "        throw new PactumHttpError(res.status, res, await parseErrorBody(res));\n",
-        "      }\n",
-    ));
-    if is_unit_response {
-        out.push_str("      await res.body?.cancel();\n      return;\n    },\n");
+    if meta.is_unit_response {
+        writeln!(out, "      await transport({req_obj}, init);\n    }},")
+            .expect("write void transport call");
     } else {
-        out.push_str("      if (res.status === 204) {\n");
-        writeln!(out, "        return undefined as unknown as {resp_ts};")
-            .expect("write 204 return");
-        out.push_str("      }\n      const text = await res.text();\n");
         writeln!(
             out,
-            "      return (text ? JSON.parse(text) : undefined) as {resp_ts};\n    }},"
+            "      return (await transport({req_obj}, init)) as {};\n    }},",
+            meta.resp_ts
         )
-        .expect("write json return");
+        .expect("write typed transport call");
     }
 }
 
@@ -2069,42 +2226,68 @@ mod tests {
 
         let inline = render_typescript_client(&catalog).unwrap();
         assert!(inline.contains("export class PactumHttpError"), "{inline}");
+        assert!(inline.contains("export type PactumRequestOptions = Omit<RequestInit"), "{inline}");
+        assert!(inline.contains("export type PactumFetchOptions = {"), "{inline}");
         assert!(inline.contains("  baseUrl: string;"), "{inline}");
+        assert!(inline.contains("  requestInit?: Omit<RequestInit"), "{inline}");
+        assert!(inline.contains("export type PactumRequest = {"), "{inline}");
+        assert!(inline.contains("export type PactumTransport<RequestOptions = PactumRequestOptions> = ("), "{inline}");
+        assert!(inline.contains("export function createFetchTransport("), "{inline}");
         assert!(inline.contains("  const fetcher: PactumFetch ="), "{inline}");
         assert!(
-            inline.contains("      if (!res.ok) {\n        throw new PactumHttpError"),
+            inline.contains("    if (!res.ok) {\n      throw new PactumHttpError"),
             "{inline}"
         );
-        assert!(inline.contains("function encodeWildcard("), "{inline}");
-        assert!(inline.contains("function appendQuery("), "{inline}");
-        assert!(inline.contains("async health(init?: PactumRequestOptions): Promise<FileView>"), "{inline}");
-        assert!(
-            inline.contains("async readFile(input: { params: FileParams; query?: OptionalQuery }, init?: PactumRequestOptions): Promise<FileView>"),
-            "{inline}"
-        );
-        assert!(
-            inline.contains("async searchFiles(input: { query?: OptionalQuery } = {}, init?: PactumRequestOptions): Promise<FileView[]>"),
-            "{inline}"
-        );
-        assert!(
-            inline.contains("async uploadFile(input: { params: { org_id: string | number }; headers: RequiredHeaders; body: UploadBody }, init?: PactumRequestOptions): Promise<FileView>"),
-            "{inline}"
-        );
-        assert!(
-            inline.contains("async deleteFile(input: { params: FileParams }, init?: PactumRequestOptions): Promise<void>"),
-            "{inline}"
-        );
-        assert!(inline.contains("      await res.body?.cancel();\n      return;\n    },"), "{inline}");
+        assert!(inline.contains("      await res.body?.cancel();\n      return undefined;\n"), "{inline}");
         assert!(inline.contains("function encodePathParam("), "{inline}");
+        assert!(inline.contains("function encodeWildcard("), "{inline}");
+        assert!(inline.contains("function normalizeHeaders("), "{inline}");
+        assert!(inline.contains("function appendQuery("), "{inline}");
+        assert!(inline.contains("function applyHeadersInit("), "{inline}");
+        assert!(inline.contains("export type ContractClient<RequestOptions = PactumRequestOptions> = {"), "{inline}");
+        assert!(inline.contains("  health(init?: RequestOptions): Promise<FileView>;"), "{inline}");
+        assert!(
+            inline.contains("  readFile(input: { params: FileParams; query?: OptionalQuery }, init?: RequestOptions): Promise<FileView>;"),
+            "{inline}"
+        );
+        assert!(
+            inline.contains("  searchFiles(input?: { query?: OptionalQuery }, init?: RequestOptions): Promise<FileView[]>;"),
+            "{inline}"
+        );
+        assert!(
+            inline.contains("  uploadFile(input: { params: { org_id: string | number }; headers: RequiredHeaders; body: UploadBody }, init?: RequestOptions): Promise<FileView>;"),
+            "{inline}"
+        );
+        assert!(
+            inline.contains("  deleteFile(input: { params: FileParams }, init?: RequestOptions): Promise<void>;"),
+            "{inline}"
+        );
+        assert!(inline.contains("async health(init?: RequestOptions): Promise<FileView>"), "{inline}");
+        assert!(
+            inline.contains("async searchFiles(input: { query?: OptionalQuery } = {}, init?: RequestOptions): Promise<FileView[]>"),
+            "{inline}"
+        );
+        assert!(
+            inline.contains("async deleteFile(input: { params: FileParams }, init?: RequestOptions): Promise<void>"),
+            "{inline}"
+        );
         assert!(inline.contains("encodePathParam(\"org_id\", input.params.org_id)"), "{inline}");
         assert!(inline.contains("encodeWildcard(\"filepath\", input.params.filepath)"), "{inline}");
+        assert!(inline.contains("expectsBody: false"), "{inline}");
         assert!(inline.contains("@throws {PactumHttpError<404 | 422>}"), "{inline}");
         assert!(inline.contains("@deprecated"), "{inline}");
-        assert!(inline.contains("export type ContractClient = ReturnType<typeof createClient>;"), "{inline}");
+        assert!(
+            inline.contains("export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;"),
+            "{inline}"
+        );
 
         let empty = render_typescript_client(&ContractCatalog::new("empty", "0.1.0")).unwrap();
         assert!(
-            empty.contains("export function createClient(_options: PactumClientOptions) {\n  return {};\n}"),
+            empty.contains("export type ContractClient<_RequestOptions = PactumRequestOptions> = Record<string, never>;"),
+            "{empty}"
+        );
+        assert!(
+            empty.contains("_options: PactumClientOptions<RequestOptions>,\n): ContractClient<RequestOptions> {\n  return {};\n}"),
             "{empty}"
         );
 
@@ -2192,10 +2375,10 @@ mod tests {
             "{split}"
         );
         assert!(split.contains("async getItem("), "{split}");
-        assert!(split.contains("async listAll(_input: { params: EmptyParams }, init?: PactumRequestOptions)"), "{split}");
+        assert!(split.contains("async listAll(_input: { params: EmptyParams }, init?: RequestOptions)"), "{split}");
         assert!(split.contains("encodePathParam(\"org_id\", input.params[\"org-id\"])"), "{split}");
         assert!(split.contains("encodeWildcard(\"filepath\", input.params.filepath)"), "{split}");
-        assert!(split.contains("...(init?.signal !== undefined ? { signal: init.signal } : {})"), "{split}");
+        assert!(split.contains("const { headers: _ignoredHeaders, ...perCallInit } = init ?? {};"), "{split}");
 
         // Reject empty types_import
         let empty_import_err = render_typescript_client_with(
@@ -2216,7 +2399,7 @@ mod tests {
         let dup_err = render_typescript_client(&dup_catalog).unwrap_err();
         assert_eq!(dup_err.code(), "DUPLICATE_OPERATION");
 
-        // Reject model colliding with PactumHttpError
+        // Reject models colliding with client runtime exports
         #[derive(Serialize, Deserialize, Model)]
         #[allow(dead_code)]
         struct PactumHttpError {
@@ -2226,5 +2409,15 @@ mod tests {
             .with_models(vec![PactumHttpError::model_schema()]);
         let col_err = render_typescript_client(&col_catalog).unwrap_err();
         assert_eq!(col_err.code(), "TYPESCRIPT_CLIENT_COLLISION");
+
+        #[derive(Serialize, Deserialize, Model)]
+        #[allow(dead_code)]
+        struct PactumTransport {
+            kind: String,
+        }
+        let col_transport_catalog = ContractCatalog::new("col2", "0.1.0")
+            .with_models(vec![PactumTransport::model_schema()]);
+        let col_transport_err = render_typescript_client(&col_transport_catalog).unwrap_err();
+        assert_eq!(col_transport_err.code(), "TYPESCRIPT_CLIENT_COLLISION");
     }
 }

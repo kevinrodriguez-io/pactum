@@ -1256,8 +1256,9 @@ mod tests {
         let client_2 = fs::read_to_string(&client_out_2).unwrap();
         let client_3 = fs::read_to_string(&client_out_3).unwrap();
         assert_eq!(client_1, client_2);
-        assert!(client_1.contains("export function createClient(options: PactumClientOptions)"));
-        assert!(client_1.contains("async health(init?: PactumRequestOptions): Promise<OkView>"));
+        assert!(client_1.contains("export function createFetchTransport("));
+        assert!(client_1.contains("export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;"));
+        assert!(client_1.contains("async health(init?: RequestOptions): Promise<OkView>"));
         assert!(client_3.contains("import type { OkView } from \"./types.ts\";"));
         assert!(!client_3.contains("export type OkView = {"));
 

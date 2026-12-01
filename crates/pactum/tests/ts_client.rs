@@ -114,8 +114,10 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
         "{client}"
     );
 
-    // Runtime helpers & routes
+    // Runtime helpers, transport abstraction & routes
     assert!(client.contains("export class PactumHttpError"), "{client}");
+    assert!(client.contains("export type PactumTransport<RequestOptions = PactumRequestOptions> = ("), "{client}");
+    assert!(client.contains("export function createFetchTransport("), "{client}");
     assert!(client.contains("export const CONTRACT_ROUTES = {"), "{client}");
     assert!(
         client.contains("read_file: { method: \"GET\", path: \"/orgs/{org_id}/files/{*filepath}\", status: 200 },"),
@@ -123,55 +125,63 @@ fn contract_typescript_client_generates_typed_methods_routes_and_variant_jsdoc()
     );
     assert!(client.contains("function encodeWildcard("), "{client}");
     assert!(client.contains("function appendQuery("), "{client}");
+    assert!(client.contains("function applyHeadersInit("), "{client}");
     assert!(
         client.contains("options.fetch ?? ((input, init) => globalThis.fetch(input, init));"),
         "{client}"
     );
 
-    // Typed method signatures
+    // Typed client interface & method signatures
     assert!(
-        client.contains("async ping(init?: PactumRequestOptions): Promise<EmptyAck>"),
+        client.contains("export type ContractClient<RequestOptions = PactumRequestOptions> = {"),
+        "{client}"
+    );
+    assert!(
+        client.contains("  ping(init?: RequestOptions): Promise<EmptyAck>;"),
         "{client}"
     );
     assert!(
         client.contains(
-            "async listFiles(input: { query?: ListQuery; headers?: OptionalHeaders } = {}, init?: PactumRequestOptions): Promise<FileList>"
+            "  listFiles(input?: { query?: ListQuery; headers?: OptionalHeaders }, init?: RequestOptions): Promise<FileList>;"
         ),
         "{client}"
     );
     assert!(
         client.contains(
-            "async searchFiles(input: { query: SearchQuery }, init?: PactumRequestOptions): Promise<FileList>"
+            "  searchFiles(input: { query: SearchQuery }, init?: RequestOptions): Promise<FileList>;"
         ),
         "{client}"
     );
     assert!(
         client.contains(
-            "async readFile(input: { params: FilePathParams }, init?: PactumRequestOptions): Promise<FileView>"
+            "  readFile(input: { params: FilePathParams }, init?: RequestOptions): Promise<FileView>;"
         ),
         "{client}"
     );
     assert!(
         client.contains(
-            "async putFile(input: { params: FilePathParams; body: PutFileBody }, init?: PactumRequestOptions): Promise<FileView>"
+            "  putFile(input: { params: FilePathParams; body: PutFileBody }, init?: RequestOptions): Promise<FileView>;"
         ),
         "{client}"
     );
     assert!(client.contains("@throws {PactumHttpError<404 | 409 | 422>}"), "{client}");
-    assert!(client.contains("export type ContractClient = ReturnType<typeof createClient>;"), "{client}");
+    assert!(
+        client.contains("export function createClient(options: PactumFetchOptions): ContractClient<PactumRequestOptions>;"),
+        "{client}"
+    );
 
     // Split types_import mode
     let split = render_typescript_client_with(
         &contract_catalog(),
         &TypeScriptClientOptions {
-            types_import: Some("./storage.d.ts".into()),
+            types_import: Some("./storage".into()),
             ..Default::default()
         },
     )
     .unwrap();
     assert!(
         split.contains(
-            "import type { EmptyAck, FileList, FilePathParams, FileView, ListQuery, OptionalHeaders, PutFileBody, SearchQuery } from \"./storage.d.ts\";"
+            "import type { EmptyAck, FileList, FilePathParams, FileView, ListQuery, OptionalHeaders, PutFileBody, SearchQuery } from \"./storage\";"
         ),
         "{split}"
     );

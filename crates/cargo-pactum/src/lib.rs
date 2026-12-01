@@ -44,7 +44,7 @@ pub(crate) enum Command {
     Diff(diff::DiffArgs),
     /// Render JSON Schema, Agent Tools, TypeScript, or a TypeScript client from an IDL file or `-p <crate>`
     Schema(diff::SchemaArgs),
-    /// Render TypeScript definitions (or a typed `fetch` client with `--client`) from an IDL file or `-p <crate>`
+    /// Render TypeScript definitions (or a transport-agnostic typed client with `--client`) from an IDL file or `-p <crate>`
     #[command(visible_alias = "ts")]
     Typescript(diff::TypescriptArgs),
     /// Render OpenAPI 3.1 JSON from an IDL file or `-p <crate>`
