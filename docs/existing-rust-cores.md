@@ -57,7 +57,7 @@ Add `pactum` directly to `core/` so wire models, normalization rules, `Endpoint`
 ```text
 Cargo.toml                    # [workspace] members = ["core", ...]
 core/
-  Cargo.toml                  # crate-type = ["cdylib", "staticlib", "rlib"], pactum = "0.5"
+  Cargo.toml                  # crate-type = ["cdylib", "staticlib", "rlib"], pactum = "0.7"
   src/lib.rs                  # #[cfg(feature = "uniffi")] pactum::setup_uniffi!() + Model + contract!
 ```
 
@@ -93,10 +93,9 @@ default = []
 uniffi = ["dep:uniffi"]
 
 [dependencies]
-async-trait = "0.1"
-pactum = "0.5"
+async-trait = "0.1" # Only required if exporting async traits over uniffi =0.31.2
+pactum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
-thiserror = "2.0"
 # Use "=0.31.2" for `cargo pactum bindgen` / WASM2 / Go / C#, or keep "=0.32.1" for mobile-only (see below).
 uniffi = { version = "=0.31.2", optional = true }
 ```
@@ -273,7 +272,7 @@ Do **not** undo these mobile and server host invariants during standardization:
 
 1. **Verify purity first:** `cargo pactum check -p <your-core-crate>` (confirm zero DB/HTTP/runtime dependencies).
 2. **Choose topology & UniFFI pin:** Option A (wrap alongside) vs Option B (in-place), and Path 1 (`=0.31.2`) vs Path 2 (`=0.32.1`).
-3. **Wire `pactum`:** Add `rlib` to `crate-type`, add `pactum = "0.5"`, and switch `uniffi::setup_scaffolding!()` to `#[cfg(feature = "uniffi")] pactum::setup_uniffi!()` (if Option B).
+3. **Wire `pactum`:** Add `rlib` to `crate-type`, add `pactum = "0.7"`, and switch `uniffi::setup_scaffolding!()` to `#[cfg(feature = "uniffi")] pactum::setup_uniffi!()` (if Option B).
 4. **Migrate one boundary:** Convert one high-churn request/command DTO to `Model` + `define_rule!` + `Endpoint` + Rust round-trip test.
 5. **Retire NAPI mirrors:** Replace `#[napi(object)]` mirror structs for migrated types with `pactum::setup_napi!()` / `*_napi` wrappers.
 6. **Lock in CI:** Run `cargo test --workspace`, `cargo pactum check -p <crate>`, and `cargo pactum diff old.idl.json new.idl.json`.

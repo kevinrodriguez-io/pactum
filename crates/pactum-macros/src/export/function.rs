@@ -1,6 +1,7 @@
 use heck::ToSnakeCase;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
+use syn::ext::IdentExt;
 use syn::{
     Error, FnArg, GenericArgument, Ident, ItemFn, Pat, Path, PathArguments, Result, ReturnType,
     Type, TypeParamBound,
@@ -8,13 +9,21 @@ use syn::{
 
 use super::{cfg_for_feature, companion_path, ExportOpts};
 
+fn is_auto_marker_trait(path: &Path) -> bool {
+    path.segments
+        .last()
+        .is_some_and(|s| matches!(s.ident.to_string().as_str(), "Send" | "Sync" | "Unpin"))
+}
+
 fn extract_trait_object_param(ty: &Type) -> Option<(Path, bool)> {
     match ty {
         Type::Reference(ref_ty) if ref_ty.mutability.is_none() => {
             if let Type::TraitObject(to) = &*ref_ty.elem {
                 for b in &to.bounds {
                     if let TypeParamBound::Trait(tb) = b {
-                        return Some((tb.path.clone(), false));
+                        if !is_auto_marker_trait(&tb.path) {
+                            return Some((tb.path.clone(), false));
+                        }
                     }
                 }
             }
@@ -34,7 +43,9 @@ fn extract_trait_object_param(ty: &Type) -> Option<(Path, bool)> {
             if let Some(GenericArgument::Type(Type::TraitObject(to))) = args.args.first() {
                 for b in &to.bounds {
                     if let TypeParamBound::Trait(tb) = b {
-                        return Some((tb.path.clone(), true));
+                        if !is_auto_marker_trait(&tb.path) {
+                            return Some((tb.path.clone(), true));
+                        }
                     }
                 }
             }
@@ -68,8 +79,13 @@ fn lower_ref_param(ty: &Type, arg_ident: &Ident) -> Result<(TokenStream, TokenSt
     }
 }
 
-pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
-    if opts.reply_enum.is_some() || opts.resolver.is_some() || !opts.scopes.is_empty() {
+#[allow(clippy::too_many_lines)]
+pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream> {
+    if opts.reply_enum.is_some()
+        || opts.resolver.is_some()
+        || !opts.scopes.is_empty()
+        || opts.has_custom_max_frame_bytes
+    {
         return Err(Error::new_spanned(
             &item.sig,
             "#[export] on functions only supports `feature = \"...\"`",
@@ -83,11 +99,13 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
     }
 
     let cfg = cfg_for_feature(opts.feature.as_deref());
+    let vis = &item.vis;
     let is_async = item.sig.asyncness.is_some();
     let fn_ident = &item.sig.ident;
-    let fn_name_str = fn_ident.to_string();
+    let fn_name_str = fn_ident.unraw().to_string();
     let snake = fn_name_str.to_snake_case();
     let uniffi_fn = format_ident!("__pactum_uniffi_{snake}");
+    let uniffi_mod = format_ident!("__pactum_uniffi_fn_{snake}");
     let napi_fn = format_ident!("{snake}_napi");
     let napi_mod = format_ident!("__pactum_napi_fn_{snake}");
 
@@ -126,7 +144,7 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
 
                     napi_params.push(quote! { #arg_ident: ::napi::bindgen_prelude::Unknown<'env> });
                     napi_decodes.push(quote! {
-                        let #arg_ident = #from_napi(env, #arg_ident)?;
+                        let #arg_ident = #from_napi(__pactum_env, #arg_ident)?;
                     });
 
                     if is_arc {
@@ -142,7 +160,7 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
                 napi_params.push(quote! { #arg_ident: ::napi::bindgen_prelude::Unknown<'env> });
                 napi_decodes.push(quote! {
                     let #arg_ident: #wrapper_ty = {
-                        let __json = crate::napi_to_json(env, #arg_ident)?;
+                        let __json = crate::napi_to_json(__pactum_env, #arg_ident)?;
                         ::pactum::__serde_json::from_value(__json)
                             .map_err(|err| ::napi::Error::from_reason(err.to_string()))?
                     };
@@ -153,228 +171,229 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
     }
 
     let call_expr = if is_async {
-        quote! { #fn_ident(#(#call_args),*).await }
+        quote! { super::#fn_ident(#(#call_args),*).await }
     } else {
-        quote! { #fn_ident(#(#call_args),*) }
+        quote! { super::#fn_ident(#(#call_args),*) }
     };
 
-    let (uniffi_ret, uniffi_body, napi_returns_unit, napi_sync_body, napi_async_body) =
-        match &item.sig.output {
-            ReturnType::Default => (
-                quote! { () },
-                quote! {
-                    #(#uniffi_pre_calls)*
-                    #call_expr;
-                },
-                true,
-                quote! {
-                    #(#napi_decodes)*
+    let (uniffi_ret, uniffi_body, napi_returns_unit, napi_sync_body, napi_async_body) = match &item
+        .sig
+        .output
+    {
+        ReturnType::Default => (
+            quote! { () },
+            quote! {
+                #(#uniffi_pre_calls)*
+                #call_expr;
+            },
+            true,
+            quote! {
+                #(#napi_decodes)*
+                #call_expr;
+                ::core::result::Result::Ok(())
+            },
+            quote! {
+                #(#napi_decodes)*
+                __pactum_env.spawn_future(async move {
                     #call_expr;
                     ::core::result::Result::Ok(())
-                },
-                quote! {
-                    #(#napi_decodes)*
-                    env.spawn_future(async move {
-                        #call_expr;
-                        ::core::result::Result::Ok(())
-                    })
-                },
-            ),
-            ReturnType::Type(_, ret_ty) => {
-                if let Some(ok_ty) = split_pactum_result(ret_ty) {
-                    let (u_ok, u_map) = if is_unit_type(&ok_ty) {
-                        (
-                            quote! { () },
-                            quote! { __res.map_err(crate::PactumBindError::from) },
-                        )
-                    } else if is_field_issue(&ok_ty) {
-                        (
-                            quote! { crate::PactumIssue },
-                            quote! {
-                                __res
-                                    .map(crate::PactumIssue::from)
-                                    .map_err(crate::PactumBindError::from)
-                            },
-                        )
-                    } else if is_vec_field_issue(&ok_ty) {
-                        (
-                            quote! { ::std::vec::Vec<crate::PactumIssue> },
-                            quote! {
-                                __res
-                                    .map(|items| items.into_iter().map(crate::PactumIssue::from).collect())
-                                    .map_err(crate::PactumBindError::from)
-                            },
-                        )
-                    } else {
-                        (
-                            quote! { #ok_ty },
-                            quote! { __res.map_err(crate::PactumBindError::from) },
-                        )
-                    };
-
-                    let (n_unit, n_sync, n_async) = if is_unit_type(&ok_ty) {
-                        (
-                            true,
-                            quote! {
-                                #(#napi_decodes)*
-                                #call_expr.map_err(crate::pactum_err_to_napi)?;
-                                ::core::result::Result::Ok(())
-                            },
-                            quote! {
-                                #(#napi_decodes)*
-                                env.spawn_future(async move {
-                                    #call_expr.map_err(crate::pactum_err_to_napi)?;
-                                    ::core::result::Result::Ok(())
-                                })
-                            },
-                        )
-                    } else {
-                        (
-                            false,
-                            quote! {
-                                #(#napi_decodes)*
-                                let __val = #call_expr.map_err(crate::pactum_err_to_napi)?;
-                                let __json = ::pactum::__serde_json::to_value(&__val)
-                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                                crate::json_to_napi(env, &__json)
-                            },
-                            quote! {
-                                #(#napi_decodes)*
-                                env.spawn_future_with_callback(
-                                    async move {
-                                        let __val = #call_expr.map_err(crate::pactum_err_to_napi)?;
-                                        ::pactum::__serde_json::to_value(&__val)
-                                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                                    },
-                                    |env, __json| crate::json_to_napi(env, &__json),
-                                )
-                            },
-                        )
-                    };
-
-                    (
-                        quote! { ::core::result::Result<#u_ok, crate::PactumBindError> },
-                        quote! {
-                            #(#uniffi_pre_calls)*
-                            let __res = #call_expr;
-                            #u_map
-                        },
-                        n_unit,
-                        n_sync,
-                        n_async,
-                    )
-                } else if is_unit_type(ret_ty) {
+                })
+            },
+        ),
+        ReturnType::Type(_, ret_ty) => {
+            if let Some(ok_ty) = split_pactum_result(ret_ty) {
+                let (u_ok, u_map) = if is_unit_type(&ok_ty) {
                     (
                         quote! { () },
-                        quote! {
-                            #(#uniffi_pre_calls)*
-                            #call_expr;
-                        },
-                        true,
-                        quote! {
-                            #(#napi_decodes)*
-                            #call_expr;
-                            ::core::result::Result::Ok(())
-                        },
-                        quote! {
-                            #(#napi_decodes)*
-                            env.spawn_future(async move {
-                                #call_expr;
-                                ::core::result::Result::Ok(())
-                            })
-                        },
+                        quote! { __res.map_err(crate::PactumBindError::from) },
                     )
-                } else if is_field_issue(ret_ty) {
+                } else if is_field_issue(&ok_ty) {
                     (
                         quote! { crate::PactumIssue },
                         quote! {
-                            #(#uniffi_pre_calls)*
-                            crate::PactumIssue::from(#call_expr)
-                        },
-                        false,
-                        quote! {
-                            #(#napi_decodes)*
-                            let __val = #call_expr;
-                            let __json = ::pactum::__serde_json::to_value(&__val)
-                                .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                            crate::json_to_napi(env, &__json)
-                        },
-                        quote! {
-                            #(#napi_decodes)*
-                            env.spawn_future_with_callback(
-                                async move {
-                                    let __val = #call_expr;
-                                    ::pactum::__serde_json::to_value(&__val)
-                                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                                },
-                                |env, __json| crate::json_to_napi(env, &__json),
-                            )
+                            __res
+                                .map(crate::PactumIssue::from)
+                                .map_err(crate::PactumBindError::from)
                         },
                     )
-                } else if is_vec_field_issue(ret_ty) {
+                } else if is_vec_field_issue(&ok_ty) {
                     (
                         quote! { ::std::vec::Vec<crate::PactumIssue> },
                         quote! {
-                            #(#uniffi_pre_calls)*
-                            #call_expr
-                                .into_iter()
-                                .map(crate::PactumIssue::from)
-                                .collect()
-                        },
-                        false,
-                        quote! {
-                            #(#napi_decodes)*
-                            let __val = #call_expr;
-                            let __json = ::pactum::__serde_json::to_value(&__val)
-                                .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                            crate::json_to_napi(env, &__json)
-                        },
-                        quote! {
-                            #(#napi_decodes)*
-                            env.spawn_future_with_callback(
-                                async move {
-                                    let __val = #call_expr;
-                                    ::pactum::__serde_json::to_value(&__val)
-                                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                                },
-                                |env, __json| crate::json_to_napi(env, &__json),
-                            )
+                            __res
+                                .map(|items| items.into_iter().map(crate::PactumIssue::from).collect())
+                                .map_err(crate::PactumBindError::from)
                         },
                     )
                 } else {
                     (
-                        quote! { #ret_ty },
+                        quote! { #ok_ty },
+                        quote! { __res.map_err(crate::PactumBindError::from) },
+                    )
+                };
+
+                let (n_unit, n_sync, n_async) = if is_unit_type(&ok_ty) {
+                    (
+                        true,
                         quote! {
-                            #(#uniffi_pre_calls)*
-                            #call_expr
+                            #(#napi_decodes)*
+                            #call_expr.map_err(crate::pactum_err_to_napi)?;
+                            ::core::result::Result::Ok(())
                         },
+                        quote! {
+                            #(#napi_decodes)*
+                            __pactum_env.spawn_future(async move {
+                                #call_expr.map_err(crate::pactum_err_to_napi)?;
+                                ::core::result::Result::Ok(())
+                            })
+                        },
+                    )
+                } else {
+                    (
                         false,
                         quote! {
                             #(#napi_decodes)*
-                            let __val = #call_expr;
+                            let __val = #call_expr.map_err(crate::pactum_err_to_napi)?;
                             let __json = ::pactum::__serde_json::to_value(&__val)
                                 .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                            crate::json_to_napi(env, &__json)
+                            crate::json_to_napi(__pactum_env, &__json)
                         },
                         quote! {
                             #(#napi_decodes)*
-                            env.spawn_future_with_callback(
+                            __pactum_env.spawn_future_with_callback(
                                 async move {
-                                    let __val = #call_expr;
+                                    let __val = #call_expr.map_err(crate::pactum_err_to_napi)?;
                                     ::pactum::__serde_json::to_value(&__val)
                                         .map_err(|err| ::napi::Error::from_reason(err.to_string()))
                                 },
-                                |env, __json| crate::json_to_napi(env, &__json),
+                                |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
                             )
                         },
                     )
-                }
+                };
+
+                (
+                    quote! { ::core::result::Result<#u_ok, crate::PactumBindError> },
+                    quote! {
+                        #(#uniffi_pre_calls)*
+                        let __res = #call_expr;
+                        #u_map
+                    },
+                    n_unit,
+                    n_sync,
+                    n_async,
+                )
+            } else if is_unit_type(ret_ty) {
+                (
+                    quote! { () },
+                    quote! {
+                        #(#uniffi_pre_calls)*
+                        #call_expr;
+                    },
+                    true,
+                    quote! {
+                        #(#napi_decodes)*
+                        #call_expr;
+                        ::core::result::Result::Ok(())
+                    },
+                    quote! {
+                        #(#napi_decodes)*
+                        __pactum_env.spawn_future(async move {
+                            #call_expr;
+                            ::core::result::Result::Ok(())
+                        })
+                    },
+                )
+            } else if is_field_issue(ret_ty) {
+                (
+                    quote! { crate::PactumIssue },
+                    quote! {
+                        #(#uniffi_pre_calls)*
+                        crate::PactumIssue::from(#call_expr)
+                    },
+                    false,
+                    quote! {
+                        #(#napi_decodes)*
+                        let __val = #call_expr;
+                        let __json = ::pactum::__serde_json::to_value(&__val)
+                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
+                        crate::json_to_napi(__pactum_env, &__json)
+                    },
+                    quote! {
+                        #(#napi_decodes)*
+                        __pactum_env.spawn_future_with_callback(
+                            async move {
+                                let __val = #call_expr;
+                                ::pactum::__serde_json::to_value(&__val)
+                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))
+                            },
+                            |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
+                        )
+                    },
+                )
+            } else if is_vec_field_issue(ret_ty) {
+                (
+                    quote! { ::std::vec::Vec<crate::PactumIssue> },
+                    quote! {
+                        #(#uniffi_pre_calls)*
+                        #call_expr
+                            .into_iter()
+                            .map(crate::PactumIssue::from)
+                            .collect()
+                    },
+                    false,
+                    quote! {
+                        #(#napi_decodes)*
+                        let __val = #call_expr;
+                        let __json = ::pactum::__serde_json::to_value(&__val)
+                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
+                        crate::json_to_napi(__pactum_env, &__json)
+                    },
+                    quote! {
+                        #(#napi_decodes)*
+                        __pactum_env.spawn_future_with_callback(
+                            async move {
+                                let __val = #call_expr;
+                                ::pactum::__serde_json::to_value(&__val)
+                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))
+                            },
+                            |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
+                        )
+                    },
+                )
+            } else {
+                (
+                    quote! { #ret_ty },
+                    quote! {
+                        #(#uniffi_pre_calls)*
+                        #call_expr
+                    },
+                    false,
+                    quote! {
+                        #(#napi_decodes)*
+                        let __val = #call_expr;
+                        let __json = ::pactum::__serde_json::to_value(&__val)
+                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
+                        crate::json_to_napi(__pactum_env, &__json)
+                    },
+                    quote! {
+                        #(#napi_decodes)*
+                        __pactum_env.spawn_future_with_callback(
+                            async move {
+                                let __val = #call_expr;
+                                ::pactum::__serde_json::to_value(&__val)
+                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))
+                            },
+                            |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
+                        )
+                    },
+                )
             }
-        };
+        }
+    };
 
     let uniffi_fn_item = if is_async {
         quote! {
-            #[allow(unexpected_cfgs)]
             #[cfg(feature = "uniffi")]
             #[::uniffi::export(name = #fn_name_str)]
             pub async fn #uniffi_fn(#(#uniffi_params),*) -> #uniffi_ret {
@@ -383,7 +402,6 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
         }
     } else {
         quote! {
-            #[allow(unexpected_cfgs)]
             #[cfg(feature = "uniffi")]
             #[::uniffi::export(name = #fn_name_str)]
             pub fn #uniffi_fn(#(#uniffi_params),*) -> #uniffi_ret {
@@ -398,7 +416,7 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #napi_fn<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     #(#napi_params),*
                 ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ()>> {
                     #napi_async_body
@@ -409,7 +427,7 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #napi_fn<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     #(#napi_params),*
                 ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ::napi::bindgen_prelude::Unknown<'env>>> {
                     #napi_async_body
@@ -430,7 +448,7 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #napi_fn<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     #(#napi_params),*
                 ) -> ::napi::Result<()> {
                     #napi_sync_body
@@ -440,7 +458,7 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #napi_fn<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     #(#napi_params),*
                 ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
                     #napi_sync_body
@@ -455,17 +473,26 @@ pub(crate) fn expand_fn(opts: ExportOpts, item: ItemFn) -> Result<TokenStream> {
         #item
 
         #cfg
-        #uniffi_fn_item
+        #[allow(unexpected_cfgs)]
+        mod #uniffi_mod {
+            #[allow(unused_imports)]
+            use super::*;
+            #uniffi_fn_item
+        }
+        #cfg
+        #[allow(unused_imports)]
+        #vis use #uniffi_mod::*;
 
         #cfg
         #[allow(unexpected_cfgs)]
         mod #napi_mod {
+            #[allow(unused_imports)]
             use super::*;
             #napi_fn_item
         }
         #cfg
         #[allow(unused_imports)]
-        pub use #napi_mod::*;
+        #vis use #napi_mod::*;
     })
 }
 
@@ -519,12 +546,23 @@ pub(crate) fn split_pactum_result(ty: &Type) -> Option<Type> {
     let Some(GenericArgument::Type(Type::Path(err_path))) = iter.next() else {
         return None;
     };
-    if err_path
-        .path
-        .segments
-        .last()
-        .is_some_and(|s| s.ident == "Error" || s.ident == "PactumError" || s.ident == "WireError")
-    {
+    let segs = &err_path.path.segments;
+    let is_pactum_err = match segs.len() {
+        1 => matches!(
+            segs[0].ident.to_string().as_str(),
+            "Error" | "PactumError" | "WireError"
+        ),
+        _ => {
+            segs.first().is_some_and(|first| first.ident == "pactum")
+                && segs.last().is_some_and(|last| {
+                    matches!(
+                        last.ident.to_string().as_str(),
+                        "Error" | "PactumError" | "WireError"
+                    )
+                })
+        }
+    };
+    if is_pactum_err {
         Some(ok_ty.clone())
     } else {
         None

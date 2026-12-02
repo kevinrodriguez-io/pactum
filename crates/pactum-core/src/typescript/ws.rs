@@ -7,8 +7,9 @@ use crate::catalog::ContractCatalog;
 use crate::error::Error;
 
 use super::types::{
-    collect_referenced_models, field_ts_type, fields_all_optional, format_ts_key, json_literal,
-    render_inline_object_type, rust_type_to_ts, to_lower_camel_case, write_jsdoc,
+    collect_referenced_models, field_ts_type, fields_all_optional, format_ts_key,
+    format_ts_obj_key, json_literal, render_inline_object_type, rust_type_to_ts,
+    to_lower_camel_case, write_jsdoc,
 };
 
 pub(super) const RESERVED_WS_CLIENT_EXPORTS: &[&str] = &[
@@ -27,7 +28,8 @@ pub(super) const RESERVED_WS_CLIENT_EXPORTS: &[&str] = &[
     "createWsClient",
 ];
 
-const RESERVED_WS_CLIENT_METHODS: &[&str] = &["send", "onEvent", "onError", "onClose", "close"];
+const RESERVED_WS_CLIENT_METHODS: &[&str] =
+    &["send", "onEvent", "onError", "onClose", "close", "then"];
 
 pub(super) struct WsCommandEntry {
     pub(super) cmd: CommandSpec,
@@ -160,11 +162,34 @@ pub(super) fn discover_ws_surface<'a>(
         let selected: Vec<&ModelSchema> = if candidates.len() > 1 {
             let mut field_referenced: BTreeSet<&str> = BTreeSet::new();
             for m in &catalog.models {
-                if m.kind == ModelKind::Struct {
-                    for f in &m.fields {
+                for f in &m.fields {
+                    let ts = field_ts_type(f);
+                    collect_referenced_models(&ts, existing_names, &mut field_referenced);
+                }
+                for v in &m.variants {
+                    for f in &v.fields {
                         let ts = field_ts_type(f);
                         collect_referenced_models(&ts, existing_names, &mut field_referenced);
                     }
+                }
+                for c in &m.commands {
+                    let reply_ts = rust_type_to_ts(&c.reply);
+                    collect_referenced_models(&reply_ts, existing_names, &mut field_referenced);
+                    for f in &c.fields {
+                        let ts = field_ts_type(f);
+                        collect_referenced_models(&ts, existing_names, &mut field_referenced);
+                    }
+                }
+            }
+            for op in &catalog.operations {
+                let resp_ts = rust_type_to_ts(&op.response);
+                collect_referenced_models(&resp_ts, existing_names, &mut field_referenced);
+                for opt_ty in [&op.body, &op.path_params, &op.query, &op.headers]
+                    .into_iter()
+                    .flatten()
+                {
+                    let ts = rust_type_to_ts(opt_ty);
+                    collect_referenced_models(&ts, existing_names, &mut field_referenced);
                 }
             }
             let non_field: Vec<&ModelSchema> = candidates
@@ -355,7 +380,7 @@ pub(super) fn render_ws_client_section(
 
     out.push_str("const __PACTUM_WS_COMMANDS = {\n");
     for (entry, method_name) in surface.commands.iter().zip(ws_method_names.iter()) {
-        let method_key = format_ts_key(method_name);
+        let method_key = format_ts_obj_key(method_name);
         let wire_lit = json_literal(&entry.cmd.name);
         let has_input = !entry.cmd.fields.is_empty();
         let expects_reply = entry.cmd.reply.trim() != "()";

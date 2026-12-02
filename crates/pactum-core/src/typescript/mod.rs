@@ -127,6 +127,9 @@ pub fn render_typescript_client_with(
         if !existing_names.contains("FieldIssue") {
             available_imports.insert("FieldIssue");
         }
+        if !existing_names.contains("CivilDate") {
+            available_imports.insert("CivilDate");
+        }
         if let Some(ref synth) = ws_surface.synthetic_cmd_model {
             if !existing_names.contains(synth.name.as_str()) {
                 available_imports.insert(synth.name.as_str());

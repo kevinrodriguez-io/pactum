@@ -87,7 +87,8 @@ pub fn render_openapi_json(
             .path_params
             .as_deref()
             .and_then(|name| model_map.get(name).copied());
-        let (openapi_path, mut params) = openapi_path_and_params(&route.path, path_params_model);
+        let (openapi_path, mut params) =
+            openapi_path_and_params(&route.path, path_params_model, &model_map);
 
         if let Some(query_model) = op.query.as_deref().and_then(|n| model_map.get(n).copied()) {
             for f in expand_model_fields(query_model, &model_map) {
@@ -127,24 +128,33 @@ pub fn render_openapi_json(
                     "required": true,
                     "content": {
                         "application/json": {
-                            "schema": { "$ref": format!("#/components/schemas/{body_ty}") }
+                            "schema": type_to_base_schema(body_ty, "#/components/schemas/")
                         }
                     }
                 }),
             );
         }
         let mut responses = Map::new();
-        responses.insert(
-            status_code,
-            json!({
-                "description": op.response,
-                "content": {
-                    "application/json": {
-                        "schema": { "$ref": format!("#/components/schemas/{}", op.response) }
+        if op.response.trim() == "()" && status_code == "204" {
+            responses.insert(
+                status_code,
+                json!({
+                    "description": "No Content"
+                }),
+            );
+        } else {
+            responses.insert(
+                status_code,
+                json!({
+                    "description": op.response,
+                    "content": {
+                        "application/json": {
+                            "schema": type_to_base_schema(&op.response, "#/components/schemas/")
+                        }
                     }
-                }
-            }),
-        );
+                }),
+            );
+        }
         if op.body.is_some()
             || op.path_params.is_some()
             || op.query.is_some()
@@ -186,6 +196,8 @@ pub fn render_openapi_json(
         }
     }
 
+    ensure_builtin_ref_schemas(&paths, &mut schemas);
+
     let doc = json!({
         "openapi": "3.1.0",
         "info": {
@@ -210,7 +222,8 @@ pub fn render_agent_tools_json(catalog: &ContractCatalog) -> Result<String, Erro
 
     let mut tools = Vec::new();
     for cmd in &catalog.commands {
-        let input_schema = fields_object_schema(&cmd.fields, &cmd.invariants, "#/$defs/");
+        let mut input_schema = fields_object_schema(&cmd.fields, &cmd.invariants, "#/$defs/");
+        attach_defs_if_referenced(&mut input_schema, &defs);
         let mut tool = json!({
             "name": cmd.name,
             "kind": "command",
@@ -221,7 +234,8 @@ pub fn render_agent_tools_json(catalog: &ContractCatalog) -> Result<String, Erro
         tools.push(tool);
     }
     for op in &catalog.operations {
-        let input_schema = operation_input_schema(op, &model_map, &defs);
+        let mut input_schema = operation_input_schema(op, &model_map, &defs);
+        attach_defs_if_referenced(&mut input_schema, &defs);
         let mut tool = Map::new();
         tool.insert("name".to_string(), json!(op.name));
         tool.insert("kind".to_string(), json!("operation"));
@@ -242,12 +256,45 @@ pub fn render_agent_tools_json(catalog: &ContractCatalog) -> Result<String, Erro
     })
 }
 
+fn value_contains_ref(v: &Value) -> bool {
+    match v {
+        Value::Object(map) => {
+            map.contains_key("$ref") || map.values().any(value_contains_ref)
+        }
+        Value::Array(arr) => arr.iter().any(value_contains_ref),
+        _ => false,
+    }
+}
+
+fn value_contains_ref_target(v: &Value, suffix: &str) -> bool {
+    match v {
+        Value::Object(map) => {
+            map.get("$ref")
+                .and_then(Value::as_str)
+                .is_some_and(|r| r.ends_with(suffix))
+                || map.values().any(|child| value_contains_ref_target(child, suffix))
+        }
+        Value::Array(arr) => arr.iter().any(|child| value_contains_ref_target(child, suffix)),
+        _ => false,
+    }
+}
+
+fn attach_defs_if_referenced(input_schema: &mut Value, defs: &Map<String, Value>) {
+    if defs.is_empty() || !value_contains_ref(input_schema) {
+        return;
+    }
+    if let Value::Object(ref mut map) = input_schema {
+        map.entry("$defs".to_string())
+            .or_insert_with(|| Value::Object(defs.clone()));
+    }
+}
+
 fn param_json(f: &FieldSchema, location: &str, ref_prefix: &str) -> Value {
     let mut param = json!({
         "name": f.name,
         "in": location,
         "required": !f.optional,
-        "schema": field_to_schema(f, ref_prefix),
+        "schema": field_to_non_null_schema(f, ref_prefix),
     });
     if let Value::Object(map) = &mut param {
         if let Some(d) = f.doc.as_deref() {
@@ -304,7 +351,6 @@ fn expand_model_fields_inner(
                         inherited_optional || f.optional,
                         visited,
                     ));
-                    visited.remove(&target.name);
                 }
             }
             continue;
@@ -316,8 +362,36 @@ fn expand_model_fields_inner(
     out
 }
 
-fn find_field_schema<'a>(model: Option<&'a ModelSchema>, name: &str) -> Option<&'a FieldSchema> {
-    model.and_then(|m| m.fields.iter().find(|f| f.name == name))
+fn normalize_param_ident(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        if ch != '_' && ch != '-' {
+            out.extend(ch.to_lowercase());
+        }
+    }
+    out
+}
+
+fn find_path_param_field(
+    model: Option<&ModelSchema>,
+    model_map: &BTreeMap<&str, &ModelSchema>,
+    name: &str,
+) -> Option<FieldSchema> {
+    let m = model?;
+    let expanded = expand_model_fields(m, model_map);
+    if let Some(exact) = expanded.iter().find(|f| f.name == name) {
+        return Some(exact.clone());
+    }
+    let target = normalize_param_ident(name);
+    let mut matches = expanded
+        .into_iter()
+        .filter(|f| normalize_param_ident(&f.name) == target);
+    let first = matches.next()?;
+    if matches.next().is_none() {
+        Some(first)
+    } else {
+        None
+    }
 }
 
 fn operation_input_schema(
@@ -350,7 +424,16 @@ fn operation_input_schema(
         } else if let Some(def) = defs.get(body) {
             def.clone()
         } else {
-            json!({ "type": "object" })
+            let inner = type_to_base_schema(body, "#/$defs/");
+            if has_extra_inputs {
+                json!({
+                    "type": "object",
+                    "properties": { "body": inner },
+                    "required": ["body"],
+                })
+            } else {
+                inner
+            }
         }
     } else {
         json!({ "type": "object", "properties": {}, "required": [] })
@@ -374,12 +457,13 @@ fn operation_input_schema(
                         if prop_map.contains_key(p.as_str()) {
                             continue;
                         }
-                        let mut schema_val =
-                            if let Some(f) = find_field_schema(path_params_model, p) {
-                                field_to_schema(f, "#/$defs/")
-                            } else {
-                                json!({ "type": "string" })
-                            };
+                        let mut schema_val = if let Some(f) =
+                            find_path_param_field(path_params_model, model_map, p)
+                        {
+                            field_to_non_null_schema(&f, "#/$defs/")
+                        } else {
+                            json!({ "type": "string" })
+                        };
                         if let Value::Object(ref mut schema) = schema_val {
                             schema.insert("x-pactum-in".to_string(), json!("path"));
                             if *is_wildcard {
@@ -453,11 +537,12 @@ fn operation_input_schema(
 fn openapi_path_and_params(
     raw_path: &str,
     path_params_model: Option<&ModelSchema>,
+    model_map: &BTreeMap<&str, &ModelSchema>,
 ) -> (String, Vec<Value>) {
     let build_param = |name: &str, is_wildcard: bool| -> Value {
-        let field = find_field_schema(path_params_model, name);
-        let schema = match field {
-            Some(f) => field_to_schema(f, "#/components/schemas/"),
+        let field = find_path_param_field(path_params_model, model_map, name);
+        let schema = match &field {
+            Some(f) => field_to_non_null_schema(f, "#/components/schemas/"),
             None => json!({ "type": "string" }),
         };
         let mut obj = json!({
@@ -467,7 +552,7 @@ fn openapi_path_and_params(
             "schema": schema,
         });
         if let Value::Object(ref mut m) = obj {
-            if let Some(f) = field {
+            if let Some(ref f) = field {
                 if let Some(d) = f.doc.as_deref() {
                     m.insert("description".to_string(), json!(d));
                 }
@@ -534,11 +619,51 @@ fn extract_path_params(path: &str) -> Vec<(String, bool)> {
     out
 }
 
+fn ensure_builtin_ref_schemas(extra_root: &Map<String, Value>, defs: &mut Map<String, Value>) {
+    let root_val = Value::Object(extra_root.clone());
+    let defs_snapshot = Value::Object(defs.clone());
+    if !defs.contains_key("FieldIssue")
+        && (value_contains_ref_target(&defs_snapshot, "/FieldIssue")
+            || value_contains_ref_target(&root_val, "/FieldIssue"))
+    {
+        defs.insert(
+            "FieldIssue".to_string(),
+            json!({
+                "type": "object",
+                "required": ["field", "code", "reason"],
+                "properties": {
+                    "field": { "type": "string" },
+                    "code": { "type": "string" },
+                    "reason": { "type": "string" }
+                }
+            }),
+        );
+    }
+    if !defs.contains_key("CivilDate")
+        && (value_contains_ref_target(&defs_snapshot, "/CivilDate")
+            || value_contains_ref_target(&root_val, "/CivilDate"))
+    {
+        defs.insert(
+            "CivilDate".to_string(),
+            json!({
+                "type": "object",
+                "required": ["year", "month", "day"],
+                "properties": {
+                    "year": { "type": "integer" },
+                    "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+                    "day": { "type": "integer", "minimum": 1, "maximum": 31 }
+                }
+            }),
+        );
+    }
+}
+
 fn build_defs(catalog: &ContractCatalog, ref_prefix: &str) -> Map<String, Value> {
     let mut defs = Map::new();
     for model in &catalog.models {
         defs.insert(model.name.clone(), model_to_schema(model, ref_prefix));
     }
+    ensure_builtin_ref_schemas(&Map::new(), &mut defs);
     defs
 }
 
@@ -566,14 +691,7 @@ fn model_to_schema_inner(model: &ModelSchema, ref_prefix: &str) -> Value {
             let mut value = model
                 .fields
                 .first()
-                .map(|f| {
-                    let inner = field_to_schema(f, ref_prefix);
-                    if strip_generic(&f.type_name, OPTION_NAMES).is_some() {
-                        json!({ "anyOf": [inner, { "type": "null" }] })
-                    } else {
-                        inner
-                    }
-                })
+                .map(|f| field_to_schema(f, ref_prefix))
                 .unwrap_or_else(|| json!({}));
             let constraints = constraint_values(&model.invariants);
             if !constraints.is_empty() {
@@ -632,7 +750,7 @@ fn model_to_schema_inner(model: &ModelSchema, ref_prefix: &str) -> Value {
         }
         ModelKind::Enum => {
             if model.variants.is_empty() {
-                return json!({ "type": "object" });
+                return json!({ "not": {} });
             }
             let variants: Vec<Value> = model
                 .variants
@@ -770,7 +888,7 @@ fn fields_object_schema(
     let mut flattened: Vec<Value> = Vec::new();
     for f in fields {
         if f.flatten {
-            let schema = field_to_schema(f, ref_prefix);
+            let schema = field_to_non_null_schema(f, ref_prefix);
             if f.optional {
                 flattened.push(json!({ "anyOf": [schema, { "type": "object" }] }));
             } else {
@@ -850,7 +968,7 @@ fn merge_existing_keys(target: &mut Map<String, Value>, existing: &Map<String, V
     }
 }
 
-fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
+fn field_to_unannotated_non_null_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
     let inner_ty = unwrap_option(&field.type_name);
     let mut schema = type_to_base_schema(inner_ty, ref_prefix);
 
@@ -858,7 +976,6 @@ fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
         if let Value::Object(ref mut map) = schema {
             let item_schema = field_to_schema(items, ref_prefix);
             if let Value::Object(mut item_map) = item_schema {
-                // Keep outer item type from Vec<Inner> if item type_name was generic "item"
                 if items.type_name == "item" {
                     if let Some(existing) = map.get("items").and_then(|v| v.as_object()) {
                         merge_existing_keys(&mut item_map, existing);
@@ -897,24 +1014,49 @@ fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
         for inv in &field.invariants {
             apply_invariant(map, inv, &mut patterns, &mut rules_meta);
         }
-        if patterns.len() == 1 {
-            map.insert("pattern".to_string(), json!(patterns[0]));
-        } else if patterns.len() > 1 {
-            let all_of: Vec<Value> = patterns.into_iter().map(|p| json!({ "pattern": p })).collect();
-            match map.get_mut("allOf") {
-                Some(Value::Array(existing)) => existing.extend(all_of),
-                _ => {
-                    map.insert("allOf".to_string(), Value::Array(all_of));
-                }
-            }
-        }
+        attach_patterns(map, patterns);
         if !rules_meta.is_empty() {
             map.insert("x-pactum-rules".to_string(), Value::Array(rules_meta));
         }
     }
 
+    schema
+}
+
+fn field_to_non_null_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
+    let mut schema = field_to_unannotated_non_null_schema(field, ref_prefix);
     annotate(&mut schema, field.doc.as_deref(), field.deprecated);
     schema
+}
+
+fn field_to_schema(field: &FieldSchema, ref_prefix: &str) -> Value {
+    let inner = field_to_unannotated_non_null_schema(field, ref_prefix);
+    let mut schema = if strip_generic(&field.type_name, OPTION_NAMES).is_some()
+        && inner.get("type") != Some(&Value::String("null".to_string()))
+    {
+        json!({ "anyOf": [inner, { "type": "null" }] })
+    } else {
+        inner
+    };
+    annotate(&mut schema, field.doc.as_deref(), field.deprecated);
+    schema
+}
+
+fn attach_patterns(map: &mut Map<String, Value>, patterns: Vec<String>) {
+    if patterns.len() == 1 {
+        map.insert("pattern".to_string(), json!(patterns[0]));
+    } else if patterns.len() > 1 {
+        let all_of: Vec<Value> = patterns
+            .into_iter()
+            .map(|p| json!({ "pattern": p }))
+            .collect();
+        match map.get_mut("allOf") {
+            Some(Value::Array(existing)) => existing.extend(all_of),
+            _ => {
+                map.insert("allOf".to_string(), Value::Array(all_of));
+            }
+        }
+    }
 }
 
 fn apply_invariant(
@@ -1044,29 +1186,41 @@ fn apply_invariant(
         }
         "any" => {
             if let Ok(branches) = serde_json::from_str::<Vec<Vec<MiniInv>>>(&inv.detail) {
-                let any_of: Vec<Value> = branches
-                    .into_iter()
-                    .map(|branch| {
-                        let mut b_map = Map::new();
-                        let mut b_patterns = Vec::new();
-                        let mut b_rules = Vec::new();
-                        for mi in branch {
-                            let spec = InvariantSpec {
-                                code: mi.code,
-                                field: None,
-                                kind: mi.kind,
-                                detail: mi.detail,
-                                scope: None,
-                            };
-                            apply_invariant(&mut b_map, &spec, &mut b_patterns, &mut b_rules);
-                        }
-                        if b_patterns.len() == 1 {
-                            b_map.insert("pattern".to_string(), json!(b_patterns[0]));
-                        }
-                        Value::Object(b_map)
-                    })
-                    .collect();
-                insert_any_of(map, Value::Array(any_of));
+                let mut any_of = Vec::with_capacity(branches.len());
+                let mut has_unexpressible_branch = false;
+                for branch in branches {
+                    let mut b_map = Map::new();
+                    let mut b_patterns = Vec::new();
+                    let mut b_rules = Vec::new();
+                    for mi in branch {
+                        let spec = InvariantSpec {
+                            code: mi.code,
+                            field: None,
+                            kind: mi.kind,
+                            detail: mi.detail,
+                            scope: None,
+                        };
+                        apply_invariant(&mut b_map, &spec, &mut b_patterns, &mut b_rules);
+                    }
+                    attach_patterns(&mut b_map, b_patterns);
+                    if b_map.is_empty() {
+                        has_unexpressible_branch = true;
+                        break;
+                    }
+                    if !b_rules.is_empty() {
+                        b_map.insert("x-pactum-rules".to_string(), Value::Array(b_rules));
+                    }
+                    any_of.push(Value::Object(b_map));
+                }
+                if has_unexpressible_branch || any_of.is_empty() {
+                    rules_meta.push(json!({
+                        "code": inv.code,
+                        "kind": inv.kind,
+                        "detail": inv.detail,
+                    }));
+                } else {
+                    insert_any_of(map, Value::Array(any_of));
+                }
             }
         }
         "not" => {
@@ -1084,10 +1238,16 @@ fn apply_invariant(
                     };
                     apply_invariant(&mut n_map, &spec, &mut n_patterns, &mut n_rules);
                 }
-                if n_patterns.len() == 1 {
-                    n_map.insert("pattern".to_string(), json!(n_patterns[0]));
+                attach_patterns(&mut n_map, n_patterns);
+                if n_map.is_empty() || !n_rules.is_empty() {
+                    rules_meta.push(json!({
+                        "code": inv.code,
+                        "kind": inv.kind,
+                        "detail": inv.detail,
+                    }));
+                } else {
+                    map.insert("not".to_string(), Value::Object(n_map));
                 }
-                map.insert("not".to_string(), Value::Object(n_map));
             }
         }
         "rule"
@@ -1096,16 +1256,6 @@ fn apply_invariant(
         | "timestamp_before_now"
         | "async_check"
         | "async_rule" => {
-            let mut m = Map::new();
-            m.insert("code".to_string(), json!(inv.code));
-            m.insert("kind".to_string(), json!(inv.kind));
-            m.insert("detail".to_string(), json!(inv.detail));
-            if let Some(scope) = &inv.scope {
-                m.insert("scope".to_string(), json!(scope));
-            }
-            rules_meta.push(Value::Object(m));
-        }
-        _ if inv.scope.is_some() => {
             let mut m = Map::new();
             m.insert("code".to_string(), json!(inv.code));
             m.insert("kind".to_string(), json!(inv.kind));
@@ -1171,6 +1321,7 @@ const BOX_NAMES: &[&str] = &[
     "std::rc::Rc",
     "alloc::rc::Rc",
 ];
+const COW_NAMES: &[&str] = &["Cow", "std::borrow::Cow", "alloc::borrow::Cow"];
 const VEC_NAMES: &[&str] = &[
     "Vec",
     "std::vec::Vec",
@@ -1203,13 +1354,40 @@ fn unwrap_option(ty: &str) -> &str {
 }
 
 fn type_to_base_schema(ty: &str, ref_prefix: &str) -> Value {
+    let ty = ty.trim().trim_start_matches("::");
     match ty {
-        "String" | "str" => json!({ "type": "string" }),
+        "()" => json!({ "type": "null" }),
+        "char" => json!({ "type": "string", "minLength": 1, "maxLength": 1 }),
+        "String" | "str" | "&str" | "std::string::String" | "alloc::string::String" => {
+            json!({ "type": "string" })
+        }
         "bool" => json!({ "type": "boolean" }),
         "f32" | "f64" => json!({ "type": "number" }),
         "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64"
         | "u128" | "usize" => json!({ "type": "integer" }),
-        "item" | "value" => json!({}),
+        "NonZeroU8" | "NonZeroU16" | "NonZeroU32" | "NonZeroU64" | "NonZeroU128"
+        | "NonZeroUsize" | "std::num::NonZeroU8" | "std::num::NonZeroU16"
+        | "std::num::NonZeroU32" | "std::num::NonZeroU64" | "std::num::NonZeroU128"
+        | "std::num::NonZeroUsize" | "core::num::NonZeroU8" | "core::num::NonZeroU16"
+        | "core::num::NonZeroU32" | "core::num::NonZeroU64" | "core::num::NonZeroU128"
+        | "core::num::NonZeroUsize" => json!({ "type": "integer", "minimum": 1 }),
+        "NonZeroI8" | "NonZeroI16" | "NonZeroI32" | "NonZeroI64" | "NonZeroI128"
+        | "NonZeroIsize" | "std::num::NonZeroI8" | "std::num::NonZeroI16"
+        | "std::num::NonZeroI32" | "std::num::NonZeroI64" | "std::num::NonZeroI128"
+        | "std::num::NonZeroIsize" | "core::num::NonZeroI8" | "core::num::NonZeroI16"
+        | "core::num::NonZeroI32" | "core::num::NonZeroI64" | "core::num::NonZeroI128"
+        | "core::num::NonZeroIsize" => json!({ "type": "integer", "not": { "const": 0 } }),
+        "Ipv4Addr" | "std::net::Ipv4Addr" | "core::net::Ipv4Addr" => {
+            json!({ "type": "string", "format": "ipv4" })
+        }
+        "Ipv6Addr" | "std::net::Ipv6Addr" | "core::net::Ipv6Addr" => {
+            json!({ "type": "string", "format": "ipv6" })
+        }
+        "IpAddr" | "std::net::IpAddr" | "core::net::IpAddr" => json!({
+            "type": "string",
+            "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }]
+        }),
+        "item" | "value" | "Value" | "serde_json::Value" => json!({}),
         _ => {
             if let Some(inner) = strip_generic(ty, OPTION_NAMES) {
                 return json!({
@@ -1219,18 +1397,36 @@ fn type_to_base_schema(ty: &str, ref_prefix: &str) -> Value {
             if let Some(inner) = strip_generic(ty, BOX_NAMES) {
                 return type_to_base_schema(inner, ref_prefix);
             }
+            if let Some(inner) = strip_generic(ty, COW_NAMES) {
+                if let Some(val_ty) = split_top_level_comma(inner)
+                    .into_iter()
+                    .rfind(|p| !p.is_empty() && !p.starts_with('\''))
+                {
+                    return type_to_base_schema(val_ty, ref_prefix);
+                }
+            }
             if let Some(inner) = strip_generic(ty, VEC_NAMES) {
-                return json!({
-                    "type": "array",
-                    "items": type_to_base_schema(inner, ref_prefix)
-                });
+                if let Some(elem_ty) = split_top_level_comma(inner)
+                    .into_iter()
+                    .find(|p| !p.is_empty())
+                {
+                    return json!({
+                        "type": "array",
+                        "items": type_to_base_schema(elem_ty, ref_prefix)
+                    });
+                }
             }
             if let Some(inner) = strip_generic(ty, SET_NAMES) {
-                return json!({
-                    "type": "array",
-                    "uniqueItems": true,
-                    "items": type_to_base_schema(inner, ref_prefix)
-                });
+                if let Some(elem_ty) = split_top_level_comma(inner)
+                    .into_iter()
+                    .find(|p| !p.is_empty())
+                {
+                    return json!({
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": type_to_base_schema(elem_ty, ref_prefix)
+                    });
+                }
             }
             if let Some(inner) = strip_generic(ty, MAP_NAMES) {
                 let parts = split_top_level_comma(inner);
@@ -1240,6 +1436,47 @@ fn type_to_base_schema(ty: &str, ref_prefix: &str) -> Value {
                         "additionalProperties": type_to_base_schema(parts[1], ref_prefix)
                     });
                 }
+            }
+            if let Some(inner) = ty.strip_prefix("&[").and_then(|s| s.strip_suffix(']')) {
+                return json!({
+                    "type": "array",
+                    "items": type_to_base_schema(inner, ref_prefix)
+                });
+            }
+            if ty.starts_with('[') && ty.ends_with(']') {
+                let inner = ty[1..ty.len() - 1].trim();
+                if let Some((elem_raw, len_raw)) = inner.rsplit_once(';') {
+                    if let Ok(len) = len_raw.trim().parse::<usize>() {
+                        return json!({
+                            "type": "array",
+                            "items": type_to_base_schema(elem_raw.trim(), ref_prefix),
+                            "minItems": len,
+                            "maxItems": len,
+                        });
+                    }
+                }
+                return json!({
+                    "type": "array",
+                    "items": type_to_base_schema(inner, ref_prefix)
+                });
+            }
+            if ty.starts_with('(') && ty.ends_with(')') {
+                let inner = ty[1..ty.len() - 1].trim();
+                if inner.is_empty() {
+                    return json!({ "type": "null" });
+                }
+                let items: Vec<Value> = split_top_level_comma(inner)
+                    .into_iter()
+                    .filter(|p| !p.is_empty())
+                    .map(|p| type_to_base_schema(p, ref_prefix))
+                    .collect();
+                let count = items.len();
+                return json!({
+                    "type": "array",
+                    "prefixItems": items,
+                    "minItems": count,
+                    "maxItems": count,
+                });
             }
             let short = ty.rsplit("::").next().unwrap_or(ty);
             json!({ "$ref": format!("{ref_prefix}{short}") })
@@ -1259,7 +1496,14 @@ fn parse_kv_usize(detail: &str, key: &str) -> Option<usize> {
 }
 
 fn escape_char_class(spec: &str) -> String {
-    spec.replace('\\', "\\\\").replace(']', "\\]")
+    let mut out = String::with_capacity(spec.len());
+    for ch in spec.chars() {
+        if matches!(ch, '\\' | ']' | '-' | '^') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 fn regex_escape(s: &str) -> String {

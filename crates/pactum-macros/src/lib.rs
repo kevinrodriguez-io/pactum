@@ -2,7 +2,8 @@
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_macro_input, DeriveInput, Item, ItemFn};
+use syn::ext::IdentExt;
+use syn::{parse_macro_input, DeriveInput, Error, Item, ItemFn};
 
 mod contract;
 mod export;
@@ -84,37 +85,40 @@ pub fn export(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 /// Expose `<snake>_schema() -> pactum::ModelSchema` for any `DescribeModel` type.
 #[proc_macro_attribute]
-pub fn describe(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    let item = parse_macro_input!(item as Item);
-    let ident = match &item {
-        Item::Struct(s) => Some(&s.ident),
-        Item::Enum(e) => Some(&e.ident),
-        _ => None,
-    };
-    if let Some(name) = ident {
-        let snake = heck::ToSnakeCase::to_snake_case(name.to_string().as_str());
-        let schema_fn = format_ident!("{snake}_schema");
-        quote! {
-            #item
-
-            pub fn #schema_fn() -> ::pactum::ModelSchema {
-                <#name as ::pactum::DescribeModel>::model_schema()
-            }
-        }
-        .into()
-    } else {
-        quote! { #item }.into()
+pub fn describe(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let attr2: proc_macro2::TokenStream = attr.into();
+    if !attr2.is_empty() {
+        return Error::new_spanned(attr2, "#[describe] does not accept arguments")
+            .to_compile_error()
+            .into();
     }
+    let item = parse_macro_input!(item as Item);
+    let (vis, name) = match &item {
+        Item::Struct(s) => (&s.vis, &s.ident),
+        Item::Enum(e) => (&e.vis, &e.ident),
+        other => {
+            return Error::new_spanned(other, "#[describe] only supports structs and enums")
+                .to_compile_error()
+                .into();
+        }
+    };
+    let snake = heck::ToSnakeCase::to_snake_case(name.unraw().to_string().as_str());
+    let schema_fn = format_ident!("{snake}_schema");
+    quote! {
+        #item
+
+        #vis fn #schema_fn() -> ::pactum::ModelSchema {
+            <#name as ::pactum::DescribeModel>::model_schema()
+        }
+    }
+    .into()
 }
 
 /// Alias kept for derive-style docs; prefer `#[pactum::export]`.
 #[proc_macro_derive(PactumExport)]
 pub fn derive_pactum_export(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    match export::expand_derive(input) {
-        Ok(tokens) => tokens.into(),
-        Err(err) => err.to_compile_error().into(),
-    }
+    export::expand_derive(&input).into()
 }
 
 /// Declare a contract registry (`contract_catalog`, `contract_idl_json`, `contract_json_schema`, `contract_openapi_json`, etc.).

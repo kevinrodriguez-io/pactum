@@ -1,5 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
+use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::{
     parse2, spanned::Spanned, Attribute, Error, Expr, Fields, Ident, Lit, Meta, Path, Result, Type,
@@ -13,10 +14,48 @@ use super::{
 };
 
 pub(crate) fn attr_path_is(attr: &Attribute, name: &str) -> bool {
-    attr.path()
-        .segments
-        .last()
-        .is_some_and(|seg| seg.ident == name)
+    let segs = &attr.path().segments;
+    match segs.len() {
+        1 => segs[0].ident == name,
+        2 => (segs[0].ident == "pactum" || segs[0].ident == "pactum_annotations") && segs[1].ident == name,
+        _ => false,
+    }
+}
+
+pub(crate) fn reject_misplaced_field_attrs(attrs: &[Attribute], target: &str) -> Result<()> {
+    for attr in attrs {
+        if attr_path_is(attr, "norm") {
+            return Err(Error::new_spanned(
+                attr,
+                format!("#[norm(...)] is only supported on fields, not on a {target}"),
+            ));
+        }
+        if attr_path_is(attr, "check") {
+            return Err(Error::new_spanned(
+                attr,
+                format!("#[check(...)] is only supported on fields, not on a {target}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn reject_misplaced_item_attrs(attrs: &[Attribute]) -> Result<()> {
+    for attr in attrs {
+        if attr_path_is(attr, "constraint") {
+            return Err(Error::new_spanned(
+                attr,
+                "#[constraint(...)] is only supported on structs, enums, or enum variants, not on fields",
+            ));
+        }
+        if attr_path_is(attr, "reply") {
+            return Err(Error::new_spanned(
+                attr,
+                "#[reply(...)] is only supported on enum variants, not on fields",
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn parse_metas(
@@ -77,7 +116,7 @@ pub(crate) fn parse_pactum_container_opts(attrs: &[Attribute]) -> Result<PactumC
                         "crate" => {
                             if input.peek(syn::LitStr) {
                                 let s: syn::LitStr = input.parse()?;
-                                out.crate_path = Some(syn::parse_str::<Path>(&s.value())?);
+                                out.crate_path = Some(s.parse::<Path>()?);
                             } else {
                                 out.crate_path = Some(input.parse::<Path>()?);
                             }
@@ -187,10 +226,10 @@ pub(crate) fn extract_doc(attrs: &[Attribute]) -> Option<String> {
             }
         }
     }
-    while lines.first().is_some_and(|l| l.is_empty()) {
+    while lines.first().is_some_and(String::is_empty) {
         lines.remove(0);
     }
-    while lines.last().is_some_and(|l| l.is_empty()) {
+    while lines.last().is_some_and(String::is_empty) {
         lines.pop();
     }
     if lines.is_empty() {
@@ -240,34 +279,79 @@ fn lit_str(expr: &Expr) -> Option<String> {
     }
 }
 
-fn lit_int(expr: &Expr) -> Option<i64> {
+fn parse_i64_expr(expr: &Expr) -> Result<i64> {
     match expr {
         Expr::Lit(syn::ExprLit {
             lit: Lit::Int(i), ..
-        }) => i.base10_parse().ok(),
+        }) => i
+            .base10_parse::<i64>()
+            .map_err(|_| Error::new_spanned(expr, "integer literal out of i64 range")),
         Expr::Unary(syn::ExprUnary {
             op: syn::UnOp::Neg(_),
-            expr,
+            expr: inner,
             ..
-        }) => lit_int(expr).map(|v| -v),
-        _ => None,
+        }) => {
+            if let Expr::Lit(syn::ExprLit {
+                lit: Lit::Int(i), ..
+            }) = &**inner
+            {
+                let v = i
+                    .base10_parse::<i128>()
+                    .map_err(|_| Error::new_spanned(expr, "integer literal out of i64 range"))?;
+                return i64::try_from(-v)
+                    .map_err(|_| Error::new_spanned(expr, "integer literal out of i64 range"));
+            }
+            Err(Error::new_spanned(expr, "expected integer literal"))
+        }
+        _ => Err(Error::new_spanned(expr, "expected integer literal")),
     }
 }
 
-fn lit_float(expr: &Expr) -> Option<f64> {
+fn parse_usize_expr(expr: &Expr) -> Result<usize> {
+    match expr {
+        Expr::Lit(syn::ExprLit {
+            lit: Lit::Int(i), ..
+        }) => i
+            .base10_parse::<usize>()
+            .map_err(|_| Error::new_spanned(expr, "expected non-negative integer literal")),
+        _ => Err(Error::new_spanned(
+            expr,
+            "expected non-negative integer literal",
+        )),
+    }
+}
+
+fn parse_f64_expr(expr: &Expr) -> Result<f64> {
     match expr {
         Expr::Lit(syn::ExprLit {
             lit: Lit::Float(f), ..
-        }) => f.base10_parse().ok(),
+        }) => {
+            let v: f64 = f
+                .base10_parse()
+                .map_err(|_| Error::new_spanned(expr, "invalid float literal"))?;
+            if !v.is_finite() {
+                return Err(Error::new_spanned(expr, "numeric bound must be finite"));
+            }
+            Ok(v)
+        }
         Expr::Lit(syn::ExprLit {
             lit: Lit::Int(i), ..
-        }) => i.base10_parse::<i64>().ok().map(|v| v as f64),
+        }) => {
+            let v: f64 = i
+                .base10_digits()
+                .parse::<f64>()
+                .map_err(|_| Error::new_spanned(expr, "invalid numeric literal"))?;
+            if !v.is_finite() {
+                return Err(Error::new_spanned(expr, "numeric bound must be finite"));
+            }
+            Ok(v)
+        }
         Expr::Unary(syn::ExprUnary {
             op: syn::UnOp::Neg(_),
-            expr,
+            expr: inner,
             ..
-        }) => lit_float(expr).map(|v| -v),
-        _ => None,
+        }) => Ok(-parse_f64_expr(inner)?),
+        _ => Err(Error::new_spanned(expr, "expected numeric literal")),
     }
 }
 
@@ -291,7 +375,7 @@ pub(crate) fn field_ident(index: usize, ident: Option<&Ident>) -> Ident {
 pub(crate) fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
     let mut out = SerdeAttrs::default();
     for attr in attrs {
-        if !attr_path_is(attr, "serde") {
+        if !attr.path().is_ident("serde") {
             continue;
         }
         let Ok(metas) = attr.parse_args_with(
@@ -312,6 +396,12 @@ pub(crate) fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
                                 out.rename_all = rule;
                             }
                         }
+                    } else if nv.path.is_ident("rename_all_fields") {
+                        if let Some(s) = lit_str(&nv.value) {
+                            if let Some(rule) = RenameRule::from_str(&s) {
+                                out.rename_all_fields = Some(rule);
+                            }
+                        }
                     } else if nv.path.is_ident("tag") {
                         if let Some(s) = lit_str(&nv.value) {
                             out.tag = Some(s);
@@ -326,8 +416,34 @@ pub(crate) fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
                         out.default = true;
                     }
                 }
+                Meta::List(list) if list.path.is_ident("rename") => {
+                    if let Ok(inner) = parse_metas(list.tokens) {
+                        for m in inner {
+                            if let Meta::NameValue(nv) = m {
+                                if nv.path.is_ident("serialize") || nv.path.is_ident("deserialize")
+                                {
+                                    if let Some(s) = lit_str(&nv.value) {
+                                        out.rename.get_or_insert(s);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Meta::Path(path) if path.is_ident("untagged") => {
                     out.untagged = true;
+                }
+                Meta::Path(path) if path.is_ident("transparent") => {
+                    out.transparent = true;
+                }
+                Meta::Path(path) if path.is_ident("skip") => {
+                    out.skip = true;
+                }
+                Meta::Path(path) if path.is_ident("skip_serializing") => {
+                    out.skip_serializing = true;
+                }
+                Meta::Path(path) if path.is_ident("skip_deserializing") => {
+                    out.skip_deserializing = true;
                 }
                 Meta::Path(path) if path.is_ident("default") => {
                     out.default = true;
@@ -339,17 +455,28 @@ pub(crate) fn parse_serde_attrs(attrs: &[Attribute]) -> SerdeAttrs {
             }
         }
     }
+    if out.skip_serializing && out.skip_deserializing {
+        out.skip = true;
+    }
     out
 }
 
-pub(crate) fn collect_fields(fields: &Fields, container_rename: RenameRule) -> Result<Vec<FieldInfo>> {
+pub(crate) fn collect_fields(
+    fields: &Fields,
+    container_rename: RenameRule,
+    container_default: bool,
+) -> Result<Vec<FieldInfo>> {
     match fields {
         Fields::Named(named) => named
             .named
             .iter()
             .map(|f| {
+                reject_misplaced_item_attrs(&f.attrs)?;
                 let ident = f.ident.clone();
-                let rust_name = ident.as_ref().map(|i| i.to_string()).unwrap_or_default();
+                let rust_name = ident
+                    .as_ref()
+                    .map(|i| i.unraw().to_string())
+                    .unwrap_or_default();
                 let f_serde = parse_serde_attrs(&f.attrs);
                 let wire_name = f_serde
                     .rename
@@ -360,8 +487,9 @@ pub(crate) fn collect_fields(fields: &Fields, container_rename: RenameRule) -> R
                     tuple_index: None,
                     wire_name,
                     ty: f.ty.clone(),
-                    skip_serializing_if: f_serde.skip_serializing_if,
-                    has_default: f_serde.default,
+                    skipped: f_serde.skip,
+                    skip_serializing_if: f_serde.skip_serializing_if || f_serde.skip_serializing,
+                    has_default: f_serde.default || container_default || f_serde.skip_deserializing,
                     flatten: f_serde.flatten,
                     doc: extract_doc(&f.attrs),
                     deprecated: pactum_deprecated || is_deprecated(&f.attrs),
@@ -374,6 +502,7 @@ pub(crate) fn collect_fields(fields: &Fields, container_rename: RenameRule) -> R
         Fields::Unit => Ok(Vec::new()),
         Fields::Unnamed(u) if u.unnamed.len() == 1 => {
             let f = &u.unnamed[0];
+            reject_misplaced_item_attrs(&f.attrs)?;
             let f_serde = parse_serde_attrs(&f.attrs);
             let (ts_type, pactum_deprecated) = parse_pactum_field_opts(&f.attrs)?;
             Ok(vec![FieldInfo {
@@ -381,8 +510,9 @@ pub(crate) fn collect_fields(fields: &Fields, container_rename: RenameRule) -> R
                 tuple_index: Some(0),
                 wire_name: String::new(),
                 ty: f.ty.clone(),
-                skip_serializing_if: f_serde.skip_serializing_if,
-                has_default: f_serde.default,
+                skipped: f_serde.skip,
+                skip_serializing_if: f_serde.skip_serializing_if || f_serde.skip_serializing,
+                has_default: f_serde.default || container_default || f_serde.skip_deserializing,
                 flatten: false,
                 doc: extract_doc(&f.attrs),
                 deprecated: pactum_deprecated || is_deprecated(&f.attrs),
@@ -404,14 +534,17 @@ pub(crate) fn collect_unnamed_fields(fields: &syn::FieldsUnnamed) -> Result<Vec<
         .iter()
         .enumerate()
         .map(|(i, f)| {
+            reject_misplaced_item_attrs(&f.attrs)?;
+            let f_serde = parse_serde_attrs(&f.attrs);
             let (ts_type, pactum_deprecated) = parse_pactum_field_opts(&f.attrs)?;
             Ok(FieldInfo {
                 ident: None,
                 tuple_index: None,
                 wire_name: format!("field_{i}"),
                 ty: f.ty.clone(),
-                skip_serializing_if: false,
-                has_default: false,
+                skipped: f_serde.skip,
+                skip_serializing_if: f_serde.skip_serializing_if || f_serde.skip_serializing,
+                has_default: f_serde.default || f_serde.skip_deserializing,
                 flatten: false,
                 doc: extract_doc(&f.attrs),
                 deprecated: pactum_deprecated || is_deprecated(&f.attrs),
@@ -446,22 +579,21 @@ pub(crate) fn parse_one_norm(item: Meta) -> Result<Norm> {
         Meta::Path(path) if path.is_ident("uppercase") => Ok(Norm::Uppercase),
         Meta::Path(path) if path.is_ident("strip_whitespace") => Ok(Norm::StripWhitespace),
         Meta::List(list) if list.path.is_ident("clamp") => {
-            let args = parse_metas(list.tokens.clone())?;
-            let mut min = None;
-            let mut max = None;
-            for arg in args {
-                if let Meta::NameValue(nv) = arg {
-                    if nv.path.is_ident("min") {
-                        min = lit_float(&nv.value);
-                    } else if nv.path.is_ident("max") {
-                        max = lit_float(&nv.value);
-                    }
-                }
+            let args = parse_nv_list(&list.tokens)?;
+            args.ensure_allowed(&["min", "max"], &[], "clamp(...)")?;
+            let min = args
+                .float("min")?
+                .ok_or_else(|| Error::new(list.span(), "clamp(...) requires `min = ...`"))?;
+            let max = args
+                .float("max")?
+                .ok_or_else(|| Error::new(list.span(), "clamp(...) requires `max = ...`"))?;
+            if min > max {
+                return Err(Error::new(
+                    list.span(),
+                    "clamp(...) requires `min <= max`",
+                ));
             }
-            Ok(Norm::Clamp {
-                min: min.ok_or_else(|| Error::new(list.span(), "clamp needs min"))?,
-                max: max.ok_or_else(|| Error::new(list.span(), "clamp needs max"))?,
-            })
+            Ok(Norm::Clamp { min, max })
         }
         Meta::NameValue(nv) if nv.path.is_ident("with") => Ok(Norm::With(Box::new(nv.value))),
         Meta::List(list) if list.path.is_ident("with") => {
@@ -494,6 +626,7 @@ pub(crate) fn parse_checks(attrs: &[Attribute]) -> Result<Vec<Check>> {
     Ok(out)
 }
 
+#[allow(clippy::too_many_lines)]
 pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
     match meta {
         Meta::Path(path) if path.is_ident("email") => Ok(Check::Email),
@@ -526,56 +659,132 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
         }
         Meta::List(list) if list.path.is_ident("string") => {
             let args = parse_nv_list(&list.tokens)?;
-            Ok(Check::String {
-                min: args.usize("min"),
-                max: args.usize("max"),
-                unit: args.str("unit").unwrap_or_else(|| "chars".to_string()),
-            })
+            args.ensure_allowed(&["min", "max", "unit"], &[], "string(...)")?;
+            let min = args.usize("min")?;
+            let max = args.usize("max")?;
+            if let (Some(lo), Some(hi)) = (min, max) {
+                if lo > hi {
+                    return Err(Error::new(
+                        list.span(),
+                        "string(...) requires `min <= max`",
+                    ));
+                }
+            }
+            let unit = args
+                .str("unit")?
+                .unwrap_or_else(|| "chars".to_string());
+            if !matches!(unit.as_str(), "chars" | "bytes" | "utf16") {
+                return Err(Error::new(
+                    list.span(),
+                    format!("unknown string unit `{unit}` (expected \"chars\", \"bytes\", or \"utf16\")"),
+                ));
+            }
+            Ok(Check::String { min, max, unit })
         }
         Meta::List(list) if list.path.is_ident("phone") => {
             let args = parse_nv_list(&list.tokens)?;
-            let locale = if let Some(s) = args.str("locale") {
-                Some(PhoneLocale::Static(s))
+            args.ensure_allowed(&["locale"], &[], "phone(...)")?;
+            let locale = if let Some((_, expr)) = args.find("locale") {
+                if let Some(s) = lit_str(expr) {
+                    Some(PhoneLocale::Static(s))
+                } else if let Some(ident) = expr_as_self_field(expr) {
+                    Some(PhoneLocale::Field(ident))
+                } else {
+                    return Err(Error::new_spanned(
+                        expr,
+                        "phone(locale = ...) expects a string literal or `self.<field>`",
+                    ));
+                }
             } else {
-                args.path_as_self_field("locale").map(PhoneLocale::Field)
+                None
             };
             Ok(Check::Phone { locale })
         }
         Meta::List(list) if list.path.is_ident("number") => {
             let args = parse_nv_list(&list.tokens)?;
+            args.ensure_allowed(
+                &["min", "max", "gt", "lt", "multiple_of"],
+                &[],
+                "number(...)",
+            )?;
+            let min = args.float("min")?;
+            let max = args.float("max")?;
+            let gt = args.float("gt")?;
+            let lt = args.float("lt")?;
+            let multiple_of = args.int("multiple_of")?;
+            if let (Some(lo), Some(hi)) = (min, max) {
+                if lo > hi {
+                    return Err(Error::new(list.span(), "number(...) requires `min <= max`"));
+                }
+            }
+            if let (Some(lo), Some(hi)) = (gt, lt) {
+                if lo >= hi {
+                    return Err(Error::new(list.span(), "number(...) requires `gt < lt`"));
+                }
+            }
+            if multiple_of == Some(0) {
+                return Err(Error::new(
+                    list.span(),
+                    "number(...) `multiple_of` cannot be 0",
+                ));
+            }
             Ok(Check::Number {
-                min: args.float("min"),
-                max: args.float("max"),
-                gt: args.float("gt"),
-                lt: args.float("lt"),
-                multiple_of: args.int("multiple_of"),
+                min,
+                max,
+                gt,
+                lt,
+                multiple_of,
             })
         }
         Meta::List(list) if list.path.is_ident("date") => {
-            let inner = list.tokens.to_string();
-            if inner.contains("ymd") {
+            let ident: Ident = parse2(list.tokens.clone())
+                .map_err(|_| Error::new(list.span(), "date(...) expects `ymd` or `rfc3339`"))?;
+            if ident == "ymd" {
                 Ok(Check::DateYmd)
-            } else if inner.contains("rfc3339") {
+            } else if ident == "rfc3339" {
                 Ok(Check::DateRfc3339)
             } else {
-                Err(Error::new(list.span(), "date expects ymd or rfc3339"))
+                Err(Error::new(ident.span(), "date(...) expects `ymd` or `rfc3339`"))
             }
         }
         Meta::List(list) if list.path.is_ident("timestamp_ms") => {
             let args = parse_nv_list(&list.tokens)?;
+            args.ensure_allowed(
+                &["min", "max", "after_now", "before_now"],
+                &["after_now", "before_now"],
+                "timestamp_ms(...)",
+            )?;
+            let min = args.int("min")?;
+            let max = args.int("max")?;
+            if let (Some(lo), Some(hi)) = (min, max) {
+                if lo > hi {
+                    return Err(Error::new(
+                        list.span(),
+                        "timestamp_ms(...) requires `min <= max`",
+                    ));
+                }
+            }
             Ok(Check::TimestampMs {
-                min: args.int("min"),
-                max: args.int("max"),
-                after_now: args.flag("after_now"),
-                before_now: args.flag("before_now"),
+                min,
+                max,
+                after_now: args.flag("after_now")?,
+                before_now: args.flag("before_now")?,
             })
         }
         Meta::List(list) if list.path.is_ident("list") => {
             let args = parse_nv_list(&list.tokens)?;
+            args.ensure_allowed(&["min", "max", "unique"], &["unique"], "list(...)")?;
+            let min = args.usize("min")?;
+            let max = args.usize("max")?;
+            if let (Some(lo), Some(hi)) = (min, max) {
+                if lo > hi {
+                    return Err(Error::new(list.span(), "list(...) requires `min <= max`"));
+                }
+            }
             Ok(Check::List {
-                min: args.usize("min"),
-                max: args.usize("max"),
-                unique: args.flag("unique"),
+                min,
+                max,
+                unique: args.flag("unique")?,
             })
         }
         Meta::List(list) if list.path.is_ident("each") => {
@@ -615,11 +824,12 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
             Ok(Check::Not(Box::new(parsed)))
         }
         Meta::List(list) if list.path.is_ident("bool") => {
-            let inner = list.tokens.to_string();
-            if inner.contains("is_true") {
+            let ident: Ident = parse2(list.tokens.clone())
+                .map_err(|_| Error::new(list.span(), "bool(...) expects `is_true`"))?;
+            if ident == "is_true" {
                 Ok(Check::BoolIsTrue)
             } else {
-                Err(Error::new(list.span(), "bool expects is_true"))
+                Err(Error::new(ident.span(), "bool(...) expects `is_true`"))
             }
         }
         Meta::List(list) if list.path.is_ident("starts_with") => {
@@ -632,7 +842,7 @@ pub(crate) fn parse_one_check(meta: Meta) -> Result<Check> {
         }
         Meta::List(list) if list.path.is_ident("one_of") => {
             let punct = parse_lit_strs(list.tokens.clone())?;
-            Ok(Check::OneOf(punct.iter().map(|s| s.value()).collect()))
+            Ok(Check::OneOf(punct.iter().map(syn::LitStr::value).collect()))
         }
         Meta::NameValue(nv) if nv.path.is_ident("rule") => {
             let Expr::Path(path) = &nv.value else {
@@ -746,6 +956,19 @@ fn parse_bool_lit(expr: &Expr) -> Result<bool> {
     }
 }
 
+fn expr_as_self_field(expr: &Expr) -> Option<Ident> {
+    if let Expr::Field(f) = expr {
+        if let Expr::Path(base) = &*f.base {
+            if base.path.is_ident("self") {
+                if let syn::Member::Named(ident) = &f.member {
+                    return Some(ident.clone());
+                }
+            }
+        }
+    }
+    None
+}
+
 fn parse_resolve_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check> {
     let exprs = parse_exprs(tokens.clone())?;
     let mut target: Option<Path> = None;
@@ -765,7 +988,7 @@ fn parse_resolve_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Che
         }
         if let Expr::Assign(assign) = item {
             let key = match &*assign.left {
-                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
                 _ => None,
             };
             match key.as_deref() {
@@ -838,7 +1061,7 @@ fn parse_async_with_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<
         }
         if let Expr::Assign(assign) = item {
             let key = match &*assign.left {
-                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
                 _ => None,
             };
             match key.as_deref() {
@@ -893,13 +1116,16 @@ fn parse_async_rule_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<
         }
         if let Expr::Assign(assign) = item {
             let key = match &*assign.left {
-                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
                 _ => None,
             };
             if key.as_deref() == Some("always") {
                 always = parse_bool_lit(&assign.right)?;
             } else {
-                return Err(Error::new_spanned(assign, "async_rule(...) only accepts always = true|false"));
+                return Err(Error::new_spanned(
+                    assign,
+                    "async_rule(...) only accepts always = true|false",
+                ));
             }
         } else {
             return Err(Error::new_spanned(item, "expected always = true|false"));
@@ -947,7 +1173,7 @@ fn parse_with_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check>
         }
         if let Expr::Assign(assign) = item {
             let key = match &*assign.left {
-                Expr::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
                 _ => None,
             };
             let val = lit_str(&assign.right)
@@ -967,7 +1193,8 @@ fn parse_with_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check>
             return Err(Error::new_spanned(item, "expected code = ... or reason = ..."));
         }
     }
-    let func = func.ok_or_else(|| Error::new_spanned(list, "with(...) needs a function or closure"))?;
+    let func =
+        func.ok_or_else(|| Error::new_spanned(list, "with(...) needs a function or closure"))?;
     Ok(Check::With {
         func: Box::new(func),
         code,
@@ -976,58 +1203,78 @@ fn parse_with_check(list: &syn::MetaList, tokens: &TokenStream) -> Result<Check>
 }
 
 struct NvArgs {
-    items: Vec<(String, Expr)>,
-    flags: Vec<String>,
+    items: Vec<(Ident, Expr)>,
+    flags: Vec<Ident>,
 }
 
 impl NvArgs {
-    fn str(&self, key: &str) -> Option<String> {
-        self.items
-            .iter()
-            .find(|(k, _)| k == key)
-            .and_then(|(_, e)| lit_str(e))
-    }
-    fn int(&self, key: &str) -> Option<i64> {
-        self.items
-            .iter()
-            .find(|(k, _)| k == key)
-            .and_then(|(_, e)| lit_int(e))
-    }
-    fn float(&self, key: &str) -> Option<f64> {
-        self.items
-            .iter()
-            .find(|(k, _)| k == key)
-            .and_then(|(_, e)| lit_float(e))
-    }
-    fn usize(&self, key: &str) -> Option<usize> {
-        self.int(key).map(|v| v as usize)
-    }
-    fn flag(&self, key: &str) -> bool {
-        self.flags.iter().any(|f| f == key)
-            || self.items.iter().any(|(k, e)| {
-                k == key
-                    && matches!(
-                        e,
-                        Expr::Lit(syn::ExprLit {
-                            lit: Lit::Bool(b),
-                            ..
-                        }) if b.value()
-                    )
-            })
-    }
-    fn path_as_self_field(&self, key: &str) -> Option<Ident> {
-        self.items.iter().find(|(k, _)| k == key).and_then(|(_, e)| {
-            if let Expr::Field(f) = e {
-                if let Expr::Path(base) = &*f.base {
-                    if base.path.is_ident("self") {
-                        if let syn::Member::Named(ident) = &f.member {
-                            return Some(ident.clone());
-                        }
-                    }
-                }
+    fn ensure_allowed(&self, allowed_kv: &[&str], allowed_flags: &[&str], ctx: &str) -> Result<()> {
+        for (k, _) in &self.items {
+            let ks = k.to_string();
+            if !allowed_kv.contains(&ks.as_str()) {
+                return Err(Error::new(
+                    k.span(),
+                    format!("unknown argument `{ks}` in {ctx}"),
+                ));
             }
-            None
-        })
+        }
+        for f in &self.flags {
+            let fs = f.to_string();
+            if !allowed_flags.contains(&fs.as_str()) {
+                return Err(Error::new(
+                    f.span(),
+                    format!("unknown flag `{fs}` in {ctx}"),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn find(&self, key: &str) -> Option<(&Ident, &Expr)> {
+        self.items
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(k, e)| (k, e))
+    }
+
+    fn str(&self, key: &str) -> Result<Option<String>> {
+        let Some((_, expr)) = self.find(key) else {
+            return Ok(None);
+        };
+        lit_str(expr)
+            .map(Some)
+            .ok_or_else(|| Error::new_spanned(expr, "expected string literal"))
+    }
+
+    fn int(&self, key: &str) -> Result<Option<i64>> {
+        let Some((_, expr)) = self.find(key) else {
+            return Ok(None);
+        };
+        parse_i64_expr(expr).map(Some)
+    }
+
+    fn float(&self, key: &str) -> Result<Option<f64>> {
+        let Some((_, expr)) = self.find(key) else {
+            return Ok(None);
+        };
+        parse_f64_expr(expr).map(Some)
+    }
+
+    fn usize(&self, key: &str) -> Result<Option<usize>> {
+        let Some((_, expr)) = self.find(key) else {
+            return Ok(None);
+        };
+        parse_usize_expr(expr).map(Some)
+    }
+
+    fn flag(&self, key: &str) -> Result<bool> {
+        if self.flags.iter().any(|f| *f == key) {
+            return Ok(true);
+        }
+        let Some((_, expr)) = self.find(key) else {
+            return Ok(false);
+        };
+        parse_bool_lit(expr)
     }
 }
 
@@ -1038,24 +1285,29 @@ fn parse_nv_list(tokens: &TokenStream) -> Result<NvArgs> {
     for meta in punct {
         match meta {
             Meta::Path(path) => {
-                if let Some(ident) = path.get_ident() {
-                    flags.push(ident.to_string());
-                }
+                let ident = path
+                    .get_ident()
+                    .cloned()
+                    .ok_or_else(|| Error::new_spanned(&path, "expected identifier flag"))?;
+                flags.push(ident);
             }
             Meta::NameValue(nv) => {
                 let key = nv
                     .path
                     .get_ident()
-                    .map(|i| i.to_string())
+                    .cloned()
                     .ok_or_else(|| Error::new_spanned(&nv.path, "expected ident key"))?;
                 items.push((key, nv.value));
             }
-            other => return Err(Error::new_spanned(other, "expected name=value or flag")),
+            other @ Meta::List(_) => {
+                return Err(Error::new_spanned(other, "expected name=value or flag"));
+            }
         }
     }
     Ok(NvArgs { items, flags })
 }
 
+#[allow(clippy::too_many_lines)]
 pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> {
     let mut out = Vec::new();
     for attr in attrs {
@@ -1067,6 +1319,7 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
         let mut async_kind: Option<AsyncConstraintKind> = None;
         let mut code = "CONSTRAINT".to_string();
         let mut field = "body".to_string();
+        let mut explicit_field = false;
         let mut reason = "constraint failed".to_string();
         let mut scope: Option<String> = None;
         let mut always = false;
@@ -1077,9 +1330,9 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
                 if let Expr::Assign(assign) = &item {
                     if let Expr::Path(path) = &*assign.left {
                         if path.path.is_ident("code") {
-                            if let Some(s) = lit_str(&assign.right) {
-                                code = s;
-                            }
+                            code = lit_str(&assign.right).ok_or_else(|| {
+                                Error::new_spanned(&assign.right, "expected string literal")
+                            })?;
                             continue;
                         }
                     }
@@ -1130,11 +1383,14 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
             match item {
                 Expr::Assign(assign) => {
                     let key = match &*assign.left {
-                        Expr::Path(path) => path.path.get_ident().map(|i| i.to_string()),
+                        Expr::Path(path) => path.path.get_ident().map(ToString::to_string),
                         _ => None,
                     };
                     let Some(key) = key else {
-                        return Err(Error::new_spanned(assign.left, "expected code/field/reason/scope/always"));
+                        return Err(Error::new_spanned(
+                            assign.left,
+                            "expected code/field/reason/scope/always",
+                        ));
                     };
                     match key.as_str() {
                         "code" => {
@@ -1144,6 +1400,7 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
                         "field" => {
                             field = lit_str(&assign.right)
                                 .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?;
+                            explicit_field = true;
                         }
                         "reason" => {
                             reason = lit_str(&assign.right)
@@ -1151,8 +1408,9 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
                         }
                         "scope" => {
                             scope = Some(
-                                lit_str(&assign.right)
-                                    .ok_or_else(|| Error::new_spanned(&assign.right, "expected string"))?,
+                                lit_str(&assign.right).ok_or_else(|| {
+                                    Error::new_spanned(&assign.right, "expected string")
+                                })?,
                             );
                         }
                         "always" => {
@@ -1167,7 +1425,10 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
                     }
                 }
                 other => {
-                    return Err(Error::new_spanned(other, "expected code/field/reason/scope/always assign"));
+                    return Err(Error::new_spanned(
+                        other,
+                        "expected code/field/reason/scope/always assign",
+                    ));
                 }
             }
         }
@@ -1176,6 +1437,7 @@ pub(crate) fn parse_constraints(attrs: &[Attribute]) -> Result<Vec<Constraint>> 
             expr,
             code,
             field,
+            explicit_field,
             reason,
             scope,
             async_kind,
@@ -1190,28 +1452,33 @@ pub(crate) fn parse_reply(attrs: &[Attribute]) -> Result<Option<Path>> {
         if !attr_path_is(attr, "reply") {
             continue;
         }
-        if let Meta::List(list) = &attr.meta {
-            let path: Path = parse2(list.tokens.clone())?;
-            return Ok(Some(path));
-        }
-        if let Meta::Path(path) = &attr.meta {
-            return Ok(Some(path.clone()));
+        match &attr.meta {
+            Meta::List(list) => {
+                let path: Path = parse2(list.tokens.clone())?;
+                return Ok(Some(path));
+            }
+            other => {
+                return Err(Error::new_spanned(
+                    other,
+                    "#[reply(...)] expects a reply type path, e.g. #[reply(AckView)]",
+                ));
+            }
         }
     }
     Ok(None)
 }
 
 pub(crate) fn reply_short_name(path: &Path) -> String {
-    path.segments
-        .last()
-        .map(|s| s.ident.to_string())
-        .unwrap_or_else(|| quote!(#path).to_string().replace(' ', ""))
+    path.segments.last().map_or_else(
+        || quote!(#path).to_string().replace(' ', ""),
+        |s| s.ident.unraw().to_string(),
+    )
 }
 
 pub(crate) fn reply_assert_tokens(path: &Path, krate: &Path) -> TokenStream {
     quote! {
         const _: fn() = || {
-            fn __assert_reply<T: #krate::Normalize + #krate::Validate + #krate::DescribeModel + ::serde::Serialize>() {}
+            fn __assert_reply<T: #krate::Normalize + #krate::Validate + #krate::DescribeModel + #krate::__serde::Serialize>() {}
             __assert_reply::<#path>();
         };
     }

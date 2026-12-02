@@ -119,14 +119,34 @@ fn ensure_claude_symlink(root: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    fn collect_md_files(root: &Path, dir: &Path, out: &mut Vec<String>) {
+        let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("read_dir {}: {e}", dir.display()));
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                collect_md_files(root, &path, out);
+            } else if path.extension().is_some_and(|e| e == "md") {
+                let rel = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push(rel);
+            }
+        }
+    }
+
     #[test]
     fn embedded_skill_matches_canonical_skill_byte_for_byte() {
-        let canonical_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let canonical_root = manifest_dir
             .parent()
             .unwrap()
             .parent()
             .unwrap()
             .join(".agents/skills/pactum");
+        let embedded_root = manifest_dir.join("embedded-skill");
+
         for (rel, embedded) in SKILL_FILES {
             let disk = fs::read_to_string(canonical_root.join(rel))
                 .unwrap_or_else(|e| panic!("missing canonical skill file {rel}: {e}"));
@@ -136,16 +156,20 @@ mod tests {
             );
         }
 
-        let mut on_disk = vec!["SKILL.md".to_string()];
-        let refs_dir = canonical_root.join("references");
-        for entry in fs::read_dir(&refs_dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_some_and(|e| e == "md") {
-                let name = path.file_name().unwrap().to_str().unwrap();
-                on_disk.push(format!("references/{name}"));
-            }
-        }
-        for rel in on_disk {
+        let mut canonical_files = Vec::new();
+        collect_md_files(&canonical_root, &canonical_root, &mut canonical_files);
+        canonical_files.sort();
+
+        let mut embedded_files = Vec::new();
+        collect_md_files(&embedded_root, &embedded_root, &mut embedded_files);
+        embedded_files.sort();
+
+        assert_eq!(
+            canonical_files, embedded_files,
+            "file set mismatch between .agents/skills/pactum and crates/cargo-pactum/embedded-skill"
+        );
+
+        for rel in canonical_files {
             assert!(
                 SKILL_FILES.iter().any(|(embedded_rel, _)| *embedded_rel == rel),
                 ".agents/skills/pactum/{rel} is missing from SKILL_FILES in skill.rs"

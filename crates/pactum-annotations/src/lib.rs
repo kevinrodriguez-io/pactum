@@ -25,6 +25,8 @@ mod traits;
 
 #[doc(hidden)]
 pub use async_trait as __async_trait;
+#[doc(hidden)]
+pub use serde as __serde;
 
 pub use checks::{
     alphanumeric, ascii, bool_is_true, digits, ends_with, finite_f64, list_len, list_unique,
@@ -44,7 +46,7 @@ pub use phone::{check_phone_e164, check_phone_locale, dial_plan, DialPlan, DIAL_
 pub use schema::{CommandSpec, FieldSchema, InvariantSpec, ModelKind, ModelSchema, VariantSchema};
 pub use traits::{
     AsyncCheckOutcome, AsyncCheckResult, AsyncValidate, CheckOutcome, Client, DescribeModel,
-    IntoAsyncError, Normalize, ScopedValidate, Server, Validate,
+    IntoAsyncError, IntoSyncError, Normalize, ScopedValidate, Server, Validate,
 };
 
 /// Derive `Normalize`, `Validate`, and `DescribeModel` from `#[norm]` / `#[check]` / `#[constraint]`.
@@ -60,6 +62,7 @@ pub use pactum_annotations_macros::pactum_rule;
 pub use pactum_annotations_macros::define_rule;
 
 /// Helper used by generated constraint code.
+#[must_use]
 pub fn constraint_issue(field: &str, code: &str, reason: &str) -> FieldIssue {
     FieldIssue::new(field, code, reason)
 }

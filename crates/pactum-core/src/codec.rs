@@ -6,7 +6,7 @@ use pactum_annotations::{
 use crate::error::Error;
 
 /// On-wire encoding. Binary is MessagePack named maps; Json is UTF-8.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Format {
     Binary,
     Json,
@@ -16,11 +16,49 @@ pub enum Format {
 pub type WireFormat = Format;
 
 impl Format {
-    pub fn as_str(self) -> &'static str {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Binary => "binary",
             Self::Json => "json",
         }
+    }
+}
+
+#[cfg(any(feature = "json", feature = "msgpack"))]
+struct LimitedWriter {
+    buf: Vec<u8>,
+    max: usize,
+    total: usize,
+}
+
+#[cfg(any(feature = "json", feature = "msgpack"))]
+impl LimitedWriter {
+    fn new(max: usize) -> Self {
+        Self {
+            buf: Vec::with_capacity(max.min(256)),
+            max,
+            total: 0,
+        }
+    }
+}
+
+#[cfg(any(feature = "json", feature = "msgpack"))]
+impl std::io::Write for LimitedWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let new_total = self.total.saturating_add(data.len());
+        if new_total <= self.max {
+            self.buf.extend_from_slice(data);
+        } else if self.buf.len() < self.max {
+            let rem = self.max - self.buf.len();
+            self.buf.extend_from_slice(&data[..rem]);
+        }
+        self.total = new_total;
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
     }
 }
 
@@ -31,11 +69,16 @@ fn serialize_framed<T: Serialize>(
     format: Format,
     max_frame_bytes: usize,
 ) -> Result<Vec<u8>, Error> {
-    let bytes: Vec<u8> = match format {
+    #[cfg(any(feature = "json", feature = "msgpack"))]
+    let mut writer = LimitedWriter::new(max_frame_bytes);
+
+    match format {
         #[cfg(feature = "msgpack")]
-        Format::Binary => rmp_serde::to_vec_named(value).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        })?,
+        Format::Binary => {
+            rmp_serde::encode::write_named(&mut writer, value).map_err(|err| Error::Codec {
+                reason: err.to_string(),
+            })?;
+        }
         #[cfg(not(feature = "msgpack"))]
         Format::Binary => {
             return Err(Error::Codec {
@@ -43,27 +86,32 @@ fn serialize_framed<T: Serialize>(
             })
         }
         #[cfg(feature = "json")]
-        Format::Json => serde_json::to_vec(value).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        })?,
+        Format::Json => {
+            serde_json::to_writer(&mut writer, value).map_err(|err| Error::Codec {
+                reason: err.to_string(),
+            })?;
+        }
         #[cfg(not(feature = "json"))]
         Format::Json => {
             return Err(Error::Codec {
                 reason: "json feature is disabled".into(),
             })
         }
-    };
-    if bytes.len() > max_frame_bytes {
-        return Err(Error::FrameTooLarge {
-            reason: format!(
-                "encoded frame is {} bytes; limit is {max_frame_bytes}",
-                bytes.len()
-            ),
-            max_frame_bytes: max_frame_bytes as u64,
-            actual_bytes: bytes.len() as u64,
-        });
     }
-    Ok(bytes)
+    #[cfg(any(feature = "json", feature = "msgpack"))]
+    {
+        if writer.total > max_frame_bytes {
+            return Err(Error::FrameTooLarge {
+                reason: format!(
+                    "encoded frame is {} bytes; limit is {max_frame_bytes}",
+                    writer.total
+                ),
+                max_frame_bytes: max_frame_bytes as u64,
+                actual_bytes: writer.total as u64,
+            });
+        }
+        Ok(writer.buf)
+    }
 }
 
 #[allow(unused_variables)]
@@ -84,9 +132,24 @@ fn deserialize_framed<T: DeserializeOwned>(
     }
     match format {
         #[cfg(feature = "msgpack")]
-        Format::Binary => rmp_serde::from_slice(bytes).map_err(|err| Error::Codec {
-            reason: err.to_string(),
-        }),
+        Format::Binary => {
+            let mut cur = std::io::Cursor::new(bytes);
+            let mut de = rmp_serde::Deserializer::new(&mut cur);
+            de.set_max_depth(128);
+            let val = T::deserialize(&mut de).map_err(|err| Error::Codec {
+                reason: err.to_string(),
+            })?;
+            let consumed = cur.position() as usize;
+            if consumed != bytes.len() {
+                return Err(Error::Codec {
+                    reason: format!(
+                        "trailing bytes after MessagePack value ({} unread byte(s))",
+                        bytes.len().saturating_sub(consumed)
+                    ),
+                });
+            }
+            Ok(val)
+        }
         #[cfg(not(feature = "msgpack"))]
         Format::Binary => Err(Error::Codec {
             reason: "msgpack feature is disabled".into(),
@@ -460,5 +523,47 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.code(), "TIMESTAMP_NOT_AFTER_NOW");
+    }
+
+    #[test]
+    fn bounded_writer_reports_exact_size_and_msgpack_rejects_trailing_bytes() {
+        let err = encode(
+            Note {
+                body: "hello world".into(),
+            },
+            Format::Json,
+            8,
+        )
+        .unwrap_err();
+        match err {
+            Error::FrameTooLarge {
+                max_frame_bytes,
+                actual_bytes,
+                ..
+            } => {
+                assert_eq!(max_frame_bytes, 8);
+                assert_eq!(actual_bytes, b"{\"body\":\"hello world\"}".len() as u64);
+            }
+            other => panic!("expected FrameTooLarge, got {other:?}"),
+        }
+
+        #[cfg(feature = "msgpack")]
+        {
+            let mut mp = encode(
+                Note {
+                    body: "clean".into(),
+                },
+                Format::Binary,
+                1024,
+            )
+            .unwrap();
+            let ok: Note = decode(&mp, Format::Binary, 1024).unwrap();
+            assert_eq!(ok.body, "clean");
+
+            mp.push(0xc0); // trailing nil byte
+            let trailing_err = decode::<Note>(&mp, Format::Binary, 1024).unwrap_err();
+            assert_eq!(trailing_err.code(), "CODEC");
+            assert!(trailing_err.reason().contains("trailing bytes"));
+        }
     }
 }

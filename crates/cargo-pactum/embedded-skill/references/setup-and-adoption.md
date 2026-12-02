@@ -90,10 +90,9 @@ server = [] # Optional scope feature for server-only async traits/checks
 client = [] # Optional scope feature for client-only checks
 
 [dependencies]
-async-trait = "0.1"
-pactum = "0.5"
+async-trait = "0.1" # Only required if exporting async foreign traits over uniffi =0.31.2
+pactum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
-thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

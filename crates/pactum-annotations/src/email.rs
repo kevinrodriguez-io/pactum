@@ -1,6 +1,6 @@
 use crate::error::FieldIssue;
 
-/// Structural email check: local@domain with a dotted domain and no control characters.
+/// Structural email check: printable ASCII `local@domain` with a dotted domain and valid TLD.
 pub fn check_email(field: &str, value: &str) -> Result<(), FieldIssue> {
     if value.is_empty() {
         return Err(FieldIssue::new(
@@ -16,7 +16,7 @@ pub fn check_email(field: &str, value: &str) -> Result<(), FieldIssue> {
             "email is too long",
         ));
     }
-    if value.chars().any(|ch| ch.is_control() || ch.is_whitespace()) {
+    if !value.bytes().all(|b| b.is_ascii_graphic()) {
         return Err(FieldIssue::new(
             field,
             "INVALID_EMAIL",
@@ -82,7 +82,9 @@ pub fn check_email(field: &str, value: &str) -> Result<(), FieldIssue> {
     }
     let valid_tld = last_label.len() >= 2
         && (last_label.bytes().all(|b| b.is_ascii_alphabetic())
-            || (last_label.len() > 4 && last_label[..4].eq_ignore_ascii_case("xn--")));
+            || (last_label.len() >= 6
+                && last_label[..4].eq_ignore_ascii_case("xn--")
+                && !last_label[4..].starts_with('-')));
     if !valid_tld {
         return Err(FieldIssue::new(
             field,
@@ -117,5 +119,9 @@ mod tests {
         assert!(check_email("email", "a@-example.com").is_err());
         assert!(check_email("email", "a@example-.com").is_err());
         assert!(check_email("email", "a@example.1").is_err());
+        assert!(check_email("email", "\u{200B}@example.com").is_err());
+        assert!(check_email("email", "admin\u{202E}moc.elpmaxe@evil.com").is_err());
+        assert!(check_email("email", "a@b.xn---a").is_err());
+        assert!(check_email("email", "a@b.xn--1").is_err());
     }
 }

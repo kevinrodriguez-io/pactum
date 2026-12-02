@@ -133,7 +133,14 @@ fn classify_segment(part: &str, raw: &str) -> Result<PathSegment, String> {
     if let Some(name) = part.strip_prefix(':') {
         return Ok(PathSegment::Param(name.to_string()));
     }
-    if part.contains(['*', ':', '?']) {
+    if part == "." || part == ".." {
+        return Err(format!(
+            "dot segment `{part}` is not allowed in route path `{raw}`"
+        ));
+    }
+    if part.contains(['*', ':', '?', '#', '\\', '<', '>'])
+        || part.bytes().any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+    {
         return Err(format!(
             "unsupported router metacharacter in segment `{part}` of `{raw}`"
         ));
@@ -142,7 +149,12 @@ fn classify_segment(part: &str, raw: &str) -> Result<PathSegment, String> {
 }
 
 fn is_valid_param_name(name: &str) -> bool {
-    !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    let mut bytes = name.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 /// Render static segment metadata into any framework syntax preset.
@@ -253,7 +265,11 @@ pub fn format_segments<S: AsRef<str>>(
             PathSegmentMeta::Param(name) => {
                 let raw = args[arg_idx].as_ref();
                 arg_idx += 1;
-                if raw.is_empty() || raw == "." || raw == ".." {
+                if raw.is_empty()
+                    || raw == "."
+                    || raw == ".."
+                    || raw.bytes().any(|b| b.is_ascii_control())
+                {
                     return Err(Error::Codec {
                         reason: format!("invalid value for path parameter `{name}`"),
                     });
@@ -264,9 +280,12 @@ pub fn format_segments<S: AsRef<str>>(
                 let raw = args[arg_idx].as_ref();
                 arg_idx += 1;
                 let trimmed = raw.strip_prefix('/').unwrap_or(raw);
-                if trimmed.is_empty() {
+                if trimmed.is_empty()
+                    || trimmed.contains('\\')
+                    || trimmed.bytes().any(|b| b.is_ascii_control())
+                {
                     return Err(Error::Codec {
-                        reason: format!("wildcard path parameter `{name}` must not be empty"),
+                        reason: format!("invalid value for wildcard path parameter `{name}`"),
                     });
                 }
                 for (i, part) in trimmed.split('/').enumerate() {

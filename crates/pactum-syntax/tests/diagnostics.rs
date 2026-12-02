@@ -24,7 +24,10 @@ fn model_unknown_pactum_option() {
             name: String,
         }
     });
-    assert!(err.contains("unknown #[pactum(...)] option `unknown_opt`"), "got: {err}");
+    assert!(
+        err.contains("unknown #[pactum(...)] option `unknown_opt`"),
+        "got: {err}"
+    );
 }
 
 #[test]
@@ -35,7 +38,10 @@ fn model_unknown_scope_argument() {
             name: String,
         }
     });
-    assert!(err.contains("unknown scope(...) argument `bogus`"), "got: {err}");
+    assert!(
+        err.contains("unknown scope(...) argument `bogus`"),
+        "got: {err}"
+    );
 }
 
 #[test]
@@ -55,6 +61,56 @@ fn model_unknown_norm_and_check() {
         }
     });
     assert!(check_err.contains("unknown check"), "got: {check_err}");
+}
+
+#[test]
+fn model_rejects_typos_negative_usize_and_misplaced_attrs() {
+    let typo_err = expand_model_err(quote! {
+        struct User {
+            #[check(string(min_len = 5))]
+            name: String,
+        }
+    });
+    assert!(typo_err.contains("unknown argument `min_len`"), "got: {typo_err}");
+
+    let neg_err = expand_model_err(quote! {
+        struct User {
+            #[check(string(min = -1))]
+            name: String,
+        }
+    });
+    assert!(
+        neg_err.contains("non-negative integer literal"),
+        "got: {neg_err}"
+    );
+
+    let inv_err = expand_model_err(quote! {
+        struct User {
+            #[check(number(min = 10, max = 5))]
+            count: i32,
+        }
+    });
+    assert!(inv_err.contains("min <= max"), "got: {inv_err}");
+
+    let misplaced_err = expand_model_err(quote! {
+        #[norm(trim)]
+        struct Email(String);
+    });
+    assert!(
+        misplaced_err.contains("#[norm(...)] is only supported on fields"),
+        "got: {misplaced_err}"
+    );
+
+    let variant_err = expand_model_err(quote! {
+        enum Input {
+            #[check(email)]
+            Personal { email: String },
+        }
+    });
+    assert!(
+        variant_err.contains("#[check(...)] is only supported on fields"),
+        "got: {variant_err}"
+    );
 }
 
 #[test]
@@ -134,13 +190,14 @@ fn model_complex_enum_and_scoped_smoke_expands() {
             scope(billing, resolver = BillingResolver)
         )]
         enum AccountInput {
-            #[norm(trim)]
             Personal {
                 #[norm(trim, lowercase)]
                 #[check(email, resolve(check_unique_email))]
                 email: String,
                 #[check(scope(server, resolve(check_server_quota)))]
                 plan: String,
+                ctx: String,
+                resolver: String,
             },
             Business(#[check(scope(admin, non_empty), scope(billing, non_empty))] String),
             Guest,
@@ -207,6 +264,34 @@ fn rule_diagnostics_and_smoke() {
     assert!(
         err_no_arg.contains("#[pactum_rule] function must take (&mut T) or (&T)"),
         "got: {err_no_arg}"
+    );
+
+    let by_val_fn: ItemFn = syn::parse2(quote! {
+        fn bad_by_val_rule(x: i64) -> bool {
+            x > 0
+        }
+    })
+    .unwrap();
+    let err_by_val = expand_rule_attr(quote! {}, by_val_fn, "::pactum")
+        .expect_err("expected by-value param error")
+        .to_string();
+    assert!(
+        err_by_val.contains("#[pactum_rule] first parameter must be a reference"),
+        "got: {err_by_val}"
+    );
+
+    let bad_attr_fn: ItemFn = syn::parse2(quote! {
+        fn ok_rule(x: &str) -> bool {
+            !x.is_empty()
+        }
+    })
+    .unwrap();
+    let err_bad_attr = expand_rule_attr(quote! { cod = "BAD" }, bad_attr_fn, "::pactum")
+        .expect_err("expected unknown pactum_rule attr error")
+        .to_string();
+    assert!(
+        err_bad_attr.contains("#[pactum_rule(...)] only supports"),
+        "got: {err_bad_attr}"
     );
 
     let missing_comma = expand_model_err(quote! {

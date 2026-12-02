@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
+### Added
+- **Expanded Serde & standard-library model coverage:** `#[derive(Model)]` and `DescribeModel` now support `#[serde(transparent)]` structs, unit structs (`struct Ping;`), `#[serde(skip)]` / `skip_serializing` / `skip_deserializing`, container-level `#[serde(default)]`, enum-level `#[serde(rename_all_fields = "...")]`, asymmetric `#[serde(rename(serialize = "...", deserialize = "..."))]`, `NonZero*` integer types, `IpAddr` / `Ipv4Addr` / `Ipv6Addr`, `Cow<'_, T>`, `Rc<T>` / `Arc<T>`, `VecDeque<T>`, `BTreeSet<T>` / `HashSet<T, S>` / `HashMap<K, V, H>`, tuples, and fixed-size arrays `[T; N]`.
+- **Unified `Result` support for synchronous `with` checks (`IntoSyncError`):** Synchronous `#[check(with = ...)]` validators now accept `bool`, `Result<(), E>`, and `Result<bool, E>` across `&'static str`, `String`, `(code, reason)`, `FieldIssue`, and `Vec<FieldIssue>`, matching async checks.
+- **Zero-`thiserror` `pactum::setup_uniffi!()` & Node `Buffer`/`Uint8Array` NAPI support:** `setup_uniffi!()` implements `Display` and `std::error::Error` directly on `PactumBindError` so contract crates no longer need `thiserror` in `Cargo.toml`; `setup_napi!()` converts JS `Uint8Array` / `Buffer` inputs and enforces a `128`-level recursion guard against cyclic or deeply nested JS objects.
+- **`ClientEnvelope` / `ServerEnvelope` scoped & async validation:** Added `ScopedValidate` and `AsyncValidate` implementations on both WebSocket envelope types.
+
+### Changed
+- **Compile-time proc-macro diagnostics:** `#[norm]`, `#[check]`, `#[constraint]`, `#[export]`, and `contract!` now reject unknown argument keys, inverted numeric/length/timestamp bounds (`min > max`, `gt >= lt`), `multiple_of = 0`, negative `usize` bounds, misplaced container `#[check]` attributes, partial `#[reply(...)]` enum coverage, and invalid HTTP methods/status codes at compile time instead of silently ignoring them.
+- **Exact `serde` case conversion & raw-identifier stripping:** Replaced heuristic `heck` case conversion in `pactum-syntax` with exact `serde_derive` `RenameRule` rules plus `IdentExt::unraw()` handling for `r#type` fields/variants.
+- **Stricter codec, validator, & CLI gates:**
+  - `Format::Binary` (MessagePack) enforces a `128`-level depth limit and rejects trailing bytes after the root value; `encode*` bounds memory allocation via `LimitedWriter` before materializing oversized frames; `peek_string_field` rejects duplicate target keys.
+  - `f32` numeric bounds and `clamp` evaluate in `f32` precision without `f64` widening drift; float `multiple_of` uses exact IEEE-754 remainder (`%`) and exact `i128` checks above $2^{53}$; `LengthUnit` bounds iteration to $O(\text{max})$; `trim`/`lowercase`/`uppercase` mutate `String` buffers in place without reallocating on ASCII inputs.
+  - Hardened `url` / `https_url`, `email`, `phone` (rejecting `+0...` country codes and widening `DE` dial plan to `3..=12`), and route path templates (rejecting digit-leading param names, `.`/`..` static segments, and metacharacters).
+  - JSON Schema / OpenAPI 3.1 emit `anyOf: [T, { "type": "null" }]` for `Option<T>` object/variant fields, omit response `content` on `204`/`205` unit responses, and attach top-level `$defs` in `render_agent_tools_json()` when `$ref` is used.
+  - `cargo pactum diff` now flags HTTP status changes, `#[constraint]` changes, collection item/map subschema tightening, newly added bounds/formats, and `--refine` container-wrapping mismatches; `cargo pactum check` catches aliased `std` IO imports, `std::os::*` handle/socket modules, `include*!` file macros, `build.rs`, and `[lib] path` sources.
+  - `pactum-client` (`http.ts` / `ws.ts`): `createFetchTransport` throws `PactumHttpError` on unexpected empty/`204`/non-JSON bodies when `expectsBody` is true; `createWebSocketTransport` removes aborted/timed-out queued frames before socket open and drains pending `Blob` decodes before firing `close`.
+
+### Fixed
+- **Scoped checks inside combinators & collections:** `ScopedValidate` now propagates `server(...)` / `client(...)` / `scope(...)` checks inside `each(...)`, `keys(...)`, `values(...)`, `any(...)`, and `not(...)`.
+- **Nested collection `FieldIssue.field` paths:** Nested indexed collections now format paths as `matrix[0][1]` and `groups.alpha[0]` instead of `matrix[0].[1]`.
+- **TypeScript reserved property & promise-hazard identifiers:** Quoted `["__proto__"]` keys in `render_typescript` and guarded `.then` method bindings in `render_typescript_client` so HTTP/WS clients are never treated as JS `Thenable`s when awaited.
+- **`cargo pactum diff --against` safety:** Hardened git ref validation (`--end-of-options`), guaranteed temporary worktree cleanup on early failure, and pruned stale worktree metadata before extraction.
+
 ## [0.6.1] - 2026-12-01
 
 ### Changed

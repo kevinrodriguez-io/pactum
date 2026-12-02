@@ -1,16 +1,18 @@
 use heck::{ToLowerCamelCase, ToSnakeCase};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
+use syn::ext::IdentExt;
 use syn::{Error, FnArg, ItemTrait, Pat, Result, ReturnType, TraitItem, Type, TypeParamBound};
 
 use super::function::{is_field_issue, is_unit_type, is_vec_field_issue, split_pactum_result};
-use super::{cfg_for_feature, ExportOpts, DEFAULT_MAX_FRAME_BYTES};
+use super::{cfg_for_feature, ExportOpts};
 
-pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<TokenStream> {
+#[allow(clippy::too_many_lines, clippy::similar_names)]
+pub(crate) fn expand_trait(opts: &ExportOpts, mut item: ItemTrait) -> Result<TokenStream> {
     if opts.reply_enum.is_some()
         || opts.resolver.is_some()
         || !opts.scopes.is_empty()
-        || opts.max_frame_bytes != DEFAULT_MAX_FRAME_BYTES
+        || opts.has_custom_max_frame_bytes
     {
         return Err(Error::new_spanned(
             &item.ident,
@@ -27,7 +29,8 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
     let cfg = cfg_for_feature(opts.feature.as_deref());
     let vis = &item.vis;
     let trait_ident = &item.ident;
-    let snake = trait_ident.to_string().to_snake_case();
+    let trait_unraw = trait_ident.unraw();
+    let snake = trait_unraw.to_string().to_snake_case();
 
     let has_send = item.supertraits.iter().any(|b| {
         matches!(b, TypeParamBound::Trait(tb) if tb.path.segments.last().is_some_and(|s| s.ident == "Send"))
@@ -44,7 +47,7 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
             .push(syn::parse_quote!(::core::marker::Sync));
     }
 
-    let mut has_async = false;
+    let mut has_method_async = false;
     let mut all_async = true;
     let mut uniffi_methods = Vec::new();
     let mut adapter_methods = Vec::new();
@@ -64,12 +67,12 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
         }
         let m_async = method.sig.asyncness.is_some();
         if m_async {
-            has_async = true;
+            has_method_async = true;
         } else {
             all_async = false;
         }
         let m_ident = &method.sig.ident;
-        let m_snake = m_ident.to_string();
+        let m_snake = m_ident.unraw().to_string();
         let m_camel = m_snake.to_lower_camel_case();
 
         let mut has_receiver = false;
@@ -159,10 +162,10 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
                 quote! {
                     let () = crate::call_js_async_method::<()>(
                         &self.#m_ident,
-                        vec![#(::pactum::__serde_json::to_value(#napi_json_args).expect("serialize arg")),*],
+                        ::std::vec![#(::pactum::__serde_json::to_value(#napi_json_args).unwrap_or(::pactum::__serde_json::Value::Null)),*],
                     )
                     .await
-                    .unwrap_or_else(|err| panic!("JS resolver `{}` failed: {err}", #m_snake));
+                    .unwrap_or(());
                 },
             ),
             ReturnType::Type(_, ret_ty) => {
@@ -221,10 +224,10 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
                         quote! {
                             crate::call_js_async_method::<#ret_ty>(
                                 &self.#m_ident,
-                                vec![#(::pactum::__serde_json::to_value(#napi_json_args).expect("serialize arg")),*],
+                                ::std::vec![#(::pactum::__serde_json::to_value(#napi_json_args).unwrap_or(::pactum::__serde_json::Value::Null)),*],
                             )
                             .await
-                            .unwrap_or_else(|err| panic!("JS resolver `{}` failed: {err}", #m_snake))
+                            .unwrap_or_else(|err| ::pactum::FieldIssue::new("body", "JS_RESOLVER_ERROR", err.to_string()))
                         },
                     )
                 } else if is_vec_field_issue(ret_ty) {
@@ -241,10 +244,10 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
                         quote! {
                             crate::call_js_async_method::<#ret_ty>(
                                 &self.#m_ident,
-                                vec![#(::pactum::__serde_json::to_value(#napi_json_args).expect("serialize arg")),*],
+                                ::std::vec![#(::pactum::__serde_json::to_value(#napi_json_args).unwrap_or(::pactum::__serde_json::Value::Null)),*],
                             )
                             .await
-                            .unwrap_or_else(|err| panic!("JS resolver `{}` failed: {err}", #m_snake))
+                            .unwrap_or_else(|err| ::std::vec![::pactum::FieldIssue::new("body", "JS_RESOLVER_ERROR", err.to_string())])
                         },
                     )
                 } else {
@@ -256,7 +259,7 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
                         quote! {
                             crate::call_js_async_method::<#ret_ty>(
                                 &self.#m_ident,
-                                vec![#(::pactum::__serde_json::to_value(#napi_json_args).expect("serialize arg")),*],
+                                ::std::vec![#(::pactum::__serde_json::to_value(#napi_json_args).unwrap_or(::pactum::__serde_json::Value::Null)),*],
                             )
                             .await
                             .unwrap_or_else(|err| panic!("JS resolver `{}` failed: {err}", #m_snake))
@@ -278,7 +281,7 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
             #m_ident: crate::PactumJsMethod,
         });
         napi_binds.push(quote! {
-            #m_ident: crate::bind_js_method(env, &__obj, #m_camel, #m_snake)?,
+            #m_ident: crate::bind_js_method(__pactum_env, &__obj, #m_camel, #m_snake)?,
         });
         napi_methods.push(quote! {
             #async_kw fn #m_ident(#(#orig_params),*) #napi_ret {
@@ -287,7 +290,7 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
         });
     }
 
-    let rust_async_attr = if has_async {
+    let rust_async_attr = if has_method_async {
         quote! {
             #[cfg_attr(not(target_arch = "wasm32"), ::pactum::__async_trait::async_trait)]
             #[cfg_attr(target_arch = "wasm32", ::pactum::__async_trait::async_trait(?Send))]
@@ -295,26 +298,20 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
     } else {
         TokenStream::new()
     };
-    let uniffi_async_attr = if has_async {
-        quote! {
-            #[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-            #[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
-        }
-    } else {
-        TokenStream::new()
-    };
 
     let uniffi_export_mod = format_ident!("__pactum_uniffi_export_{snake}");
     let uniffi_mod = format_ident!("__pactum_uniffi_trait_{snake}");
-    let adapter_ident = format_ident!("{trait_ident}Adapter");
-    let uniffi_alias = format_ident!("{trait_ident}_pactum_uniffi");
-    let from_uniffi_fn = format_ident!("{trait_ident}_pactum_from_uniffi");
+    let adapter_ident = format_ident!("{trait_unraw}Adapter");
+    let uniffi_alias = format_ident!("{trait_unraw}_pactum_uniffi");
+    let from_uniffi_fn = format_ident!("{trait_unraw}_pactum_from_uniffi");
 
     let napi_mod = format_ident!("__pactum_napi_trait_{snake}");
-    let napi_struct = format_ident!("{trait_ident}Napi");
-    let from_napi_fn = format_ident!("{trait_ident}_pactum_from_napi");
+    let napi_struct = format_ident!("{trait_unraw}Napi");
+    let from_napi_fn = format_ident!("{trait_unraw}_pactum_from_napi");
 
-    let napi_tokens = if all_async {
+    let napi_tokens = if !cfg!(feature = "json") {
+        TokenStream::new()
+    } else if all_async {
         quote! {
             #cfg
             #[allow(unexpected_cfgs)]
@@ -335,19 +332,20 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
                 }
 
                 #[cfg(feature = "napi")]
+                #[allow(non_snake_case)]
                 pub fn #from_napi_fn(
-                    env: &::napi::Env,
-                    val: ::napi::bindgen_prelude::Unknown<'_>,
+                    __pactum_env: &::napi::Env,
+                    __pactum_val: ::napi::bindgen_prelude::Unknown<'_>,
                 ) -> ::napi::Result<::std::sync::Arc<dyn super::#trait_ident>> {
                     use ::napi::bindgen_prelude::{FromNapiValue, Object, ValueType};
                     use ::napi::JsValue as _;
-                    if !matches!(val.get_type()?, ValueType::Object) || val.is_array()? {
+                    if !matches!(__pactum_val.get_type()?, ValueType::Object) || __pactum_val.is_array()? {
                         return ::core::result::Result::Err(::napi::Error::from_reason(
                             "expected JS resolver object",
                         ));
                     }
                     let __obj: Object<'_> =
-                        unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
+                        unsafe { FromNapiValue::from_napi_value(__pactum_env.raw(), __pactum_val.raw())? };
                     ::core::result::Result::Ok(::std::sync::Arc::new(#napi_struct {
                         #(#napi_binds)*
                     }))
@@ -405,7 +403,7 @@ pub(crate) fn expand_trait(opts: ExportOpts, mut item: ItemTrait) -> Result<Toke
                 use super::*;
 
                 #[::uniffi::export(with_foreign)]
-                #uniffi_async_attr
+                #rust_async_attr
                 pub trait #trait_ident: ::core::marker::Send + ::core::marker::Sync {
                     #(#uniffi_methods)*
                 }

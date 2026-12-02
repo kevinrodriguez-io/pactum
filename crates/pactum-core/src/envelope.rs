@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use pactum_annotations::{
-    string_len, trim, DescribeModel, FieldSchema, FieldIssue, InvariantSpec, LengthUnit,
-    ModelKind, ModelSchema, Normalize, Validate, ValidationContext,
+    string_len, trim, AsyncValidate, AsyncValidationError, DescribeModel, FieldIssue, FieldSchema,
+    InvariantSpec, LengthUnit, ModelKind, ModelSchema, Normalize, ScopedValidate, Validate,
+    ValidationContext,
 };
 
 use crate::error::Error;
@@ -37,6 +38,53 @@ impl<C: Validate> Validate for ClientEnvelope<C> {
     }
 }
 
+impl<C: ScopedValidate<S>, S> ScopedValidate<S> for ClientEnvelope<C> {
+    fn validate_scoped_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldIssue>> {
+        let mut issues = Vec::new();
+        if let Err(v) = string_len("id", &self.id, Some(1), Some(128), LengthUnit::Chars) {
+            issues.push(v);
+        }
+        if let Err(inner) = self.command.validate_scoped_with(ctx) {
+            issues.extend(inner);
+        }
+        if issues.is_empty() {
+            Ok(())
+        } else {
+            Err(issues)
+        }
+    }
+}
+
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    pactum_annotations::__async_trait::async_trait
+)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    pactum_annotations::__async_trait::async_trait(?Send)
+)]
+impl<C, Res, S> AsyncValidate<Res, S> for ClientEnvelope<C>
+where
+    C: ScopedValidate<S> + AsyncValidate<Res, S> + Sync,
+    Res: ?Sized + Sync,
+    S: 'static,
+{
+    async fn validate_async_with(
+        &self,
+        ctx: &ValidationContext,
+        resolver: &Res,
+    ) -> Result<(), AsyncValidationError> {
+        if let Err(id_issue) = string_len("id", &self.id, Some(1), Some(128), LengthUnit::Chars) {
+            let mut issues = vec![id_issue];
+            if let Err(inner) = self.command.validate_scoped_with(ctx) {
+                issues.extend(inner);
+            }
+            return Err(AsyncValidationError::Issues(issues));
+        }
+        self.command.validate_async_with(ctx, resolver).await
+    }
+}
+
 impl<C: DescribeModel> DescribeModel for ClientEnvelope<C> {
     fn model_schema() -> ModelSchema {
         let cmd_schema = C::model_schema();
@@ -59,13 +107,22 @@ impl<C: DescribeModel> DescribeModel for ClientEnvelope<C> {
                     deprecated: false,
                     flatten: false,
                     normalizers: vec!["trim".to_string()],
-                    invariants: vec![InvariantSpec {
-                        code: "STRING_TOO_SHORT".to_string(),
-                        field: Some("id".to_string()),
-                        kind: "string_min".to_string(),
-                        detail: "min=1;unit=chars".to_string(),
-                        scope: None,
-                    }],
+                    invariants: vec![
+                        InvariantSpec {
+                            code: "STRING_TOO_SHORT".to_string(),
+                            field: Some("id".to_string()),
+                            kind: "string_min".to_string(),
+                            detail: "min=1;unit=chars".to_string(),
+                            scope: None,
+                        },
+                        InvariantSpec {
+                            code: "STRING_TOO_LONG".to_string(),
+                            field: Some("id".to_string()),
+                            kind: "string_max".to_string(),
+                            detail: "max=128;unit=chars".to_string(),
+                            scope: None,
+                        },
+                    ],
                     items: None,
                     map_keys: None,
                     map_values: None,
@@ -109,6 +166,7 @@ pub enum ServerEnvelope<R, E> {
 }
 
 impl<R, E> ServerEnvelope<R, E> {
+    #[must_use]
     pub fn from_pactum_error(id: Option<String>, err: &Error) -> Self {
         Self::Error {
             id,
@@ -127,7 +185,8 @@ impl<R: Normalize, E: Normalize> Normalize for ServerEnvelope<R, E> {
                 reply.normalize();
             }
             Self::Event { event } => event.normalize(),
-            Self::Error { .. } => {}
+            Self::Error { id: Some(id), .. } => trim(id),
+            Self::Error { id: None, .. } => {}
         }
     }
 }
@@ -135,8 +194,81 @@ impl<R: Normalize, E: Normalize> Normalize for ServerEnvelope<R, E> {
 impl<R: Validate, E: Validate> Validate for ServerEnvelope<R, E> {
     fn validate_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldIssue>> {
         match self {
-            Self::Reply { reply, .. } => reply.validate_with(ctx),
+            Self::Reply { id, reply } => {
+                let mut issues = Vec::new();
+                if let Err(v) = string_len("id", id, Some(1), Some(128), LengthUnit::Chars) {
+                    issues.push(v);
+                }
+                if let Err(inner) = reply.validate_with(ctx) {
+                    issues.extend(inner);
+                }
+                if issues.is_empty() {
+                    Ok(())
+                } else {
+                    Err(issues)
+                }
+            }
             Self::Event { event } => event.validate_with(ctx),
+            Self::Error { .. } => Ok(()),
+        }
+    }
+}
+
+impl<R: ScopedValidate<S>, E: ScopedValidate<S>, S> ScopedValidate<S> for ServerEnvelope<R, E> {
+    fn validate_scoped_with(&self, ctx: &ValidationContext) -> Result<(), Vec<FieldIssue>> {
+        match self {
+            Self::Reply { id, reply } => {
+                let mut issues = Vec::new();
+                if let Err(v) = string_len("id", id, Some(1), Some(128), LengthUnit::Chars) {
+                    issues.push(v);
+                }
+                if let Err(inner) = reply.validate_scoped_with(ctx) {
+                    issues.extend(inner);
+                }
+                if issues.is_empty() {
+                    Ok(())
+                } else {
+                    Err(issues)
+                }
+            }
+            Self::Event { event } => event.validate_scoped_with(ctx),
+            Self::Error { .. } => Ok(()),
+        }
+    }
+}
+
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    pactum_annotations::__async_trait::async_trait
+)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    pactum_annotations::__async_trait::async_trait(?Send)
+)]
+impl<R, E, Res, S> AsyncValidate<Res, S> for ServerEnvelope<R, E>
+where
+    R: ScopedValidate<S> + AsyncValidate<Res, S> + Sync,
+    E: AsyncValidate<Res, S> + Sync,
+    Res: ?Sized + Sync,
+    S: 'static,
+{
+    async fn validate_async_with(
+        &self,
+        ctx: &ValidationContext,
+        resolver: &Res,
+    ) -> Result<(), AsyncValidationError> {
+        match self {
+            Self::Reply { id, reply } => {
+                if let Err(id_issue) = string_len("id", id, Some(1), Some(128), LengthUnit::Chars) {
+                    let mut issues = vec![id_issue];
+                    if let Err(inner) = reply.validate_scoped_with(ctx) {
+                        issues.extend(inner);
+                    }
+                    return Err(AsyncValidationError::Issues(issues));
+                }
+                reply.validate_async_with(ctx, resolver).await
+            }
+            Self::Event { event } => event.validate_async_with(ctx, resolver).await,
             Self::Error { .. } => Ok(()),
         }
     }

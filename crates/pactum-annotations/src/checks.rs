@@ -7,7 +7,7 @@ use std::hash::Hash;
 use crate::context::ValidationContext;
 use crate::error::FieldIssue;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LengthUnit {
     Chars,
     Bytes,
@@ -15,6 +15,7 @@ pub enum LengthUnit {
 }
 
 impl LengthUnit {
+    #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "chars" => Some(Self::Chars),
@@ -24,7 +25,8 @@ impl LengthUnit {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Chars => "chars",
             Self::Bytes => "bytes",
@@ -32,11 +34,20 @@ impl LengthUnit {
         }
     }
 
-    fn len(self, value: &str) -> usize {
-        match self {
-            Self::Chars => value.chars().count(),
-            Self::Bytes => value.len(),
-            Self::Utf16 => value.encode_utf16().count(),
+    fn bounded_len(self, value: &str, cap: Option<usize>) -> usize {
+        match (self, cap) {
+            (Self::Bytes, _) => value.len(),
+            (Self::Chars, Some(limit)) => {
+                if value.len() <= limit {
+                    return value.chars().count();
+                }
+                value.chars().take(limit.saturating_add(1)).count()
+            }
+            (Self::Chars, None) => value.chars().count(),
+            (Self::Utf16, Some(limit)) => {
+                value.encode_utf16().take(limit.saturating_add(1)).count()
+            }
+            (Self::Utf16, None) => value.encode_utf16().count(),
         }
     }
 }
@@ -48,7 +59,12 @@ pub fn string_len(
     max: Option<usize>,
     unit: LengthUnit,
 ) -> Result<(), FieldIssue> {
-    let len = unit.len(value);
+    let cap = match (min, max) {
+        (_, Some(max)) => Some(max),
+        (Some(min), None) => Some(min.saturating_sub(1)),
+        (None, None) => None,
+    };
+    let len = unit.bounded_len(value, cap);
     if let Some(min) = min {
         if len < min {
             return Err(FieldIssue::new(
@@ -95,7 +111,7 @@ pub fn ascii(field: &str, value: &str) -> Result<(), FieldIssue> {
 }
 
 pub fn alphanumeric(field: &str, value: &str) -> Result<(), FieldIssue> {
-    if value.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+    if value.bytes().all(|b| b.is_ascii_alphanumeric()) {
         Ok(())
     } else {
         Err(FieldIssue::new(
@@ -172,12 +188,13 @@ pub trait NumericValue: Copy {
 }
 
 /// Exact comparison between an `i128` and an `f64` bound without lossy `i128 as f64` casts.
+#[allow(clippy::cast_possible_truncation, clippy::float_cmp)]
 pub(crate) fn cmp_i128_f64(value: i128, bound: f64) -> Option<Ordering> {
+    const I128_MIN_F64: f64 = -170_141_183_460_469_231_731_687_303_715_884_105_728.0; // -2^127 (exact)
+    const I128_UPPER_EXCL_F64: f64 = 170_141_183_460_469_231_731_687_303_715_884_105_728.0; // +2^127 (exact)
     if bound.is_nan() {
         return None;
     }
-    const I128_MIN_F64: f64 = -170_141_183_460_469_231_731_687_303_715_884_105_728.0; // -2^127 (exact)
-    const I128_UPPER_EXCL_F64: f64 = 170_141_183_460_469_231_731_687_303_715_884_105_728.0; // +2^127 (exact)
     if bound < I128_MIN_F64 {
         return Some(Ordering::Greater);
     }
@@ -196,11 +213,12 @@ pub(crate) fn cmp_i128_f64(value: i128, bound: f64) -> Option<Ordering> {
 }
 
 /// Exact comparison between a `u128` and an `f64` bound without lossy `u128 as f64` casts.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::float_cmp)]
 pub(crate) fn cmp_u128_f64(value: u128, bound: f64) -> Option<Ordering> {
+    const U128_UPPER_EXCL_F64: f64 = 340_282_366_920_938_463_463_374_607_431_768_211_456.0; // +2^128 (exact)
     if bound.is_nan() {
         return None;
     }
-    const U128_UPPER_EXCL_F64: f64 = 340_282_366_920_938_463_463_374_607_431_768_211_456.0; // +2^128 (exact)
     if bound < 0.0 {
         return Some(Ordering::Greater);
     }
@@ -215,6 +233,64 @@ pub(crate) fn cmp_u128_f64(value: u128, bound: f64) -> Option<Ordering> {
         Some(Ordering::Less)
     } else {
         Some(Ordering::Greater)
+    }
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn check_float_multiple_of(
+    field: &str,
+    val: f64,
+    multiple_of: i64,
+    eps: f64,
+    max_tol: f64,
+) -> Result<(), FieldIssue> {
+    if multiple_of == 0 || !val.is_finite() {
+        return Err(FieldIssue::new(
+            field,
+            "NUMBER_NOT_MULTIPLE",
+            format!("must be a multiple of {multiple_of}"),
+        ));
+    }
+    let m_i128 = i128::from(multiple_of).abs();
+    if val == 0.0 {
+        return Ok(());
+    }
+    // Above 2^53, `multiple_of as f64` loses integer precision; evaluate exact integer remainder.
+    if m_i128 > (1_i128 << 53) {
+        if val.fract() == 0.0
+            && matches!(
+                cmp_i128_f64(i128::MIN, val),
+                Some(Ordering::Less | Ordering::Equal)
+            )
+            && matches!(
+                cmp_i128_f64(i128::MAX, val),
+                Some(Ordering::Greater | Ordering::Equal)
+            )
+            && (val as i128) % m_i128 == 0
+        {
+            return Ok(());
+        }
+        return Err(FieldIssue::new(
+            field,
+            "NUMBER_NOT_MULTIPLE",
+            format!("must be a multiple of {multiple_of}"),
+        ));
+    }
+
+    let abs_val = val.abs();
+    let m_abs = (m_i128 as f64).abs();
+    // IEEE-754 `%` (fmod) is exact for all finite floats when `m_abs` is exact.
+    let rem = abs_val % m_abs;
+    let dist = rem.min(m_abs - rem);
+    let tol = (8.0 * eps * abs_val).min(max_tol);
+    if dist <= tol {
+        Ok(())
+    } else {
+        Err(FieldIssue::new(
+            field,
+            "NUMBER_NOT_MULTIPLE",
+            format!("must be a multiple of {multiple_of}"),
+        ))
     }
 }
 
@@ -269,7 +345,7 @@ macro_rules! impl_numeric_int {
                         }
                     }
                     if let Some(multiple_of) = multiple_of {
-                        let m = multiple_of as i128;
+                        let m = i128::from(multiple_of);
                         if m == 0 || val % m != 0 {
                             return Err(FieldIssue::new(
                                 field,
@@ -364,7 +440,14 @@ macro_rules! impl_numeric_uint {
                         }
                     }
                     if let Some(multiple_of) = multiple_of {
-                        if multiple_of <= 0 || val % (multiple_of as u128) != 0 {
+                        let Ok(m) = u128::try_from(multiple_of) else {
+                            return Err(FieldIssue::new(
+                                field,
+                                "NUMBER_NOT_MULTIPLE",
+                                format!("must be a multiple of {multiple_of}"),
+                            ));
+                        };
+                        if m == 0 || val % m != 0 {
                             return Err(FieldIssue::new(
                                 field,
                                 "NUMBER_NOT_MULTIPLE",
@@ -399,77 +482,162 @@ macro_rules! impl_numeric_uint {
     };
 }
 
-macro_rules! impl_numeric_float {
-    ($($ty:ty),*) => {
-        $(
-            impl NumericValue for $ty {
-                fn check_bounds(
-                    self,
-                    field: &str,
-                    min: Option<f64>,
-                    max: Option<f64>,
-                    gt: Option<f64>,
-                    lt: Option<f64>,
-                    multiple_of: Option<i64>,
-                ) -> Result<(), FieldIssue> {
-                    let val = self as f64;
-                    number_f64(field, val, min, max, gt, lt)?;
-                    if let Some(multiple_of) = multiple_of {
-                        let m = multiple_of as f64;
-                        if m == 0.0 || !m.is_finite() {
-                            return Err(FieldIssue::new(
-                                field,
-                                "NUMBER_NOT_MULTIPLE",
-                                format!("must be a multiple of {multiple_of}"),
-                            ));
-                        }
-                        let q = val / m;
-                        if !q.is_finite() || (q - q.round()).abs() > 1e-9 {
-                            return Err(FieldIssue::new(
-                                field,
-                                "NUMBER_NOT_MULTIPLE",
-                                format!("must be a multiple of {multiple_of}"),
-                            ));
-                        }
-                    }
-                    Ok(())
-                }
-
-                fn check_positive(self, field: &str) -> Result<(), FieldIssue> {
-                    if self.is_finite() && (self as f64) > 0.0 {
-                        Ok(())
-                    } else {
-                        Err(FieldIssue::new(
-                            field,
-                            "NUMBER_NOT_POSITIVE",
-                            "must be positive",
-                        ))
-                    }
-                }
-
-                fn check_non_negative(self, field: &str) -> Result<(), FieldIssue> {
-                    if self.is_finite() && (self as f64) >= 0.0 {
-                        Ok(())
-                    } else {
-                        Err(FieldIssue::new(
-                            field,
-                            "NUMBER_NEGATIVE",
-                            "must be non-negative",
-                        ))
-                    }
-                }
-
-                fn check_finite(self, field: &str) -> Result<(), FieldIssue> {
-                    finite_f64(field, self as f64)
-                }
-            }
-        )*
-    };
-}
-
 impl_numeric_int!(i8, i16, i32, i64, i128, isize);
 impl_numeric_uint!(u8, u16, u32, u64, u128, usize);
-impl_numeric_float!(f32, f64);
+
+#[allow(clippy::cast_possible_truncation)]
+fn cmp_f32_bound(value: f32, bound: f64) -> Option<Ordering> {
+    if value.is_nan() || bound.is_nan() {
+        return None;
+    }
+    if bound > f64::from(f32::MAX) {
+        return Some(Ordering::Less);
+    }
+    if bound < f64::from(f32::MIN) {
+        return Some(Ordering::Greater);
+    }
+    value.partial_cmp(&(bound as f32))
+}
+
+impl NumericValue for f32 {
+    fn check_bounds(
+        self,
+        field: &str,
+        min: Option<f64>,
+        max: Option<f64>,
+        gt: Option<f64>,
+        lt: Option<f64>,
+        multiple_of: Option<i64>,
+    ) -> Result<(), FieldIssue> {
+        if !self.is_finite() {
+            return Err(FieldIssue::new(
+                field,
+                "NUMBER_NOT_FINITE",
+                "must be finite",
+            ));
+        }
+        if let Some(min) = min {
+            if !matches!(cmp_f32_bound(self, min), Some(Ordering::Equal | Ordering::Greater)) {
+                return Err(FieldIssue::new(
+                    field,
+                    "NUMBER_TOO_SMALL",
+                    format!("must be >= {min}"),
+                ));
+            }
+        }
+        if let Some(max) = max {
+            if !matches!(cmp_f32_bound(self, max), Some(Ordering::Equal | Ordering::Less)) {
+                return Err(FieldIssue::new(
+                    field,
+                    "NUMBER_TOO_LARGE",
+                    format!("must be <= {max}"),
+                ));
+            }
+        }
+        if let Some(gt) = gt {
+            if !matches!(cmp_f32_bound(self, gt), Some(Ordering::Greater)) {
+                return Err(FieldIssue::new(
+                    field,
+                    "NUMBER_NOT_GT",
+                    format!("must be > {gt}"),
+                ));
+            }
+        }
+        if let Some(lt) = lt {
+            if !matches!(cmp_f32_bound(self, lt), Some(Ordering::Less)) {
+                return Err(FieldIssue::new(
+                    field,
+                    "NUMBER_NOT_LT",
+                    format!("must be < {lt}"),
+                ));
+            }
+        }
+        if let Some(multiple_of) = multiple_of {
+            check_float_multiple_of(
+                field,
+                f64::from(self),
+                multiple_of,
+                f64::from(f32::EPSILON),
+                1e-5,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn check_positive(self, field: &str) -> Result<(), FieldIssue> {
+        if self.is_finite() && self > 0.0 {
+            Ok(())
+        } else {
+            Err(FieldIssue::new(
+                field,
+                "NUMBER_NOT_POSITIVE",
+                "must be positive",
+            ))
+        }
+    }
+
+    fn check_non_negative(self, field: &str) -> Result<(), FieldIssue> {
+        if self.is_finite() && self >= 0.0 {
+            Ok(())
+        } else {
+            Err(FieldIssue::new(
+                field,
+                "NUMBER_NEGATIVE",
+                "must be non-negative",
+            ))
+        }
+    }
+
+    fn check_finite(self, field: &str) -> Result<(), FieldIssue> {
+        finite_f64(field, f64::from(self))
+    }
+}
+
+impl NumericValue for f64 {
+    fn check_bounds(
+        self,
+        field: &str,
+        min: Option<f64>,
+        max: Option<f64>,
+        gt: Option<f64>,
+        lt: Option<f64>,
+        multiple_of: Option<i64>,
+    ) -> Result<(), FieldIssue> {
+        number_f64(field, self, min, max, gt, lt)?;
+        if let Some(multiple_of) = multiple_of {
+            check_float_multiple_of(field, self, multiple_of, f64::EPSILON, 1e-9)?;
+        }
+        Ok(())
+    }
+
+    fn check_positive(self, field: &str) -> Result<(), FieldIssue> {
+        if self.is_finite() && self > 0.0 {
+            Ok(())
+        } else {
+            Err(FieldIssue::new(
+                field,
+                "NUMBER_NOT_POSITIVE",
+                "must be positive",
+            ))
+        }
+    }
+
+    fn check_non_negative(self, field: &str) -> Result<(), FieldIssue> {
+        if self.is_finite() && self >= 0.0 {
+            Ok(())
+        } else {
+            Err(FieldIssue::new(
+                field,
+                "NUMBER_NEGATIVE",
+                "must be non-negative",
+            ))
+        }
+    }
+
+    fn check_finite(self, field: &str) -> Result<(), FieldIssue> {
+        finite_f64(field, self)
+    }
+}
 
 pub fn number_i64(
     field: &str,
@@ -517,8 +685,8 @@ pub fn number_i64(
         }
     }
     if let Some(multiple_of) = multiple_of {
-        let m = multiple_of as i128;
-        if m == 0 || (value as i128) % m != 0 {
+        let m = i128::from(multiple_of);
+        if m == 0 || i128::from(value) % m != 0 {
             return Err(FieldIssue::new(
                 field,
                 "NUMBER_NOT_MULTIPLE",
@@ -650,7 +818,7 @@ pub fn list_len<T>(
 }
 
 pub fn list_unique<T: Eq + Hash>(field: &str, value: &[T]) -> Result<(), FieldIssue> {
-    let mut seen = HashSet::with_capacity(value.len());
+    let mut seen = HashSet::with_capacity(value.len().min(4096));
     for item in value {
         if !seen.insert(item) {
             return Err(FieldIssue::new(
@@ -720,6 +888,7 @@ pub fn timestamp_ms(
     Ok(())
 }
 
+#[must_use]
 pub fn prefix_nested(parent: &str, issues: Vec<FieldIssue>) -> Vec<FieldIssue> {
     if parent.is_empty() {
         return issues;
@@ -742,8 +911,10 @@ pub fn prefix_nested(parent: &str, issues: Vec<FieldIssue>) -> Vec<FieldIssue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::norms::ClampNum;
 
     #[test]
+    #[allow(clippy::cast_precision_loss)]
     fn i64_bounds_above_2_pow_53_are_exact() {
         let two_53 = 1i64 << 53;
         let two_53_plus_1 = two_53 + 1;
@@ -759,12 +930,41 @@ mod tests {
     }
 
     #[test]
-    fn float_multiple_of_symmetric_near_multiples() {
+    #[allow(clippy::cast_precision_loss)]
+    fn float_multiple_of_exact_and_rejects_large_scale_false_positives() {
         assert!(9.999_999_999_999_998_f64
             .check_bounds("v", None, None, None, None, Some(10))
             .is_ok());
         assert!(10.5_f64
             .check_bounds("v", None, None, None, None, Some(10))
             .is_err());
+        assert!(500.0_f64
+            .check_bounds("v", None, None, None, None, Some(1_000_000_000_000))
+            .is_err());
+        assert!(((1_i64 << 54) as f64)
+            .check_bounds("v", None, None, None, None, Some(10))
+            .is_err());
+        assert!((((1_i64 << 50) * 10) as f64)
+            .check_bounds("v", None, None, None, None, Some(10))
+            .is_ok());
+    }
+
+    #[test]
+    fn f32_bounds_and_clamp_round_trip_cleanly() {
+        assert!(0.3_f32
+            .check_bounds("v", None, Some(0.3), None, None, None)
+            .is_ok());
+        assert!(0.3_f32
+            .check_bounds("v", None, None, Some(0.3), None, None)
+            .is_err());
+        assert!(0.7_f32
+            .check_bounds("v", Some(0.7), None, None, None, None)
+            .is_ok());
+
+        let mut x = 0.0_f32;
+        x.clamp_in_place(0.7, 1.0);
+        assert!(x
+            .check_bounds("v", Some(0.7), Some(1.0), None, None, None)
+            .is_ok());
     }
 }

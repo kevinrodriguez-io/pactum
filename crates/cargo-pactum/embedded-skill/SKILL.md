@@ -2,9 +2,9 @@
 name: pactum
 description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, standardizing or migrating existing shared Rust cores (rust-domain, hand-rolled UniFFI, NAPI-RS, wasm-bindgen, or serde DTO crates), adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
 license: Apache-2.0
-compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.6"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
+compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.7"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
 metadata:
-  version: "0.6.1"
+  version: "0.7.0"
   verified-on: "2026-12-01"
 ---
 
@@ -140,7 +140,7 @@ contract! {
 
 ## Fast sanity checks
 
-- `cargo pactum check` discovers globbed workspace crates (honoring `exclude` and optional `pactum.toml` `[check]` overrides), checks default + non-NAPI feature dependency trees for banned IO/DB/runtime crates, and AST-checks `.rs` sources (banning `std::{fs,net,process,env}`, `trait Controller`, `fn dispatch`, `fn/mod ws_channel` while ignoring `#[cfg(test)]`, comments, strings, and unrelated domain names).
+- `cargo pactum check` discovers globbed workspace crates (honoring `exclude` and optional `pactum.toml` `[check]` overrides), checks default + non-NAPI feature dependency trees for banned IO/DB/runtime crates, and AST-checks `.rs` sources (banning `std::{fs,net,process,env}`, `std::os::*` IO handles, `include*!` file embeds, `trait Controller`, `fn dispatch`, `fn/mod ws_channel` while ignoring `#[cfg(test)]`, comments, strings, and unrelated domain names).
 - Every `#[serde(rename_all = "camelCase")]` field reports wire keys (`clientId`) in `FieldIssue.field` and `FieldSchema.name`.
 - `cargo pactum idl [-p <crate>]` extracts ContractCatalog IDL JSON directly without a hand-written binary.
 - `cargo pactum diff old.idl.json new.idl.json` (or `--against <git-ref>`) catches breaking contract changes in CI.

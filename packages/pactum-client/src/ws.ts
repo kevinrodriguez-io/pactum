@@ -42,6 +42,7 @@ export type PactumWsWirePayload = string | ArrayBuffer | ArrayBufferView | Blob;
 
 export type PactumWsSocketLike = {
   readonly readyState?: number | undefined;
+  binaryType?: string | undefined;
   send(data: PactumWsWirePayload): void;
   close(code?: number, reason?: string): void;
   addEventListener(type: "open", listener: (event: unknown) => void): void;
@@ -139,7 +140,7 @@ function parseDefaultWsJson(text: string): PactumServerEnvelope<unknown, unknown
   if (parsed === null || typeof parsed !== "object") return null;
   const record = parsed as Record<string, unknown>;
   if (record.frame === "reply") {
-    return typeof record.id === "string"
+    return typeof record.id === "string" && "reply" in record
       ? (parsed as PactumServerEnvelope<unknown, unknown>)
       : null;
   }
@@ -206,17 +207,28 @@ export function createWebSocketTransport(
         ? new WsCtor(options.url, options.protocols)
         : new WsCtor(options.url);
   }
+  if (!options.decode && socket.binaryType === "blob") {
+    try {
+      socket.binaryType = "arraybuffer";
+    } catch {
+      // Read-only mock or non-standard socket; fall back to Blob decoding.
+    }
+  }
 
   const frameListeners = new Set<(frame: PactumServerEnvelope<unknown, unknown>) => void>();
   const closeListeners = new Set<(reason?: unknown) => void>();
   const errorListeners = new Set<(error: unknown) => void>();
-  const pendingQueue: Array<{
+  type QueueEntry = {
     payload: PactumWsWirePayload;
     resolve: () => void;
     reject: (err: unknown) => void;
-  }> = [];
+    cleanup?: (() => void) | undefined;
+  };
+  const pendingQueue: QueueEntry[] = [];
   let closing = socket.readyState === 2 || socket.readyState === 3;
+  let socketClosed = socket.readyState === 3;
   let closed = socket.readyState === 3;
+  let callerClosed = false;
   let decodeTail: Promise<void> = Promise.resolve();
   let pendingDecodes = 0;
 
@@ -233,7 +245,10 @@ export function createWebSocketTransport(
   const rejectPendingQueue = (err: PactumWsError) => {
     while (pendingQueue.length > 0) {
       const item = pendingQueue.shift();
-      if (item) item.reject(err);
+      if (item) {
+        item.cleanup?.();
+        item.reject(err);
+      }
     }
   };
 
@@ -250,12 +265,13 @@ export function createWebSocketTransport(
 
   const handleOpen = () => {
     while (pendingQueue.length > 0) {
-      if (closed || closing || socket.readyState === 2 || socket.readyState === 3) {
+      if (closed || closing || socketClosed || socket.readyState === 2 || socket.readyState === 3) {
         rejectPendingQueue(new PactumWsError("SOCKET_CLOSED", "WebSocket is closed"));
         return;
       }
       const next = pendingQueue.shift();
       if (!next) continue;
+      next.cleanup?.();
       try {
         socket.send(next.payload);
         next.resolve();
@@ -267,7 +283,7 @@ export function createWebSocketTransport(
   };
 
   const handleMessage = (ev: unknown) => {
-    if (closed) return;
+    if (closed || socketClosed) return;
     const raw =
       ev !== null && typeof ev === "object" && "data" in ev
         ? (ev as { data: unknown }).data
@@ -314,21 +330,37 @@ export function createWebSocketTransport(
     if (!closed) emitError(ev);
   };
 
-  const handleClose = (ev: unknown) => {
+  const finalizeClose = (ev: unknown) => {
     if (closed) return;
     closed = true;
-    closing = true;
-    rejectPendingQueue(new PactumWsError("SOCKET_CLOSED", "WebSocket is closed"));
-    socket.removeEventListener("open", handleOpen);
-    socket.removeEventListener("message", handleMessage);
-    socket.removeEventListener("error", handleError);
-    socket.removeEventListener("close", handleClose);
-    for (const listener of Array.from(closeListeners)) {
+    const listeners = Array.from(closeListeners);
+    frameListeners.clear();
+    errorListeners.clear();
+    closeListeners.clear();
+    for (const listener of listeners) {
       try {
         listener(ev);
       } catch {
         // Isolate close listener failures.
       }
+    }
+  };
+
+  const handleClose = (ev: unknown) => {
+    if (closed) return;
+    if (!socketClosed) {
+      socketClosed = true;
+      closing = true;
+      rejectPendingQueue(new PactumWsError("SOCKET_CLOSED", "WebSocket is closed"));
+      socket.removeEventListener("open", handleOpen);
+      socket.removeEventListener("message", handleMessage);
+      socket.removeEventListener("error", handleError);
+      socket.removeEventListener("close", handleClose);
+    }
+    if (pendingDecodes > 0 && !callerClosed) {
+      decodeTail = decodeTail.then(() => finalizeClose(ev));
+    } else {
+      finalizeClose(ev);
     }
   };
 
@@ -340,42 +372,76 @@ export function createWebSocketTransport(
   }
 
   return {
-    send(frame: PactumClientEnvelope<unknown>) {
-      if (closed || closing || socket.readyState === 2 || socket.readyState === 3) {
+    send(frame: PactumClientEnvelope<unknown>, sendOptions?: PactumWsSendOptions) {
+      if (closed || closing || socketClosed || socket.readyState === 2 || socket.readyState === 3) {
         throw new PactumWsError("SOCKET_CLOSED", "WebSocket is closed");
+      }
+      const signal = sendOptions?.signal;
+      if (signal?.aborted) {
+        return Promise.reject(
+          new PactumWsError("ABORTED", `Command "${frame.id}" was aborted`, [], frame.id),
+        );
       }
       const payload: PactumWsWirePayload = options.encode
         ? options.encode(frame)
         : JSON.stringify(frame);
       if (socket.readyState === 0) {
         return new Promise<void>((resolve, reject) => {
-          pendingQueue.push({ payload, resolve, reject });
+          const entry: QueueEntry = { payload, resolve, reject };
+          if (signal) {
+            const onAbort = () => {
+              const idx = pendingQueue.indexOf(entry);
+              if (idx >= 0) {
+                pendingQueue.splice(idx, 1);
+              }
+              entry.cleanup?.();
+              reject(
+                new PactumWsError("ABORTED", `Command "${frame.id}" was aborted`, [], frame.id),
+              );
+            };
+            entry.cleanup = () => {
+              signal.removeEventListener("abort", onAbort);
+            };
+            signal.addEventListener("abort", onAbort, { once: true });
+          }
+          pendingQueue.push(entry);
         });
       }
       socket.send(payload);
     },
     onFrame(listener) {
-      frameListeners.add(listener);
+      if (!closed) frameListeners.add(listener);
       return () => {
         frameListeners.delete(listener);
       };
     },
     onClose(listener) {
+      if (closed) {
+        queueMicrotask(() => {
+          try {
+            listener(undefined);
+          } catch {
+            // Isolate close listener failures.
+          }
+        });
+        return () => {};
+      }
       closeListeners.add(listener);
       return () => {
         closeListeners.delete(listener);
       };
     },
     onError(listener) {
-      errorListeners.add(listener);
+      if (!closed) errorListeners.add(listener);
       return () => {
         errorListeners.delete(listener);
       };
     },
     close(code?: number, reason?: string) {
+      callerClosed = true;
       if (closed || closing) {
-        if (!closed && (socket.readyState === 3 || socket.readyState === undefined)) {
-          handleClose(reason);
+        if (!closed) {
+          finalizeClose(reason);
         }
         return;
       }
@@ -400,19 +466,23 @@ export function createWebSocketTransport(
 
 function resolveWsTransport<SendOptions extends PactumWsSendOptions>(
   options: PactumWsClientOptions<SendOptions>,
-): PactumWsTransport<SendOptions> {
-  return "transport" in options && options.transport !== undefined
-    ? options.transport
-    : (createWebSocketTransport(
-        options as PactumWebSocketOptions,
-      ) as unknown as PactumWsTransport<SendOptions>);
+): { transport: PactumWsTransport<SendOptions>; isBuiltin: boolean } {
+  if ("transport" in options && options.transport !== undefined) {
+    return { transport: options.transport, isBuiltin: false };
+  }
+  return {
+    transport: createWebSocketTransport(
+      options as PactumWebSocketOptions,
+    ) as unknown as PactumWsTransport<SendOptions>,
+    isBuiltin: true,
+  };
 }
 
 export function createWsSession<
   TEvent,
   SendOptions extends PactumWsSendOptions = PactumWsSendOptions,
 >(options: PactumWsClientOptions<SendOptions>): PactumWsSession<TEvent, SendOptions> {
-  const transport = resolveWsTransport(options);
+  const { transport, isBuiltin } = resolveWsTransport(options);
 
   const eventListeners = new Set<(event: TEvent) => void>();
   const errorListeners = new Set<(error: unknown) => void>();
@@ -426,7 +496,15 @@ export function createWsSession<
     { resolve: (value: unknown) => void; reject: (err: unknown) => void }
   >();
   let seq = 0;
-  const makeId = options.makeId ?? (() => `req_${++seq}`);
+  const makeId =
+    options.makeId ??
+    (() => {
+      let candidate = `req_${++seq}`;
+      while (pending.has(candidate)) {
+        candidate = `req_${++seq}`;
+      }
+      return candidate;
+    });
 
   const rejectAllPending = (err: PactumWsError) => {
     for (const entry of Array.from(pending.values())) {
@@ -468,7 +546,11 @@ export function createWsSession<
     closed = true;
     detachTransport();
     rejectAllPending(new PactumWsError("SOCKET_CLOSED", "WebSocket transport closed"));
-    for (const listener of Array.from(closeListeners)) {
+    const listeners = Array.from(closeListeners);
+    eventListeners.clear();
+    errorListeners.clear();
+    closeListeners.clear();
+    for (const listener of listeners) {
       try {
         listener(reason);
       } catch {
@@ -542,6 +624,7 @@ export function createWsSession<
         reject(new PactumWsError("ABORTED", `Command "${id}" was aborted`, [], id));
         return;
       }
+      const builtinCancel = isBuiltin ? new AbortController() : undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const cleanup = () => {
         if (pending.get(id) === pendingEntry) {
@@ -561,6 +644,7 @@ export function createWsSession<
         },
       };
       const onAbort = () => {
+        builtinCancel?.abort();
         pendingEntry.reject(new PactumWsError("ABORTED", `Command "${id}" was aborted`, [], id));
       };
       if (signal) {
@@ -569,6 +653,7 @@ export function createWsSession<
       const timeoutMs = init?.timeoutMs ?? options.defaultTimeoutMs;
       if (timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0) {
         timer = setTimeout(() => {
+          builtinCancel?.abort();
           pendingEntry.reject(
             new PactumWsError("TIMEOUT", `Command "${id}" timed out after ${timeoutMs}ms`, [], id),
           );
@@ -576,7 +661,11 @@ export function createWsSession<
       }
       pending.set(id, pendingEntry);
       try {
-        const res = transport.send({ id, command }, init);
+        const transportOpts =
+          builtinCancel !== undefined
+            ? ({ ...(init ?? {}), signal: builtinCancel.signal } as SendOptions)
+            : init;
+        const res = transport.send({ id, command }, transportOpts);
         if (res && typeof (res as Promise<void>).then === "function") {
           (res as Promise<void>).catch((err) => {
             if (pending.get(id) === pendingEntry) {
@@ -595,18 +684,28 @@ export function createWsSession<
   return {
     base: {
       onEvent(listener: (event: TEvent) => void): () => void {
-        eventListeners.add(listener);
+        if (!closed) eventListeners.add(listener);
         return () => {
           eventListeners.delete(listener);
         };
       },
       onError(listener: (error: unknown) => void): () => void {
-        errorListeners.add(listener);
+        if (!closed) errorListeners.add(listener);
         return () => {
           errorListeners.delete(listener);
         };
       },
       onClose(listener: (reason?: unknown) => void): () => void {
+        if (closed) {
+          queueMicrotask(() => {
+            try {
+              listener(undefined);
+            } catch {
+              // Isolate close listener failures.
+            }
+          });
+          return () => {};
+        }
         closeListeners.add(listener);
         return () => {
           closeListeners.delete(listener);
@@ -629,7 +728,7 @@ export function createWsEventSession<
   TEvent,
   SendOptions extends PactumWsSendOptions = PactumWsSendOptions,
 >(options: PactumWsClientOptions<SendOptions>): PactumWsBaseClient<TEvent> {
-  const transport = resolveWsTransport(options);
+  const { transport } = resolveWsTransport(options);
 
   const eventListeners = new Set<(event: TEvent) => void>();
   const errorListeners = new Set<(error: unknown) => void>();
@@ -671,7 +770,11 @@ export function createWsEventSession<
     if (closed) return;
     closed = true;
     detachTransport();
-    for (const listener of Array.from(closeListeners)) {
+    const listeners = Array.from(closeListeners);
+    eventListeners.clear();
+    errorListeners.clear();
+    closeListeners.clear();
+    for (const listener of listeners) {
       try {
         listener(reason);
       } catch {
@@ -713,18 +816,28 @@ export function createWsEventSession<
 
   return {
     onEvent(listener: (event: TEvent) => void): () => void {
-      eventListeners.add(listener);
+      if (!closed) eventListeners.add(listener);
       return () => {
         eventListeners.delete(listener);
       };
     },
     onError(listener: (error: unknown) => void): () => void {
-      errorListeners.add(listener);
+      if (!closed) errorListeners.add(listener);
       return () => {
         errorListeners.delete(listener);
       };
     },
     onClose(listener: (reason?: unknown) => void): () => void {
+      if (closed) {
+        queueMicrotask(() => {
+          try {
+            listener(undefined);
+          } catch {
+            // Isolate close listener failures.
+          }
+        });
+        return () => {};
+      }
       closeListeners.add(listener);
       return () => {
         closeListeners.delete(listener);

@@ -7,9 +7,11 @@ use crate::catalog::OperationSpec;
 use crate::path::{parse_path_template, PathSegment};
 
 use super::types::{
-    format_ts_key, json_literal, model_all_fields_optional, normalize_ident_key, rust_type_to_ts,
-    strip_generic_wrapper, to_lower_camel_case, write_method_jsdoc,
+    format_ts_key, format_ts_obj_key, json_literal, model_all_fields_optional, normalize_ident_key,
+    rust_type_to_ts, strip_generic_wrapper, to_lower_camel_case, write_method_jsdoc,
 };
+
+const RESERVED_HTTP_CLIENT_METHODS: &[&str] = &["then"];
 
 pub(super) const RESERVED_HTTP_CLIENT_EXPORTS: &[&str] = &[
     "PactumFetch",
@@ -37,7 +39,7 @@ pub(super) fn render_http_client_section(
     } else {
         out.push_str("export const CONTRACT_ROUTES = {\n");
         for op in routed_ops {
-            let key = format_ts_key(&op.name);
+            let key = format_ts_obj_key(&op.name);
             let method = json_literal(&op.method.as_deref().unwrap_or("GET").to_ascii_uppercase());
             let path = json_literal(op.path.as_deref().unwrap_or("/"));
             let status = op.status.unwrap_or(200);
@@ -108,6 +110,8 @@ fn parse_client_path_segments(raw_path: &str) -> Vec<PathSegment> {
                 out.push(PathSegment::Wildcard(name.to_string()));
             } else if let Some(name) = trimmed.strip_suffix("...") {
                 out.push(PathSegment::Wildcard(name.to_string()));
+            } else if let Some(name) = trimmed.strip_suffix(":path") {
+                out.push(PathSegment::Wildcard(name.to_string()));
             } else {
                 out.push(PathSegment::Param(trimmed.to_string()));
             }
@@ -128,10 +132,15 @@ fn resolve_client_method_names(ops: &[&OperationSpec]) -> Vec<String> {
         .iter()
         .map(|op| {
             let camel = to_lower_camel_case(&op.name);
-            let chosen = if camel.is_empty() {
+            let base = if camel.is_empty() {
                 op.name.clone()
             } else {
                 camel
+            };
+            let chosen = if RESERVED_HTTP_CLIENT_METHODS.contains(&base.as_str()) {
+                format!("{base}Op")
+            } else {
+                base
             };
             *counts.entry(chosen.clone()).or_insert(0) += 1;
             chosen
@@ -140,11 +149,15 @@ fn resolve_client_method_names(ops: &[&OperationSpec]) -> Vec<String> {
     ops.iter()
         .zip(candidates)
         .map(|(op, cand)| {
-            if counts.get(&cand).copied().unwrap_or(0) > 1 {
+            let mut resolved = if counts.get(&cand).copied().unwrap_or(0) > 1 {
                 op.name.clone()
             } else {
                 cand
+            };
+            if RESERVED_HTTP_CLIENT_METHODS.contains(&resolved.as_str()) {
+                resolved = format!("{resolved}Op");
             }
+            resolved
         })
         .collect()
 }
@@ -206,6 +219,7 @@ struct ClientMethodMeta<'a> {
     op: &'a OperationSpec,
     segs: &'a [PathSegment],
     method_key: String,
+    obj_key: String,
     method_upper: String,
     status: u16,
     is_unit_response: bool,
@@ -231,6 +245,7 @@ fn build_client_method_meta<'a>(
         rust_type_to_ts(&op.response)
     };
     let method_key = format_ts_key(method_name);
+    let obj_key = format_ts_obj_key(method_name);
 
     let placeholders: Vec<(&str, bool)> = segs
         .iter()
@@ -293,6 +308,7 @@ fn build_client_method_meta<'a>(
         op,
         segs,
         method_key,
+        obj_key,
         method_upper,
         status,
         is_unit_response,
@@ -408,6 +424,6 @@ fn render_client_method_spec(
         fields.push("hasBody: true".to_string());
     }
 
-    writeln!(out, "  {}: {{ {} }},", meta.method_key, fields.join(", "))
+    writeln!(out, "  {}: {{ {} }},", meta.obj_key, fields.join(", "))
         .expect("write http method spec");
 }
