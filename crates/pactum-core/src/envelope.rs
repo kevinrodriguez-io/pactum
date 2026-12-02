@@ -55,7 +55,14 @@ impl<C: ScopedValidate<S>, S> ScopedValidate<S> for ClientEnvelope<C> {
     }
 }
 
-#[pactum_annotations::__async_trait::async_trait]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    pactum_annotations::__async_trait::async_trait
+)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    pactum_annotations::__async_trait::async_trait(?Send)
+)]
 impl<C, Res, S> AsyncValidate<Res, S> for ClientEnvelope<C>
 where
     C: ScopedValidate<S> + AsyncValidate<Res, S> + Sync,
@@ -230,7 +237,14 @@ impl<R: ScopedValidate<S>, E: ScopedValidate<S>, S> ScopedValidate<S> for Server
     }
 }
 
-#[pactum_annotations::__async_trait::async_trait]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    pactum_annotations::__async_trait::async_trait
+)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    pactum_annotations::__async_trait::async_trait(?Send)
+)]
 impl<R, E, Res, S> AsyncValidate<Res, S> for ServerEnvelope<R, E>
 where
     R: ScopedValidate<S> + AsyncValidate<Res, S> + Sync,
