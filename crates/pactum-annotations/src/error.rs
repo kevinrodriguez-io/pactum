@@ -67,6 +67,12 @@ pub enum AsyncValidationError {
     Host(HostError),
 }
 
+impl From<FieldIssue> for AsyncValidationError {
+    fn from(issue: FieldIssue) -> Self {
+        Self::Issues(vec![issue])
+    }
+}
+
 impl From<Vec<FieldIssue>> for AsyncValidationError {
     fn from(issues: Vec<FieldIssue>) -> Self {
         Self::Issues(issues)
@@ -82,19 +88,63 @@ impl From<HostError> for AsyncValidationError {
 impl std::fmt::Display for AsyncValidationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Issues(issues) => {
-                if let Some(first) = issues.first() {
-                    write!(f, "{first}")
-                } else {
-                    write!(f, "validation failed")
+            Self::Issues(issues) => match issues.as_slice() {
+                [] => write!(f, "validation failed"),
+                [only] => write!(f, "{only}"),
+                [first, rest @ ..] => {
+                    write!(f, "{first}")?;
+                    for issue in rest {
+                        write!(f, "; {issue}")?;
+                    }
+                    Ok(())
                 }
-            }
+            },
             Self::Host(err) => write!(f, "{err}"),
         }
     }
 }
 
-impl std::error::Error for AsyncValidationError {}
+impl std::error::Error for AsyncValidationError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Issues(issues) => issues
+                .first()
+                .map(|issue| issue as &(dyn std::error::Error + 'static)),
+            Self::Host(err) => Some(err),
+        }
+    }
+}
+
+impl crate::traits::Normalize for HostError {
+    fn normalize(&mut self) {}
+}
+
+impl crate::traits::Validate for HostError {
+    fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldIssue>> {
+        Ok(())
+    }
+}
+
+impl<S> crate::traits::ScopedValidate<S> for HostError {
+    fn validate_scoped_with(
+        &self,
+        _ctx: &crate::context::ValidationContext,
+    ) -> Result<(), Vec<FieldIssue>> {
+        Ok(())
+    }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
+#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+impl<R: ?Sized + Sync, S> crate::traits::AsyncValidate<R, S> for HostError {
+    async fn validate_async_with(
+        &self,
+        _ctx: &crate::context::ValidationContext,
+        _resolver: &R,
+    ) -> Result<(), AsyncValidationError> {
+        Ok(())
+    }
+}
 
 impl crate::traits::Normalize for FieldIssue {
     fn normalize(&mut self) {}

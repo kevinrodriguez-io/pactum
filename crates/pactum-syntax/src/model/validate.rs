@@ -1,6 +1,7 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Group, TokenStream, TokenTree};
 use quote::quote;
-use syn::{Error, Expr, Ident, Path, Result};
+use syn::ext::IdentExt;
+use syn::{Error, Ident, Path, Result};
 
 use super::parse::{is_async_check, is_option};
 use super::{companion_path, Check, Constraint, FieldInfo, PhoneLocale};
@@ -8,26 +9,30 @@ use super::{companion_path, Check, Constraint, FieldInfo, PhoneLocale};
 pub(crate) fn validate_fields_for_scope(
     fields: &[FieldInfo],
     constraints: &[Constraint],
-    scope: Option<(&str, &TokenStream)>,
+    scope: Option<(&str, Option<&TokenStream>)>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
     for field in fields {
+        if field.skipped {
+            continue;
+        }
         let Some(access) = field.member_access() else {
             continue;
         };
         stmts.push(validate_value_for_scope(
-            access,
+            &access,
             field.issue_name(),
             is_option(&field.ty),
             &field.checks,
-            Some(quote! { self }),
+            Some(&quote! { self }),
+            None,
             false,
             scope,
             krate,
         )?);
     }
-    let constraint_checks = constraint_tokens(constraints, scope.map(|(s, _)| s), krate)?;
+    let constraint_checks = constraint_tokens(constraints, scope.map(|(s, _)| s), krate);
     Ok(quote! {
         #(#stmts)*
         #constraint_checks
@@ -37,17 +42,23 @@ pub(crate) fn validate_fields_for_scope(
 pub(crate) fn validate_binding_fields_for_scope(
     fields: &[FieldInfo],
     idents: &[Ident],
-    scope: Option<(&str, &TokenStream)>,
+    is_named_variant: bool,
+    scope: Option<(&str, Option<&TokenStream>)>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
+    let variant_fields = if is_named_variant { Some(idents) } else { None };
     for (field, ident) in fields.iter().zip(idents) {
+        if field.skipped {
+            continue;
+        }
         stmts.push(validate_value_for_scope(
-            quote! { #ident },
+            &quote! { #ident },
             field.issue_name(),
             is_option(&field.ty),
             &field.checks,
             None,
+            variant_fields,
             true,
             scope,
             krate,
@@ -81,13 +92,14 @@ fn sync_checks_for_scope<'a>(checks: &'a [Check], scope_name: Option<&str>) -> V
 
 #[allow(clippy::too_many_arguments)]
 fn validate_value_for_scope(
-    owned_access: TokenStream,
+    owned_access: &TokenStream,
     field_name: &str,
     is_opt: bool,
     checks: &[Check],
-    self_access: Option<TokenStream>,
+    self_access: Option<&TokenStream>,
+    variant_fields: Option<&[Ident]>,
     already_ref: bool,
-    scope: Option<(&str, &TokenStream)>,
+    scope: Option<(&str, Option<&TokenStream>)>,
     krate: &Path,
 ) -> Result<TokenStream> {
     let mut stmts = Vec::new();
@@ -97,28 +109,29 @@ fn validate_value_for_scope(
         quote! { &(#owned_access) }
     };
     let filtered = sync_checks_for_scope(checks, scope.map(|(s, _)| s));
-    let scope_ty = scope.map(|(_, ty)| ty);
+    let scope_ty = scope.and_then(|(_, ty)| ty);
     for check in filtered {
         if is_opt && !matches!(check, Check::Nested) {
             let inner = quote! { __v };
             let check_stmt = check_tokens_with_scope(
                 check,
-                quote! { #field_name },
+                &quote! { #field_name },
                 &inner,
-                self_access.as_ref(),
-                quote! { __issues },
+                self_access,
+                variant_fields,
+                &quote! { __issues },
                 scope_ty,
                 krate,
             )?;
             if already_ref {
                 stmts.push(quote! {
-                    if let Some(ref __v) = *#owned_access {
+                    if let ::core::option::Option::Some(ref __v) = *#owned_access {
                         #check_stmt
                     }
                 });
             } else {
                 stmts.push(quote! {
-                    if let Some(ref __v) = #owned_access {
+                    if let ::core::option::Option::Some(ref __v) = #owned_access {
                         #check_stmt
                     }
                 });
@@ -126,10 +139,11 @@ fn validate_value_for_scope(
         } else if is_opt && matches!(check, Check::Nested) {
             let check_stmt = check_tokens_with_scope(
                 check,
-                quote! { #field_name },
-                &quote! { #owned_access },
-                self_access.as_ref(),
-                quote! { __issues },
+                &quote! { #field_name },
+                owned_access,
+                self_access,
+                variant_fields,
+                &quote! { __issues },
                 scope_ty,
                 krate,
             )?;
@@ -137,10 +151,11 @@ fn validate_value_for_scope(
         } else {
             let check_stmt = check_tokens_with_scope(
                 check,
-                quote! { #field_name },
+                &quote! { #field_name },
                 &place,
-                self_access.as_ref(),
-                quote! { __issues },
+                self_access,
+                variant_fields,
+                &quote! { __issues },
                 scope_ty,
                 krate,
             )?;
@@ -152,21 +167,23 @@ fn validate_value_for_scope(
 
 pub(crate) fn check_tokens(
     check: &Check,
-    field_expr: TokenStream,
+    field_expr: &TokenStream,
     access: &TokenStream,
     self_access: Option<&TokenStream>,
-    sink: TokenStream,
+    sink: &TokenStream,
     krate: &Path,
 ) -> Result<TokenStream> {
-    check_tokens_with_scope(check, field_expr, access, self_access, sink, None, krate)
+    check_tokens_with_scope(check, field_expr, access, self_access, None, sink, None, krate)
 }
 
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn check_tokens_with_scope(
     check: &Check,
-    field_expr: TokenStream,
+    field_expr: &TokenStream,
     access: &TokenStream,
     self_access: Option<&TokenStream>,
-    sink: TokenStream,
+    variant_fields: Option<&[Ident]>,
+    sink: &TokenStream,
     scope_ty: Option<&TokenStream>,
     krate: &Path,
 ) -> Result<TokenStream> {
@@ -237,14 +254,25 @@ fn check_tokens_with_scope(
         Check::Phone {
             locale: Some(PhoneLocale::Field(ident)),
         } => {
-            let base = self_access.cloned().ok_or_else(|| {
-                Error::new(
+            let locale_expr = if let Some(base) = self_access {
+                quote! { &#base.#ident }
+            } else if let Some(vfields) = variant_fields {
+                if vfields.iter().any(|f| f == ident) {
+                    quote! { #ident }
+                } else {
+                    return Err(Error::new(
+                        ident.span(),
+                        format!("unknown variant field `{ident}` in phone(locale = self.{ident})"),
+                    ));
+                }
+            } else {
+                return Err(Error::new(
                     ident.span(),
-                    "phone(locale = self.field) requires a struct receiver",
-                )
-            })?;
+                    "phone(locale = self.field) requires a struct or named enum variant receiver",
+                ));
+            };
             quote! {
-                let __r = #krate::check_phone_locale(#field_expr, #access, &#base.#ident);
+                let __r = #krate::check_phone_locale(#field_expr, #access, #locale_expr);
                 #push
             }
         }
@@ -335,7 +363,7 @@ fn check_tokens_with_scope(
             let max_t = opt_i64(*max);
             quote! {
                 let __r = #krate::timestamp_ms(
-                    #field_expr, *#access, #min_t, #max_t, #after_now, #before_now, ctx,
+                    #field_expr, *#access, #min_t, #max_t, #after_now, #before_now, __pactum_ctx,
                 );
                 #push
             }
@@ -343,100 +371,133 @@ fn check_tokens_with_scope(
         Check::List { min, max, unique } => {
             let min_t = opt_usize(*min);
             let max_t = opt_usize(*max);
-            let unique_check = if *unique {
+            if *unique {
                 quote! {
-                    let __r = #krate::list_unique(#field_expr, #access);
-                    #push
+                    match #krate::list_len(#field_expr, #access, #min_t, #max_t) {
+                        ::core::result::Result::Ok(()) => {
+                            let __r = #krate::list_unique(#field_expr, #access);
+                            #push
+                        }
+                        ::core::result::Result::Err(__e) => {
+                            #sink.push(__e);
+                        }
+                    }
                 }
             } else {
-                quote! {}
-            };
-            quote! {
-                let __r = #krate::list_len(#field_expr, #access, #min_t, #max_t);
-                #push
-                #unique_check
+                quote! {
+                    let __r = #krate::list_len(#field_expr, #access, #min_t, #max_t);
+                    #push
+                }
             }
         }
         Check::Each { checks, .. } => {
             let mut inner_stmts = Vec::new();
+            let empty_field = quote! { "" };
+            let local_sink = quote! { __elem_issues };
             for c in checks {
-                inner_stmts.push(check_tokens(
+                inner_stmts.push(check_tokens_with_scope(
                     c,
-                    quote! { &__elem_field },
+                    &empty_field,
                     &quote! { __item },
                     self_access,
-                    sink.clone(),
+                    variant_fields,
+                    &local_sink,
+                    scope_ty,
                     krate,
                 )?);
             }
             quote! {
                 for (__idx, __item) in (#access).iter().enumerate() {
-                    let __elem_field = ::std::format!("{}[{__idx}]", #field_expr);
+                    let mut __elem_issues: ::std::vec::Vec<#krate::FieldIssue> = ::std::vec::Vec::new();
                     #(#inner_stmts)*
+                    if !__elem_issues.is_empty() {
+                        let __elem_field = ::std::format!("{}[{__idx}]", #field_expr);
+                        #sink.extend(#krate::prefix_nested(&__elem_field, __elem_issues));
+                    }
                 }
             }
         }
         Check::Keys { checks } => {
             let mut inner_stmts = Vec::new();
+            let empty_field = quote! { "" };
+            let local_sink = quote! { __key_issues };
             for c in checks {
-                inner_stmts.push(check_tokens(
+                inner_stmts.push(check_tokens_with_scope(
                     c,
-                    quote! { &__key_field },
+                    &empty_field,
                     &quote! { __k },
                     self_access,
-                    sink.clone(),
+                    variant_fields,
+                    &local_sink,
+                    scope_ty,
                     krate,
                 )?);
             }
             quote! {
                 for (__k, _) in (#access).iter() {
-                    let __prefix: &str = #field_expr;
-                    let __key_field = if __prefix.is_empty() {
-                        ::std::format!("{__k}")
-                    } else {
-                        ::std::format!("{__prefix}.{__k}")
-                    };
+                    let mut __key_issues: ::std::vec::Vec<#krate::FieldIssue> = ::std::vec::Vec::new();
                     #(#inner_stmts)*
+                    if !__key_issues.is_empty() {
+                        let __prefix: &str = #field_expr;
+                        let __key_field = if __prefix.is_empty() {
+                            ::std::format!("{__k}")
+                        } else {
+                            ::std::format!("{__prefix}.{__k}")
+                        };
+                        #sink.extend(#krate::prefix_nested(&__key_field, __key_issues));
+                    }
                 }
             }
         }
         Check::Values { checks, .. } => {
             let mut inner_stmts = Vec::new();
+            let empty_field = quote! { "" };
+            let local_sink = quote! { __val_issues };
             for c in checks {
-                inner_stmts.push(check_tokens(
+                inner_stmts.push(check_tokens_with_scope(
                     c,
-                    quote! { &__val_field },
+                    &empty_field,
                     &quote! { __v_item },
                     self_access,
-                    sink.clone(),
+                    variant_fields,
+                    &local_sink,
+                    scope_ty,
                     krate,
                 )?);
             }
             quote! {
                 for (__k, __v_item) in (#access).iter() {
-                    let __prefix: &str = #field_expr;
-                    let __val_field = if __prefix.is_empty() {
-                        ::std::format!("{__k}")
-                    } else {
-                        ::std::format!("{__prefix}.{__k}")
-                    };
+                    let mut __val_issues: ::std::vec::Vec<#krate::FieldIssue> = ::std::vec::Vec::new();
                     #(#inner_stmts)*
+                    if !__val_issues.is_empty() {
+                        let __prefix: &str = #field_expr;
+                        let __val_field = if __prefix.is_empty() {
+                            ::std::format!("{__k}")
+                        } else {
+                            ::std::format!("{__prefix}.{__k}")
+                        };
+                        #sink.extend(#krate::prefix_nested(&__val_field, __val_issues));
+                    }
                 }
             }
         }
         Check::Any(branches) => {
             let mut branch_blocks = Vec::new();
+            let fname = quote! { __field_name };
+            let bsink = quote! { __branch };
             for branch in branches {
-                let check_stmt = check_tokens(
+                let check_stmt = check_tokens_with_scope(
                     branch,
-                    quote! { __field_name },
+                    &fname,
                     access,
                     self_access,
-                    quote! { __branch },
+                    variant_fields,
+                    &bsink,
+                    scope_ty,
                     krate,
                 )?;
                 branch_blocks.push(quote! {
-                    {
+                    if !__any_ok {
                         let mut __branch = ::std::vec::Vec::new();
                         #check_stmt
                         if __branch.is_empty() {
@@ -461,12 +522,16 @@ fn check_tokens_with_scope(
             }
         }
         Check::Not(inner) => {
-            let inner_stmt = check_tokens(
+            let fname = quote! { __field_name };
+            let nsink = quote! { __not_issues };
+            let inner_stmt = check_tokens_with_scope(
                 inner,
-                quote! { __field_name },
+                &fname,
                 access,
                 self_access,
-                quote! { __not_issues },
+                variant_fields,
+                &nsink,
+                scope_ty,
                 krate,
             )?;
             quote! {
@@ -484,26 +549,29 @@ fn check_tokens_with_scope(
                 }
             }
         }
-        Check::Nested => match scope_ty {
-            Some(st) => quote! {
-                {
-                    if let ::core::result::Result::Err(__inner) =
-                        <_ as #krate::ScopedValidate<#st>>::validate_scoped_with(#access, ctx)
+        Check::Nested => {
+            if let Some(st) = scope_ty {
+                quote! {
                     {
-                        #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+                        if let ::core::result::Result::Err(__inner) =
+                            <_ as #krate::ScopedValidate<#st>>::validate_scoped_with(#access, __pactum_ctx)
+                        {
+                            #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+                        }
                     }
                 }
-            },
-            None => quote! {
-                {
-                    #[allow(unused_imports)]
-                    use #krate::Validate as _;
-                    if let ::core::result::Result::Err(__inner) = (#access).validate_with(ctx) {
-                        #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+            } else {
+                quote! {
+                    {
+                        #[allow(unused_imports)]
+                        use #krate::Validate as _;
+                        if let ::core::result::Result::Err(__inner) = (#access).validate_with(__pactum_ctx) {
+                            #sink.extend(#krate::prefix_nested(#field_expr, __inner));
+                        }
                     }
                 }
-            },
-        },
+            }
+        }
         Check::BoolIsTrue => quote! {
             let __r = #krate::bool_is_true(#field_expr, *#access);
             #push
@@ -511,7 +579,7 @@ fn check_tokens_with_scope(
         Check::Rule(path) => {
             let check_fn = companion_path(path, "pactum_check");
             quote! {
-                if let ::core::result::Result::Err(__rule_errs) = #check_fn(#field_expr, #access, ctx) {
+                if let ::core::result::Result::Err(__rule_errs) = #check_fn(#field_expr, #access, __pactum_ctx) {
                     #sink.extend(__rule_errs);
                 }
             }
@@ -546,7 +614,7 @@ pub(crate) fn constraint_tokens(
     constraints: &[Constraint],
     scope_name: Option<&str>,
     krate: &Path,
-) -> Result<TokenStream> {
+) -> TokenStream {
     let mut stmts = Vec::new();
     for c in constraints {
         if c.async_kind.is_some() || !constraint_matches_scope(c, scope_name) {
@@ -562,94 +630,116 @@ pub(crate) fn constraint_tokens(
             }
         });
     }
-    Ok(quote! { #(#stmts)* })
+    quote! { #(#stmts)* }
 }
 
 pub(crate) fn variant_constraint_tokens(
     constraints: &[Constraint],
+    field_idents: &[Ident],
+    is_named_variant: bool,
     scope_name: Option<&str>,
     krate: &Path,
-) -> Result<TokenStream> {
+) -> TokenStream {
     let mut stmts = Vec::new();
     for c in constraints {
         if c.async_kind.is_some() || !constraint_matches_scope(c, scope_name) {
             continue;
         }
-        let mut expr = c.expr.clone();
-        replace_self_fields(&mut expr);
+        let expr = &c.expr;
+        let rewritten =
+            rewrite_self_fields_tokens(quote! { #expr }, field_idents, is_named_variant);
         let code = &c.code;
         let field = &c.field;
         let reason = &c.reason;
         stmts.push(quote! {
-            if !(#expr) {
+            if !(#rewritten) {
                 __issues.push(#krate::constraint_issue(#field, #code, #reason));
             }
         });
     }
-    Ok(quote! { #(#stmts)* })
+    quote! { #(#stmts)* }
 }
 
-fn replace_self_fields(expr: &mut Expr) {
-    match expr {
-        Expr::Field(f) => {
-            let is_self = matches!(&*f.base, Expr::Path(p) if p.path.is_ident("self"));
-            if is_self {
-                if let syn::Member::Named(ident) = &f.member {
-                    let mut segs = syn::punctuated::Punctuated::new();
-                    segs.push(syn::PathSegment::from(ident.clone()));
-                    *expr = Expr::Path(syn::ExprPath {
-                        attrs: Vec::new(),
-                        qself: None,
-                        path: Path {
-                            leading_colon: None,
-                            segments: segs,
-                        },
-                    });
-                    return;
+fn rewrite_self_fields_tokens(
+    stream: TokenStream,
+    field_idents: &[Ident],
+    is_named_variant: bool,
+) -> TokenStream {
+    let tokens: Vec<TokenTree> = stream.into_iter().collect();
+    let mut out = TokenStream::new();
+    let mut i = 0;
+    while i < tokens.len() {
+        if i + 2 < tokens.len() {
+            if let (TokenTree::Ident(base), TokenTree::Punct(dot)) = (&tokens[i], &tokens[i + 1]) {
+                if base == "self" && dot.as_char() == '.' {
+                    let next_is_call = matches!(
+                        tokens.get(i + 3),
+                        Some(TokenTree::Group(g)) if g.delimiter() == proc_macro2::Delimiter::Parenthesis
+                    );
+                    if !next_is_call {
+                        match &tokens[i + 2] {
+                            TokenTree::Ident(member) if is_named_variant => {
+                                if let Some(bound) = field_idents
+                                    .iter()
+                                    .find(|f| f.unraw() == member.unraw())
+                                {
+                                    out.extend(quote! { (*#bound) });
+                                    i += 3;
+                                    continue;
+                                }
+                            }
+                            TokenTree::Literal(lit) if !is_named_variant => {
+                                if let Ok(idx) = lit.to_string().parse::<usize>() {
+                                    if let Some(bound) = field_idents.get(idx) {
+                                        out.extend(quote! { (*#bound) });
+                                        i += 3;
+                                        continue;
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
                 }
             }
-            replace_self_fields(&mut f.base);
         }
-        Expr::Binary(b) => {
-            replace_self_fields(&mut b.left);
-            replace_self_fields(&mut b.right);
-        }
-        Expr::Unary(u) => replace_self_fields(&mut u.expr),
-        Expr::Paren(p) => replace_self_fields(&mut p.expr),
-        Expr::Group(g) => replace_self_fields(&mut g.expr),
-        Expr::Call(c) => {
-            replace_self_fields(&mut c.func);
-            for arg in &mut c.args {
-                replace_self_fields(arg);
+        match &tokens[i] {
+            TokenTree::Group(g) => {
+                let inner =
+                    rewrite_self_fields_tokens(g.stream(), field_idents, is_named_variant);
+                let mut new_group = Group::new(g.delimiter(), inner);
+                new_group.set_span(g.span());
+                out.extend(std::iter::once(TokenTree::Group(new_group)));
+            }
+            other => {
+                out.extend(std::iter::once(other.clone()));
             }
         }
-        Expr::MethodCall(m) => {
-            replace_self_fields(&mut m.receiver);
-            for arg in &mut m.args {
-                replace_self_fields(arg);
-            }
-        }
-        _ => {}
+        i += 1;
     }
+    out
 }
 
 fn opt_usize(value: Option<usize>) -> TokenStream {
-    match value {
-        Some(v) => quote! { ::core::option::Option::Some(#v) },
-        None => quote! { ::core::option::Option::None },
+    if let Some(v) = value {
+        quote! { ::core::option::Option::Some(#v) }
+    } else {
+        quote! { ::core::option::Option::None }
     }
 }
 
 fn opt_i64(value: Option<i64>) -> TokenStream {
-    match value {
-        Some(v) => quote! { ::core::option::Option::Some(#v) },
-        None => quote! { ::core::option::Option::None },
+    if let Some(v) = value {
+        quote! { ::core::option::Option::Some(#v) }
+    } else {
+        quote! { ::core::option::Option::None }
     }
 }
 
 fn opt_f64(value: Option<f64>) -> TokenStream {
-    match value {
-        Some(v) => quote! { ::core::option::Option::Some(#v) },
-        None => quote! { ::core::option::Option::None },
+    if let Some(v) = value {
+        quote! { ::core::option::Option::Some(#v) }
+    } else {
+        quote! { ::core::option::Option::None }
     }
 }

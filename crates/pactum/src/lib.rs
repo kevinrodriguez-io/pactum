@@ -39,9 +39,9 @@ pub use pactum_annotations::{
     positive_i64, prefix_nested, starts_with, string_len, strip_whitespace, timestamp_ms, trim,
     uppercase, AsyncCheckOutcome, AsyncCheckResult, AsyncValidate, AsyncValidationError,
     CheckOutcome, CivilDate, ClampNum, Client, CommandSpec, DescribeModel, DialPlan, FieldIssue,
-    FieldSchema, HostError, IntoAsyncError, InvariantSpec, LengthUnit, ModelKind, ModelSchema,
-    Normalize, NumericValue, ScopedValidate, Server, Validate, ValidationContext, VariantSchema,
-    DIAL_PLANS,
+    FieldSchema, HostError, IntoAsyncError, IntoSyncError, InvariantSpec, LengthUnit, ModelKind,
+    ModelSchema, Normalize, NumericValue, ScopedValidate, Server, Validate, ValidationContext,
+    VariantSchema, DIAL_PLANS,
 };
 
 #[cfg(feature = "json")]
@@ -49,11 +49,12 @@ pub use pactum_core::{
     render_agent_tools_json, render_idl_json, render_json_schema, render_openapi_json,
     render_typescript, render_typescript_client, render_typescript_client_with,
     render_typescript_with, RouteBinding, TypeScriptClientOptions, TypeScriptOptions,
+    DEFAULT_TS_RUNTIME_IMPORT,
 };
 pub use pactum_core::{
-    decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with,
-    decode_scoped, decode_scoped_with, decode_with, encode, encode_scoped, encode_scoped_with,
-    encode_with, format_segments, parse_path_template, peek_string_field, peek_string_field_bounded,
+    decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with, decode_scoped,
+    decode_scoped_with, decode_with, encode, encode_scoped, encode_scoped_with, encode_with,
+    format_segments, parse_path_template, peek_string_field, peek_string_field_bounded,
     render_owned_segments, render_segments, validate_model, validate_model_async,
     validate_model_async_in, validate_model_async_in_with, validate_model_async_with,
     validate_model_scoped, validate_model_scoped_with, validate_model_with, ClientEnvelope,
@@ -66,9 +67,9 @@ pub use pactum_macros::{
     PactumModel,
 };
 
-/// Scaffold UniFFI once in a contract crate and pull in the wasm2 allocator on `wasm32`.
+/// Scaffold UniFFI once in a contract crate and pull in the `wasm2` allocator on `wasm32`.
 ///
-/// The calling crate must depend on `uniffi` (and `uniffi-runtime-wasm` for wasm32 targets).
+/// The calling crate must depend on `uniffi` (and `uniffi-runtime-wasm` for `wasm32` targets).
 #[macro_export]
 macro_rules! setup_uniffi {
     () => {
@@ -78,13 +79,15 @@ macro_rules! setup_uniffi {
         extern crate uniffi_runtime_wasm as _;
 
         /// Host-facing codec selector. Converts into [`pactum::Format`].
-        #[derive(Debug, Clone, Copy, ::uniffi::Enum)]
+        #[derive(
+            ::core::fmt::Debug, ::core::clone::Clone, ::core::marker::Copy, ::uniffi::Enum,
+        )]
         pub enum HostFormat {
             Binary,
             Json,
         }
 
-        impl From<HostFormat> for $crate::Format {
+        impl ::core::convert::From<HostFormat> for $crate::Format {
             fn from(value: HostFormat) -> Self {
                 match value {
                     HostFormat::Binary => $crate::Format::Binary,
@@ -94,14 +97,20 @@ macro_rules! setup_uniffi {
         }
 
         /// One field or cross-field invariant failure exposed over UniFFI.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Record,
+        )]
         pub struct PactumIssue {
-            pub field: String,
-            pub code: String,
-            pub reason: String,
+            pub field: ::std::string::String,
+            pub code: ::std::string::String,
+            pub reason: ::std::string::String,
         }
 
-        impl From<$crate::FieldIssue> for PactumIssue {
+        impl ::core::convert::From<$crate::FieldIssue> for PactumIssue {
             fn from(v: $crate::FieldIssue) -> Self {
                 Self {
                     field: v.field,
@@ -111,7 +120,7 @@ macro_rules! setup_uniffi {
             }
         }
 
-        impl From<PactumIssue> for $crate::FieldIssue {
+        impl ::core::convert::From<PactumIssue> for $crate::FieldIssue {
             fn from(v: PactumIssue) -> Self {
                 Self {
                     field: v.field,
@@ -122,16 +131,22 @@ macro_rules! setup_uniffi {
         }
 
         /// Discoverable invariant spec exposed over UniFFI.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Record,
+        )]
         pub struct PactumInvariantSpec {
-            pub code: String,
-            pub field: ::core::option::Option<String>,
-            pub kind: String,
-            pub detail: String,
-            pub scope: ::core::option::Option<String>,
+            pub code: ::std::string::String,
+            pub field: ::core::option::Option<::std::string::String>,
+            pub kind: ::std::string::String,
+            pub detail: ::std::string::String,
+            pub scope: ::core::option::Option<::std::string::String>,
         }
 
-        impl From<$crate::InvariantSpec> for PactumInvariantSpec {
+        impl ::core::convert::From<$crate::InvariantSpec> for PactumInvariantSpec {
             fn from(v: $crate::InvariantSpec) -> Self {
                 Self {
                     code: v.code,
@@ -144,19 +159,25 @@ macro_rules! setup_uniffi {
         }
 
         /// Discoverable field schema exposed over UniFFI.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Record,
+        )]
         pub struct PactumFieldSchema {
-            pub name: String,
-            pub type_name: String,
+            pub name: ::std::string::String,
+            pub type_name: ::std::string::String,
             pub optional: bool,
-            pub doc: ::core::option::Option<String>,
+            pub doc: ::core::option::Option<::std::string::String>,
             pub deprecated: bool,
             pub flatten: bool,
-            pub normalizers: ::std::vec::Vec<String>,
+            pub normalizers: ::std::vec::Vec<::std::string::String>,
             pub invariants: ::std::vec::Vec<PactumInvariantSpec>,
         }
 
-        impl From<$crate::FieldSchema> for PactumFieldSchema {
+        impl ::core::convert::From<$crate::FieldSchema> for PactumFieldSchema {
             fn from(v: $crate::FieldSchema) -> Self {
                 Self {
                     name: v.name,
@@ -176,17 +197,23 @@ macro_rules! setup_uniffi {
         }
 
         /// Discoverable command entry exposed over UniFFI.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Record,
+        )]
         pub struct PactumCommandSpec {
-            pub name: String,
-            pub reply: String,
-            pub doc: ::core::option::Option<String>,
+            pub name: ::std::string::String,
+            pub reply: ::std::string::String,
+            pub doc: ::core::option::Option<::std::string::String>,
             pub deprecated: bool,
             pub fields: ::std::vec::Vec<PactumFieldSchema>,
             pub invariants: ::std::vec::Vec<PactumInvariantSpec>,
         }
 
-        impl From<$crate::CommandSpec> for PactumCommandSpec {
+        impl ::core::convert::From<$crate::CommandSpec> for PactumCommandSpec {
             fn from(v: $crate::CommandSpec) -> Self {
                 Self {
                     name: v.name,
@@ -208,23 +235,29 @@ macro_rules! setup_uniffi {
         }
 
         /// Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Record,
+        )]
         pub struct PactumOperationSpec {
-            pub name: String,
-            pub body: ::core::option::Option<String>,
-            pub response: String,
-            pub method: ::core::option::Option<String>,
-            pub path: ::core::option::Option<String>,
+            pub name: ::std::string::String,
+            pub body: ::core::option::Option<::std::string::String>,
+            pub response: ::std::string::String,
+            pub method: ::core::option::Option<::std::string::String>,
+            pub path: ::core::option::Option<::std::string::String>,
             pub status: ::core::option::Option<u16>,
-            pub path_params: ::core::option::Option<String>,
-            pub query: ::core::option::Option<String>,
-            pub headers: ::core::option::Option<String>,
+            pub path_params: ::core::option::Option<::std::string::String>,
+            pub query: ::core::option::Option<::std::string::String>,
+            pub headers: ::core::option::Option<::std::string::String>,
             pub errors: ::std::vec::Vec<u16>,
-            pub doc: ::core::option::Option<String>,
+            pub doc: ::core::option::Option<::std::string::String>,
             pub deprecated: bool,
         }
 
-        impl From<$crate::OperationSpec> for PactumOperationSpec {
+        impl ::core::convert::From<$crate::OperationSpec> for PactumOperationSpec {
             fn from(v: $crate::OperationSpec) -> Self {
                 Self {
                     name: v.name,
@@ -244,7 +277,14 @@ macro_rules! setup_uniffi {
         }
 
         /// Syntax preset for rendering parameterized paths and trailing wildcards across routers.
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, ::uniffi::Enum)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::marker::Copy,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Enum,
+        )]
         pub enum PactumPathStyle {
             Brace,
             BraceStar,
@@ -255,7 +295,7 @@ macro_rules! setup_uniffi {
             Angle,
         }
 
-        impl From<PactumPathStyle> for $crate::PathStyle {
+        impl ::core::convert::From<PactumPathStyle> for $crate::PathStyle {
             fn from(value: PactumPathStyle) -> Self {
                 match value {
                     PactumPathStyle::Brace => Self::Brace,
@@ -270,14 +310,20 @@ macro_rules! setup_uniffi {
         }
 
         /// Parsed path segment AST exposed over UniFFI for custom router adapters.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Enum)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Enum,
+        )]
         pub enum PactumPathSegment {
-            Static { value: String },
-            Param { name: String },
-            Wildcard { name: String },
+            Static { value: ::std::string::String },
+            Param { name: ::std::string::String },
+            Wildcard { name: ::std::string::String },
         }
 
-        impl From<$crate::PathSegmentMeta> for PactumPathSegment {
+        impl ::core::convert::From<$crate::PathSegmentMeta> for PactumPathSegment {
             fn from(seg: $crate::PathSegmentMeta) -> Self {
                 match seg {
                     $crate::PathSegmentMeta::Static(v) => Self::Static {
@@ -294,14 +340,20 @@ macro_rules! setup_uniffi {
         }
 
         /// Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Record)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Record,
+        )]
         pub struct PactumRoute {
-            pub name: String,
-            pub method: String,
-            pub path: String,
-            pub pattern: String,
+            pub name: ::std::string::String,
+            pub method: ::std::string::String,
+            pub path: ::std::string::String,
+            pub pattern: ::std::string::String,
             pub status: u16,
-            pub colon_path: String,
+            pub colon_path: ::std::string::String,
             pub segments: ::std::vec::Vec<PactumPathSegment>,
         }
 
@@ -314,7 +366,7 @@ macro_rules! setup_uniffi {
                 let (path, pattern) = match style {
                     ::core::option::Option::Some(s) => {
                         let rendered = $crate::render_segments(meta.segments, s);
-                        let pat = format!("{} {}", meta.method, rendered);
+                        let pat = ::std::format!("{} {}", meta.method, rendered);
                         (rendered, pat)
                     }
                     ::core::option::Option::None => {
@@ -338,34 +390,56 @@ macro_rules! setup_uniffi {
             }
         }
 
-        impl From<$crate::RouteMeta> for PactumRoute {
+        impl ::core::convert::From<$crate::RouteMeta> for PactumRoute {
             fn from(v: $crate::RouteMeta) -> Self {
                 Self::from_meta_styled(v, ::core::option::Option::None)
             }
         }
 
         /// Rich structured error exposed across UniFFI (preserves machine code and field issues).
-        #[derive(Debug, Clone, PartialEq, Eq, ::uniffi::Error, ::thiserror::Error)]
+        #[derive(
+            ::core::fmt::Debug,
+            ::core::clone::Clone,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::uniffi::Error,
+        )]
         pub enum PactumBindError {
-            #[error("{reason}")]
             FrameTooLarge {
-                reason: String,
+                reason: ::std::string::String,
                 max_frame_bytes: u64,
                 actual_bytes: u64,
             },
-            #[error("{reason}")]
-            Codec { reason: String },
-            #[error("{code}: {reason}")]
+            Codec {
+                reason: ::std::string::String,
+            },
             Invalid {
-                code: String,
-                reason: String,
+                code: ::std::string::String,
+                reason: ::std::string::String,
                 issues: ::std::vec::Vec<PactumIssue>,
             },
-            #[error("{code}: {reason}")]
-            Host { code: String, reason: String },
+            Host {
+                code: ::std::string::String,
+                reason: ::std::string::String,
+            },
         }
 
-        impl From<$crate::Error> for PactumBindError {
+        impl ::core::fmt::Display for PactumBindError {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                match self {
+                    Self::FrameTooLarge { reason, .. } | Self::Codec { reason } => {
+                        ::core::write!(f, "{reason}")
+                    }
+                    Self::Invalid { code, reason, .. } | Self::Host { code, reason } => {
+                        ::core::write!(f, "{code}: {reason}")
+                    }
+                }
+            }
+        }
+
+        impl ::std::error::Error for PactumBindError {}
+
+        impl ::core::convert::From<$crate::Error> for PactumBindError {
             fn from(value: $crate::Error) -> Self {
                 match value {
                     $crate::Error::FrameTooLarge {
@@ -392,7 +466,7 @@ macro_rules! setup_uniffi {
             }
         }
 
-        impl From<PactumBindError> for $crate::Error {
+        impl ::core::convert::From<PactumBindError> for $crate::Error {
             fn from(value: PactumBindError) -> Self {
                 match value {
                     PactumBindError::FrameTooLarge {
@@ -419,7 +493,7 @@ macro_rules! setup_uniffi {
             }
         }
 
-        impl From<::uniffi::UnexpectedUniFFICallbackError> for PactumBindError {
+        impl ::core::convert::From<::uniffi::UnexpectedUniFFICallbackError> for PactumBindError {
             fn from(err: ::uniffi::UnexpectedUniFFICallbackError) -> Self {
                 Self::Host {
                     code: "UNEXPECTED_HOST_ERROR".to_string(),
@@ -435,11 +509,13 @@ macro_rules! setup_uniffi {
 #[macro_export]
 macro_rules! setup_napi {
     () => {
+        const __PACTUM_MAX_NAPI_DEPTH: usize = 128;
+
         pub(crate) fn parse_napi_format(name: &str) -> ::napi::Result<$crate::Format> {
             match name {
                 "json" => ::core::result::Result::Ok($crate::Format::Json),
                 "binary" => ::core::result::Result::Ok($crate::Format::Binary),
-                other => ::core::result::Result::Err(::napi::Error::from_reason(format!(
+                other => ::core::result::Result::Err(::napi::Error::from_reason(::std::format!(
                     "unknown format {other}"
                 ))),
             }
@@ -447,7 +523,7 @@ macro_rules! setup_napi {
 
         pub(crate) fn pactum_err_to_napi(err: $crate::Error) -> ::napi::Error {
             let payload = $crate::__serde_json::to_string(&err)
-                .unwrap_or_else(|_| format!("[{}] {}", err.code(), err.reason()));
+                .unwrap_or_else(|_| ::std::format!("[{}] {}", err.code(), err.reason()));
             ::napi::Error::from_reason(payload)
         }
 
@@ -455,12 +531,25 @@ macro_rules! setup_napi {
             env: &'env ::napi::Env,
             val: &$crate::__serde_json::Value,
         ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
+            json_to_napi_depth(env, val, 0)
+        }
+
+        fn json_to_napi_depth<'env>(
+            env: &'env ::napi::Env,
+            val: &$crate::__serde_json::Value,
+            depth: usize,
+        ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
             use ::napi::bindgen_prelude::{JsObjectValue as _, Null, Object, ToNapiValue};
+            if depth > __PACTUM_MAX_NAPI_DEPTH {
+                return ::core::result::Result::Err(::napi::Error::from_reason(
+                    "maximum JSON nesting depth exceeded",
+                ));
+            }
             match val {
                 $crate::__serde_json::Value::Null => ToNapiValue::into_unknown(Null, env),
                 $crate::__serde_json::Value::Bool(b) => ToNapiValue::into_unknown(*b, env),
                 $crate::__serde_json::Value::Number(n) => {
-                    if let Some(i) = n.as_i64() {
+                    if let ::core::option::Option::Some(i) = n.as_i64() {
                         ToNapiValue::into_unknown(i, env)
                     } else {
                         ToNapiValue::into_unknown(n.as_f64().unwrap_or(0.0), env)
@@ -468,16 +557,19 @@ macro_rules! setup_napi {
                 }
                 $crate::__serde_json::Value::String(s) => ToNapiValue::into_unknown(s.as_str(), env),
                 $crate::__serde_json::Value::Array(arr) => {
-                    let mut out = env.create_array(arr.len() as u32)?;
+                    let len = u32::try_from(arr.len()).map_err(|_| {
+                        ::napi::Error::from_reason("array length exceeds u32::MAX")
+                    })?;
+                    let mut out = env.create_array(len)?;
                     for (idx, item) in arr.iter().enumerate() {
-                        out.set(idx as u32, json_to_napi(env, item)?)?;
+                        out.set(idx as u32, json_to_napi_depth(env, item, depth + 1)?)?;
                     }
                     ToNapiValue::into_unknown(out, env)
                 }
                 $crate::__serde_json::Value::Object(map) => {
                     let mut out = Object::new(env)?;
                     for (k, v) in map {
-                        out.set_named_property(k, json_to_napi(env, v)?)?;
+                        out.set_named_property(k, json_to_napi_depth(env, v, depth + 1)?)?;
                     }
                     ToNapiValue::into_unknown(out, env)
                 }
@@ -488,8 +580,23 @@ macro_rules! setup_napi {
             env: &::napi::Env,
             val: ::napi::bindgen_prelude::Unknown<'_>,
         ) -> ::napi::Result<$crate::__serde_json::Value> {
-            use ::napi::bindgen_prelude::{Array, FromNapiValue, JsObjectValue as _, Object, ValueType};
+            napi_to_json_depth(env, val, 0)
+        }
+
+        fn napi_to_json_depth(
+            env: &::napi::Env,
+            val: ::napi::bindgen_prelude::Unknown<'_>,
+            depth: usize,
+        ) -> ::napi::Result<$crate::__serde_json::Value> {
+            use ::napi::bindgen_prelude::{
+                Array, FromNapiValue, JsObjectValue as _, Object, Uint8Array, ValueType,
+            };
             use ::napi::JsValue as _;
+            if depth > __PACTUM_MAX_NAPI_DEPTH {
+                return ::core::result::Result::Err(::napi::Error::from_reason(
+                    "maximum JS object nesting depth exceeded (cyclic or deeply nested input)",
+                ));
+            }
             match val.get_type()? {
                 ValueType::Undefined | ValueType::Null => {
                     ::core::result::Result::Ok($crate::__serde_json::Value::Null)
@@ -524,13 +631,13 @@ macro_rules! setup_napi {
                     }
                 }
                 ValueType::String => {
-                    let s: String =
+                    let s: ::std::string::String =
                         unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
                     ::core::result::Result::Ok($crate::__serde_json::Value::String(s))
                 }
                 ValueType::Object => {
                     if val.is_array()? {
-                        let arr: Array =
+                        let arr: Array<'_> =
                             unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
                         let len = arr.len();
                         let mut out = ::std::vec::Vec::with_capacity(len as usize);
@@ -538,11 +645,20 @@ macro_rules! setup_napi {
                             let elem: ::napi::bindgen_prelude::Unknown<'_> = arr
                                 .get(i)?
                                 .ok_or_else(|| ::napi::Error::from_reason("missing array element"))?;
-                            out.push(napi_to_json(env, elem)?);
+                            out.push(napi_to_json_depth(env, elem, depth + 1)?);
                         }
                         ::core::result::Result::Ok($crate::__serde_json::Value::Array(out))
+                    } else if val.is_typedarray()? || val.is_buffer()? {
+                        let bytes: Uint8Array =
+                            unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
+                        let out = bytes
+                            .as_ref()
+                            .iter()
+                            .map(|&b| $crate::__serde_json::Value::Number(b.into()))
+                            .collect();
+                        ::core::result::Result::Ok($crate::__serde_json::Value::Array(out))
                     } else {
-                        let obj: Object =
+                        let obj: Object<'_> =
                             unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
                         let keys = Object::keys(&obj)?;
                         let mut map = $crate::__serde_json::Map::new();
@@ -550,13 +666,13 @@ macro_rules! setup_napi {
                             let v: ::napi::bindgen_prelude::Unknown<'_> =
                                 obj.get_named_property(&k)?;
                             if !matches!(v.get_type()?, ValueType::Undefined) {
-                                map.insert(k, napi_to_json(env, v)?);
+                                map.insert(k, napi_to_json_depth(env, v, depth + 1)?);
                             }
                         }
                         ::core::result::Result::Ok($crate::__serde_json::Value::Object(map))
                     }
                 }
-                other => ::core::result::Result::Err(::napi::Error::from_reason(format!(
+                other => ::core::result::Result::Err(::napi::Error::from_reason(::std::format!(
                     "unsupported JS value type: {other:?}"
                 ))),
             }
@@ -602,7 +718,9 @@ macro_rules! setup_napi {
                 napi_val: ::napi::sys::napi_value,
             ) -> ::napi::Result<Self> {
                 let env_wrapper = ::napi::Env::from_raw(env);
-                let unknown = <::napi::bindgen_prelude::Unknown<'_> as ::napi::bindgen_prelude::FromNapiValue>::from_napi_value(env, napi_val)?;
+                let unknown = unsafe {
+                    <::napi::bindgen_prelude::Unknown<'_> as ::napi::bindgen_prelude::FromNapiValue>::from_napi_value(env, napi_val)?
+                };
                 ::core::result::Result::Ok(Self(napi_to_json(&env_wrapper, unknown)?))
             }
         }
@@ -660,7 +778,7 @@ macro_rules! setup_napi {
                 }
             };
             if !matches!(raw_fn.get_type()?, ValueType::Function) {
-                return ::core::result::Result::Err(::napi::Error::from_reason(format!(
+                return ::core::result::Result::Err(::napi::Error::from_reason(::std::format!(
                     "JS resolver object missing method `{camel}` (or `{snake}`)"
                 )));
             }
@@ -687,9 +805,8 @@ macro_rules! setup_napi {
                 Either::A(promise) => promise.await.map_err(napi_err_to_pactum_err)?.0,
                 Either::B(val) => val.0,
             };
-            $crate::__serde_json::from_value(json_val).map_err(|err| {
-                $crate::Error::host("JS_RESOLVER_DECODE", err.to_string())
-            })
+            $crate::__serde_json::from_value(json_val)
+                .map_err(|err| $crate::Error::host("JS_RESOLVER_DECODE", err.to_string()))
         }
 
         #[allow(dead_code)]

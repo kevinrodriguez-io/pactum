@@ -23,7 +23,7 @@
 - **Backend host (Rust, C#, Python, Go, Node.js):** Owns web frameworks, WebSocket servers, routing, authentication, and databases, while running the exact same Rust contracts and business logic.
 - **Client apps:** Compute quotes/scores, query valid transitions and derived UI state, validate drafts before leaving the device, and encode/decode payloads via UniFFI (Swift, Kotlin, browser WASM2) / NAPI-RS, or consume `/openapi.json` directly with zero WASM overhead.
 
-> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `std::{fs,net,process,env}` calls, `trait Controller`, `fn dispatch`, or `fn/mod ws_channel` definitions (enforced by `cargo pactum check` across default + non-NAPI features dependency trees and `syn` AST inspection).
+> **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `std::{fs,net,process,env}` or `std::os::*` IO calls, compile-time `include*!` file embeds, `trait Controller`, `fn dispatch`, or `fn/mod ws_channel` definitions (enforced by `cargo pactum check` across default + non-NAPI features dependency trees and `syn` AST inspection).
 
 ## Architecture
 
@@ -50,6 +50,7 @@
 | **Node.js (`NAPI-RS`)** | Node.js `18+` | `cargo pactum init --targets node` scaffolds the addon crate |
 | **Go (`UniFFI`)** | `cargo install --git https://github.com/NordSecurity/uniffi-bindgen-go --tag v0.7.1+v0.31.0` | Pinned to match `uniffi = "=0.31.2"` |
 | **C# (`UniFFI`)** | `cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0` | Pinned to match `uniffi = "=0.31.2"` |
+| **TypeScript Client (`pactum-client`)** | `npm install pactum-client` (Node `20+` or browser `fetch` / `WebSocket`) | Zero-WASM typed HTTP & WS client via `cargo pactum ts --client` |
 | **OpenAPI 3.1 (zero-WASM)** | None | Serve `contract_openapi_json()` or run `cargo pactum openapi` |
 
 ---
@@ -170,7 +171,7 @@ edition = "2021"
 rust-version = "1.90"
 
 [dependencies]
-pactum = "0.5"
+pactum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -193,10 +194,9 @@ server = [] # Optional compile-time scope gate (`--features server`)
 client = [] # Optional compile-time scope gate (`--features client`)
 
 [dependencies]
-async-trait = "0.1"
-pactum = "0.5"
+async-trait = "0.1" # Only required if exporting async foreign traits over uniffi =0.31.2
+pactum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
-thiserror = "2.0"
 uniffi = { version = "=0.31.2", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -322,12 +322,13 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 
 > **Strict separation:** Validators (`email`, `phone`, `date(rfc3339)`, etc.) do not implicitly trim whitespace. Pair them with `#[norm(trim)]` (or `norm(trim)` in `define_rule!`) whenever leading/trailing whitespace should be stripped before validation.
 
-### Docs, Deprecation, Newtypes, `default` & `flatten`
+### Docs, Deprecation, Newtypes, `transparent`, `default` & `flatten`
 
 - **Rust docs become contract docs:** `///` comments on models, fields, enum variants, command variants, and `contract!` operations flow into `contract_catalog()` / IDL (`doc`), JSON Schema `description`, OpenAPI `summary` / `description` / parameter descriptions, Agent Tools `description`, and TypeScript JSDoc (`*/` is escaped). Operations take docs as leading `///` comments inside `operations: [ ... ]`.
 - **Deprecation:** `#[deprecated]` or `#[pactum(deprecated)]` on models, fields, variants, commands, and operations emits `deprecated: true` in JSON Schema / OpenAPI / Agent Tools and an `@deprecated` JSDoc tag. `cargo pactum diff` reports newly deprecated items as non-breaking.
-- **Newtypes:** single-field tuple structs (`struct HostId(#[norm(trim)] #[check(hostname)] String);`) derive `Model` like any other struct. They validate/normalize their payload, report issues at the parent field (`host`, `replicas[1]`), render as the inner JSON Schema type, and export as `export type HostId = string;` in TypeScript. IDL `kind` is `newtype`.
-- **`#[serde(default)]` / `#[serde(flatten)]`:** defaulted fields are optional in the IDL, JSON Schema `required`, and TypeScript (`retries?: number`). Flattened fields merge into the parent (`allOf` in JSON Schema, `{ ... } & Inner` in TypeScript), and nested validation issues use flat wire keys. List flattened inner models in `contract!`'s `models: [...]` so OpenAPI/Agent Tools can expand them. `cargo pactum diff` treats toggling `flatten` as breaking.
+- **Newtypes, `#[serde(transparent)]` & unit structs:** single-field tuple structs (`struct HostId(#[norm(trim)] #[check(hostname)] String);`) and single-active-field `#[serde(transparent)]` named structs derive `Model`, normalize/validate their inner payload, report issues at the parent field (`host`, `replicas[1]`), render as the inner JSON Schema type, and export as TypeScript type aliases (`kind: "newtype"`). Unit structs (`struct Ping;`) also derive `Model`.
+- **`#[serde(default)]`, `#[serde(flatten)]`, `#[serde(skip)]` & `rename_all_fields`:** field- or container-level `#[serde(default)]` marks fields optional in the IDL, JSON Schema `required`, and TypeScript (`retries?: number`). `#[serde(skip)]` (plus `skip_serializing` / `skip_deserializing`), `#[serde(rename_all_fields = "...")]` on enums, and `#[serde(rename(serialize = "...", deserialize = "..."))]` follow exact `serde` wire semantics. Flattened fields merge into the parent (`allOf` in JSON Schema, `{ ... } & Inner` in TypeScript) with flat validation issue keys; list flattened inner models in `contract!`'s `models: [...]` so OpenAPI/Agent Tools can expand them.
+- **Standard-library types out of the box:** `NonZero*` integers, `IpAddr` / `Ipv4Addr` / `Ipv6Addr`, `Cow<'_, T>`, `Box` / `Rc` / `Arc`, `VecDeque`, `HashSet` / `BTreeSet`, `HashMap` / `BTreeMap` (including custom hashers), tuples, and fixed-size arrays `[T; N]` implement `Normalize`, `Validate`, `ScopedValidate`, and `AsyncValidate` with matching JSON Schema / TypeScript mappings.
 
 ### Rules, Normalizers & Checks
 
@@ -340,7 +341,7 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 | **Numbers & booleans** | `number(min, max, gt, lt, multiple_of)`, `positive`, `non_negative`, `finite` (all signed/unsigned integer and float primitives), `bool(is_true)` |
 | **Dates & timestamps** | `date(ymd)` (`CivilDate`), `date(rfc3339)` (strict `Z` or `±HH:MM` offset), `timestamp_ms(after_now, before_now, min, max)` (checked against `ValidationContext`) |
 | **Collections & maps** | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested` |
-| **Combinators & custom** | `any(email, phone)`, `not(digits)`, `with = fn_path`, `with(\|v: &str\| !v.contains(".."), code = "NO_DOTDOT", reason = "...")`, `rule = path` |
+| **Combinators & custom** | `any(email, phone)`, `not(digits)`, `with = fn_path` (`bool`, `Result<(), E>`, or `Result<bool, E>` via `IntoSyncError`), `with(\|v: &str\| !v.contains(".."), code = "NO_DOTDOT", reason = "...")`, `rule = path` |
 | **Named pipelines** | `define_rule! { pub rule name: Type => [ norm(...), check(...), rule(other) ]; }` or `#[pactum_rule(code = "...")]` |
 | **Cross-field invariants** | `#[constraint(expr, code = "...", field = "...", reason = "...")]`, `#[constraint(async_with(fn_path), ...)]`, `#[constraint(resolve(method \| scope::method), ...)]` on structs, enums, or variants |
 | **Scopes & async checks** | `server(...)`, `client(...)`, `scope(name, ...)`, `resolve(method \| scope::method, code = "...", reason = "...", always = true)`, `async_with(fn_path)`, `async_rule(path)`, `async_nested` |
@@ -587,10 +588,11 @@ const command = contract.decodePeerCommand(payload, "json");
 const outBytes = contract.encodePeerServerFrame(frame, "json");
 ```
 
-### Two Client Consumption Tracks
+### Three Client Consumption Tracks
 
 1. **Shared Rust Codec & Logic (UniFFI, WASM2, NAPI):** Swift, Kotlin, and browser WASM2 apps build native types, run shared `#[export] pub fn` business logic (calculations, state transitions, permissions, derived UI state, parsers, and live form validation), validate on `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `PactumBindError::Invalid { code, reason, issues }` directly without parsing JSON strings.
-2. **Zero-WASM OpenAPI 3.1 Consumers (the static-spec outlier):** Frontends or services that do not embed Rust/WASM fetch `/openapi.json` (or run `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` and shared business-logic pass for calculations, domain rules, normalization, and structured `422` `{ code, reason, issues }` error responses — without client-side logic execution (see [examples/contacts](examples/contacts)).
+2. **Zero-WASM Typed TypeScript Client (`pactum-client`):** TypeScript frontends, Node/Bun/Deno services, and edge workers run `cargo pactum ts --client` + `npm install pactum-client` to get end-to-end typed HTTP operations (`createClient`) and correlated WebSocket command/event sessions (`createWsClient`) with traversal-safe URLs and structured `PactumHttpError` / `PactumWsError` handling — while relying on the server's Rust `decode_*` and shared business-logic pass (see [examples/contacts/client-ts](examples/contacts/client-ts)).
+3. **Zero-WASM OpenAPI 3.1 Consumers (language-agnostic static spec):** Frontends or third-party services in any language fetch `/openapi.json` (or run `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` and shared business-logic pass for calculations, domain rules, normalization, and structured `422` `{ code, reason, issues }` error responses (see [examples/contacts/client-openapi](examples/contacts/client-openapi)).
 
 ---
 

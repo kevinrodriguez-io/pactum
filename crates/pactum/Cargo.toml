@@ -17,7 +17,6 @@ msgpack = ["pactum-core/msgpack"]
 json = ["pactum-core/json", "pactum-macros/json", "dep:serde_json"]
 
 [dependencies]
-async-trait = { workspace = true }
 pactum-annotations = { workspace = true }
 pactum-core = { workspace = true }
 pactum-macros = { workspace = true }

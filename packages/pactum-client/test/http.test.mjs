@@ -17,6 +17,10 @@ describe("HTTP path & header helpers", () => {
     assert.throws(() => encodePathParam("id", ""), /Invalid path parameter/);
     assert.throws(() => encodePathParam("id", "."), /Invalid path parameter/);
     assert.throws(() => encodePathParam("id", ".."), /Invalid path parameter/);
+    assert.throws(() => encodePathParam("id", undefined), /Invalid path parameter/);
+    assert.throws(() => encodePathParam("id", null), /Invalid path parameter/);
+    assert.throws(() => encodePathParam("id", Number.NaN), /Invalid path parameter/);
+    assert.throws(() => encodePathParam("id", "a\x00b"), /Invalid path parameter/);
   });
 
   it("encodes wildcard segments while preserving nested slashes and rejecting traversal", () => {
@@ -24,8 +28,10 @@ describe("HTTP path & header helpers", () => {
     assert.equal(encodeWildcard("path", "dir/file"), "dir/file");
     assert.throws(() => encodeWildcard("path", ""), /Invalid wildcard parameter/);
     assert.throws(() => encodeWildcard("path", "a/../b"), /Invalid wildcard parameter/);
+    assert.throws(() => encodeWildcard("path", "a\\..\\b"), /Invalid wildcard parameter/);
     assert.throws(() => encodeWildcard("path", "a//b"), /Invalid wildcard parameter/);
     assert.throws(() => encodeWildcard("path", "."), /Invalid wildcard parameter/);
+    assert.throws(() => encodeWildcard("path", undefined), /Invalid wildcard parameter/);
   });
 
   it("normalizes headers and drops null/undefined values", () => {
@@ -172,6 +178,30 @@ describe("createFetchTransport", () => {
   it("resolveHttpTransport passes custom transport through unchanged", () => {
     const custom = async () => "ok";
     assert.equal(resolveHttpTransport({ transport: custom }), custom);
+  });
+
+  it("throws PactumHttpError when expectsBody is true and server returns 204, empty body, or invalid JSON", async () => {
+    for (const [status, body] of [
+      [204, null],
+      [200, ""],
+      [200, "<html>not json</html>"],
+    ]) {
+      const transport = createFetchTransport({
+        baseUrl: "https://api.example.test",
+        fetch: async () => new Response(body, { status }),
+      });
+      await assert.rejects(
+        () =>
+          transport({
+            operation: "get_item",
+            method: "GET",
+            path: "/items/1",
+            status: 200,
+            expectsBody: true,
+          }),
+        (err) => err instanceof PactumHttpError && err.status === status,
+      );
+    }
   });
 });
 

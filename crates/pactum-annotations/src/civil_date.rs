@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::error::FieldIssue;
+use crate::error::{AsyncValidationError, FieldIssue};
 
 /// Calendar date without a time zone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CivilDate {
     pub year: i32,
     pub month: u32,
@@ -37,21 +37,48 @@ impl CivilDate {
     }
 }
 
+impl std::fmt::Display for CivilDate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+}
+
 impl crate::traits::Normalize for CivilDate {
     fn normalize(&mut self) {}
 }
 
 impl crate::traits::Validate for CivilDate {
     fn validate_with(&self, _ctx: &crate::context::ValidationContext) -> Result<(), Vec<FieldIssue>> {
-        self.validate_field("date").map_err(|e| vec![e])
+        self.validate_field("").map_err(|e| vec![e])
     }
 }
 
-fn is_leap(year: i32) -> bool {
+impl<S> crate::traits::ScopedValidate<S> for CivilDate {
+    fn validate_scoped_with(
+        &self,
+        ctx: &crate::context::ValidationContext,
+    ) -> Result<(), Vec<FieldIssue>> {
+        crate::traits::Validate::validate_with(self, ctx)
+    }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
+#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+impl<R: ?Sized + Sync, S> crate::traits::AsyncValidate<R, S> for CivilDate {
+    async fn validate_async_with(
+        &self,
+        ctx: &crate::context::ValidationContext,
+        _resolver: &R,
+    ) -> Result<(), AsyncValidationError> {
+        crate::traits::Validate::validate_with(self, ctx).map_err(AsyncValidationError::Issues)
+    }
+}
+
+const fn is_leap(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
-fn days_in_month(year: i32, month: u32) -> u32 {
+const fn days_in_month(year: i32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -92,10 +119,9 @@ pub fn check_ymd(field: &str, value: &str) -> Result<CivilDate, FieldIssue> {
     let day: u32 = value[8..10]
         .parse()
         .map_err(|_| FieldIssue::new(field, "INVALID_DATE", "date must be YYYY-MM-DD"))?;
-    CivilDate::new(year, month, day).map_err(|mut err| {
-        err.field = field.to_string();
-        err
-    })
+    let date = CivilDate { year, month, day };
+    date.validate_field(field)?;
+    Ok(date)
 }
 
 /// RFC 3339 timestamp: `YYYY-MM-DDTHH:MM:SS` + optional `.frac` + `Z` or `±HH:MM`.
@@ -148,7 +174,7 @@ pub fn check_rfc3339(field: &str, value: &str) -> Result<(), FieldIssue> {
             .iter()
             .take_while(|b| b.is_ascii_digit())
             .count();
-        if digits == 0 || digits > 9 {
+        if digits == 0 {
             return Err(FieldIssue::new(
                 field,
                 "INVALID_DATE",
@@ -191,15 +217,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn leap_day() {
-        assert!(CivilDate::new(2024, 2, 29).is_ok());
+    fn leap_day_and_ordering() {
+        let d1 = CivilDate::new(2024, 2, 29).unwrap();
+        let d2 = CivilDate::new(2024, 3, 1).unwrap();
+        assert!(d1 < d2);
+        assert_eq!(d1.to_string(), "2024-02-29");
         assert!(CivilDate::new(2023, 2, 29).is_err());
     }
 
     #[test]
     fn rfc3339_strict_timezone() {
         assert!(check_rfc3339("when", "2024-01-02T03:04:05Z").is_ok());
-        assert!(check_rfc3339("when", "2024-01-02T03:04:05.123456+02:00").is_ok());
+        assert!(check_rfc3339("when", "2024-01-02T03:04:05.123456789012+02:00").is_ok());
         assert!(check_rfc3339("when", "2024-01-02T03:04:05").is_err());
         assert!(check_rfc3339("when", "2024-01-02T03:04:05Zgarbage").is_err());
         assert!(check_rfc3339("when", "2024-01-02T03:04:05+25:00").is_err());

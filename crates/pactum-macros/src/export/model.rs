@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use heck::{ToSnakeCase, ToUpperCamelCase};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Error, Fields, Ident, ItemEnum, ItemStruct, Path, Result};
+use syn::ext::IdentExt;
+use syn::{Error, Fields, Ident, ItemEnum, ItemStruct, Path, Result, Visibility};
 
 use super::{
     cfg_for_feature, companion_path, parse_reply, reply_short_name, ExportOpts, ExportScopeOpt,
@@ -11,19 +12,19 @@ use super::{
 
 fn has_model_derive(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|attr| {
-        if !attr.path().is_ident("derive") {
-            return false;
+        if attr.path().is_ident("derive") {
+            let Ok(metas) = attr.parse_args_with(
+                syn::punctuated::Punctuated::<Path, syn::Token![,]>::parse_terminated,
+            ) else {
+                return false;
+            };
+            return metas.iter().any(|p| {
+                p.segments
+                    .last()
+                    .is_some_and(|s| s.ident == "Model" || s.ident == "PactumModel")
+            });
         }
-        let Ok(metas) = attr.parse_args_with(
-            syn::punctuated::Punctuated::<Path, syn::Token![,]>::parse_terminated,
-        ) else {
-            return false;
-        };
-        metas.iter().any(|p| {
-            p.segments
-                .last()
-                .is_some_and(|s| s.ident == "Model" || s.ident == "PactumModel")
-        })
+        false
     })
 }
 
@@ -68,17 +69,19 @@ fn scope_marker_type(model_name: &Ident, sc: &ExportScopeOpt) -> TokenStream {
     }
 }
 
-fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
-    let snake = name.to_string().to_snake_case();
+#[allow(clippy::too_many_lines)]
+fn scoped_and_async_model_fns(vis: &Visibility, name: &Ident, opts: &ExportOpts) -> TokenStream {
+    let snake = name.unraw().to_string().to_snake_case();
     let max_frame_bytes = opts.max_frame_bytes;
     let mut out = TokenStream::new();
 
     if let Some(res_path) = &opts.resolver {
         out.extend(emit_async_model_fns(
+            vis,
             name,
             &snake,
             None,
-            quote! { () },
+            &quote! { () },
             res_path,
             max_frame_bytes,
             None,
@@ -108,12 +111,12 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
 
         out.extend(quote! {
             #cfg
-            pub fn #validate_fn(value: #name) -> ::core::result::Result<#name, ::pactum::Error> {
+            #vis fn #validate_fn(value: #name) -> ::core::result::Result<#name, ::pactum::Error> {
                 ::pactum::validate_model_scoped::<#scope_ty, #name>(value)
             }
 
             #cfg
-            pub fn #validate_with_fn(
+            #vis fn #validate_with_fn(
                 value: #name,
                 ctx: &::pactum::ValidationContext,
             ) -> ::core::result::Result<#name, ::pactum::Error> {
@@ -121,7 +124,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
             }
 
             #cfg
-            pub fn #decode_fn(
+            #vis fn #decode_fn(
                 bytes: &[u8],
                 format: ::pactum::Format,
             ) -> ::core::result::Result<#name, ::pactum::Error> {
@@ -129,7 +132,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
             }
 
             #cfg
-            pub fn #decode_with_fn(
+            #vis fn #decode_with_fn(
                 bytes: &[u8],
                 format: ::pactum::Format,
                 ctx: &::pactum::ValidationContext,
@@ -138,7 +141,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
             }
 
             #cfg
-            pub fn #encode_fn(
+            #vis fn #encode_fn(
                 value: #name,
                 format: ::pactum::Format,
             ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
@@ -146,7 +149,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
             }
 
             #cfg
-            pub fn #encode_with_fn(
+            #vis fn #encode_with_fn(
                 value: #name,
                 format: ::pactum::Format,
                 ctx: &::pactum::ValidationContext,
@@ -159,7 +162,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
             #[cfg(feature = "uniffi")]
             #[::uniffi::export]
             pub fn #validate_host(value: #name) -> ::core::result::Result<#name, crate::PactumBindError> {
-                Ok(#validate_fn(value)?)
+                ::core::result::Result::Ok(#validate_fn(value)?)
             }
 
             #cfg
@@ -170,7 +173,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
                 bytes: ::std::vec::Vec<u8>,
                 format: crate::HostFormat,
             ) -> ::core::result::Result<#name, crate::PactumBindError> {
-                Ok(#decode_fn(&bytes, format.into())?)
+                ::core::result::Result::Ok(#decode_fn(&bytes, format.into())?)
             }
 
             #cfg
@@ -181,7 +184,7 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
                 value: #name,
                 format: crate::HostFormat,
             ) -> ::core::result::Result<::std::vec::Vec<u8>, crate::PactumBindError> {
-                Ok(#encode_fn(value, format.into())?)
+                ::core::result::Result::Ok(#encode_fn(value, format.into())?)
             }
 
             #cfg
@@ -192,22 +195,22 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #validate_napi<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     value: ::napi::bindgen_prelude::Unknown<'env>,
                 ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-                    let json = crate::napi_to_json(env, value)?;
+                    let json = crate::napi_to_json(__pactum_env, value)?;
                     let typed: #name = ::pactum::__serde_json::from_value(json)
                         .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
                     let validated = #validate_fn(typed).map_err(crate::pactum_err_to_napi)?;
                     let out = ::pactum::__serde_json::to_value(&validated)
                         .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    crate::json_to_napi(env, &out)
+                    crate::json_to_napi(__pactum_env, &out)
                 }
 
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #decode_napi<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     bytes: ::napi::bindgen_prelude::Uint8Array,
                     wire_format: ::std::string::String,
                 ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
@@ -215,35 +218,36 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
                     let decoded = #decode_fn(bytes.as_ref(), fmt).map_err(crate::pactum_err_to_napi)?;
                     let json = ::pactum::__serde_json::to_value(&decoded)
                         .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    crate::json_to_napi(env, &json)
+                    crate::json_to_napi(__pactum_env, &json)
                 }
 
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #encode_napi<'env>(
-                    env: &'env ::napi::Env,
+                    __pactum_env: &'env ::napi::Env,
                     value: ::napi::bindgen_prelude::Unknown<'env>,
                     wire_format: ::std::string::String,
                 ) -> ::napi::Result<::napi::bindgen_prelude::Uint8Array> {
                     let fmt = crate::parse_napi_format(&wire_format)?;
-                    let json = crate::napi_to_json(env, value)?;
+                    let json = crate::napi_to_json(__pactum_env, value)?;
                     let typed: #name = ::pactum::__serde_json::from_value(json)
                         .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
                     let bytes = #encode_fn(typed, fmt).map_err(crate::pactum_err_to_napi)?;
-                    Ok(::napi::bindgen_prelude::Uint8Array::from(bytes))
+                    ::core::result::Result::Ok(::napi::bindgen_prelude::Uint8Array::from(bytes))
                 }
             }
             #cfg
             #[allow(unused_imports)]
-            pub use #napi_mod::*;
+            #vis use #napi_mod::*;
         });
 
         if let Some(res_path) = &sc.resolver {
             out.extend(emit_async_model_fns(
+                vis,
                 name,
                 &snake,
                 Some(&s_snake),
-                scope_ty,
+                &scope_ty,
                 res_path,
                 max_frame_bytes,
                 sc.feature.as_deref(),
@@ -254,11 +258,13 @@ fn scoped_and_async_model_fns(name: &Ident, opts: &ExportOpts) -> TokenStream {
     out
 }
 
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn emit_async_model_fns(
+    vis: &Visibility,
     name: &Ident,
     snake: &str,
     scope_snake: Option<&str>,
-    scope_ty: TokenStream,
+    scope_ty: &TokenStream,
     res_path: &Path,
     max_frame_bytes: usize,
     feature: Option<&str>,
@@ -286,7 +292,7 @@ fn emit_async_model_fns(
 
     quote! {
         #cfg
-        pub async fn #validate_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
+        #vis async fn #validate_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
             value: #name,
             resolver: &R,
         ) -> ::core::result::Result<#name, ::pactum::Error> {
@@ -294,7 +300,7 @@ fn emit_async_model_fns(
         }
 
         #cfg
-        pub async fn #validate_with_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
+        #vis async fn #validate_with_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
             value: #name,
             ctx: &::pactum::ValidationContext,
             resolver: &R,
@@ -303,7 +309,7 @@ fn emit_async_model_fns(
         }
 
         #cfg
-        pub async fn #decode_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
+        #vis async fn #decode_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
             bytes: &[u8],
             format: ::pactum::Format,
             resolver: &R,
@@ -312,7 +318,7 @@ fn emit_async_model_fns(
         }
 
         #cfg
-        pub async fn #decode_with_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
+        #vis async fn #decode_with_fn<R: #res_path + ?::core::marker::Sized + ::core::marker::Sync>(
             bytes: &[u8],
             format: ::pactum::Format,
             ctx: &::pactum::ValidationContext,
@@ -330,7 +336,7 @@ fn emit_async_model_fns(
             resolver: ::std::sync::Arc<#res_uniffi>,
         ) -> ::core::result::Result<#name, crate::PactumBindError> {
             let __res = #from_uniffi(resolver);
-            Ok(#validate_fn(value, __res.as_ref()).await?)
+            ::core::result::Result::Ok(#validate_fn(value, __res.as_ref()).await?)
         }
 
         #cfg
@@ -343,7 +349,7 @@ fn emit_async_model_fns(
             resolver: ::std::sync::Arc<#res_uniffi>,
         ) -> ::core::result::Result<#name, crate::PactumBindError> {
             let __res = #from_uniffi(resolver);
-            Ok(#decode_fn(&bytes, format.into(), __res.as_ref()).await?)
+            ::core::result::Result::Ok(#decode_fn(&bytes, format.into(), __res.as_ref()).await?)
         }
 
         #cfg
@@ -354,15 +360,15 @@ fn emit_async_model_fns(
             #[cfg(feature = "napi")]
             #[::napi_derive::napi]
             pub fn #validate_napi<'env>(
-                env: &'env ::napi::Env,
+                __pactum_env: &'env ::napi::Env,
                 value: ::napi::bindgen_prelude::Unknown<'env>,
                 resolver: ::napi::bindgen_prelude::Unknown<'env>,
             ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ::napi::bindgen_prelude::Unknown<'env>>> {
-                let __json = crate::napi_to_json(env, value)?;
+                let __json = crate::napi_to_json(__pactum_env, value)?;
                 let __typed: #name = ::pactum::__serde_json::from_value(__json)
                     .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                let __res = #from_napi(env, resolver)?;
-                env.spawn_future_with_callback(
+                let __res = #from_napi(__pactum_env, resolver)?;
+                __pactum_env.spawn_future_with_callback(
                     async move {
                         let __validated = #validate_fn(__typed, __res.as_ref())
                             .await
@@ -370,22 +376,22 @@ fn emit_async_model_fns(
                         ::pactum::__serde_json::to_value(&__validated)
                             .map_err(|err| ::napi::Error::from_reason(err.to_string()))
                     },
-                    |env, __out| crate::json_to_napi(env, &__out),
+                    |__cb_env, __out| crate::json_to_napi(__cb_env, &__out),
                 )
             }
 
             #[cfg(feature = "napi")]
             #[::napi_derive::napi]
             pub fn #decode_napi<'env>(
-                env: &'env ::napi::Env,
+                __pactum_env: &'env ::napi::Env,
                 bytes: ::napi::bindgen_prelude::Uint8Array,
                 wire_format: ::std::string::String,
                 resolver: ::napi::bindgen_prelude::Unknown<'env>,
             ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ::napi::bindgen_prelude::Unknown<'env>>> {
                 let __fmt = crate::parse_napi_format(&wire_format)?;
                 let __owned_bytes = bytes.as_ref().to_vec();
-                let __res = #from_napi(env, resolver)?;
-                env.spawn_future_with_callback(
+                let __res = #from_napi(__pactum_env, resolver)?;
+                __pactum_env.spawn_future_with_callback(
                     async move {
                         let __decoded = #decode_fn(&__owned_bytes, __fmt, __res.as_ref())
                             .await
@@ -393,30 +399,49 @@ fn emit_async_model_fns(
                         ::pactum::__serde_json::to_value(&__decoded)
                             .map_err(|err| ::napi::Error::from_reason(err.to_string()))
                     },
-                    |env, __out| crate::json_to_napi(env, &__out),
+                    |__cb_env, __out| crate::json_to_napi(__cb_env, &__out),
                 )
             }
         }
         #cfg
         #[allow(unused_imports)]
-        pub use #napi_mod::*;
+        #vis use #napi_mod::*;
     }
 }
 
-pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<TokenStream> {
+pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<TokenStream> {
+    if let Some(re) = &opts.reply_enum {
+        return Err(Error::new_spanned(
+            re,
+            "`reply_enum` is only supported on command enums",
+        ));
+    }
+    if !item.generics.params.is_empty() {
+        return Err(Error::new_spanned(
+            &item.generics,
+            "#[export] structs cannot have generic parameters",
+        ));
+    }
+
     let max_frame_bytes = opts.max_frame_bytes;
     let cfg = cfg_for_feature(opts.feature.as_deref());
-    push_forwarded_pactum_attrs(&mut item.attrs, &opts);
+    push_forwarded_pactum_attrs(&mut item.attrs, opts);
 
+    let vis = &item.vis;
     let name = &item.ident;
-    let snake = name.to_string().to_snake_case();
+    let snake = name.unraw().to_string().to_snake_case();
     let decode_fn = format_ident!("decode_{snake}");
     let encode_fn = format_ident!("encode_{snake}");
     let decode_with_fn = format_ident!("decode_{snake}_with");
     let encode_with_fn = format_ident!("encode_{snake}_with");
-    let host = host_fns(name, &decode_fn, &encode_fn);
-    let napi = napi_fns(name, &decode_fn, &encode_fn);
-    let extra = scoped_and_async_model_fns(name, &opts);
+    let is_unit = matches!(item.fields, Fields::Unit);
+    let host = if is_unit {
+        TokenStream::new()
+    } else {
+        host_fns(name, &decode_fn, &encode_fn)
+    };
+    let napi = napi_fns(vis, name, &decode_fn, &encode_fn);
+    let extra = scoped_and_async_model_fns(vis, name, opts);
     let item_tokens = match &item.fields {
         Fields::Unnamed(u) if u.unnamed.len() == 1 => {
             let inner_ty = &u.unnamed[0].ty;
@@ -431,6 +456,11 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
                 ::uniffi::custom_newtype!(#name, #inner_ty);
             }
         }
+        Fields::Unit => quote! {
+            #cfg
+            #[allow(unexpected_cfgs)]
+            #item
+        },
         _ => quote! {
             #cfg
             #[allow(unexpected_cfgs)]
@@ -442,7 +472,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
         #item_tokens
 
         #cfg
-        pub fn #decode_fn(
+        #vis fn #decode_fn(
             bytes: &[u8],
             format: ::pactum::Format,
         ) -> ::core::result::Result<#name, ::pactum::Error> {
@@ -450,7 +480,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
         }
 
         #cfg
-        pub fn #encode_fn(
+        #vis fn #encode_fn(
             value: #name,
             format: ::pactum::Format,
         ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
@@ -458,7 +488,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
         }
 
         #cfg
-        pub fn #decode_with_fn(
+        #vis fn #decode_with_fn(
             bytes: &[u8],
             format: ::pactum::Format,
             ctx: &::pactum::ValidationContext,
@@ -467,7 +497,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
         }
 
         #cfg
-        pub fn #encode_with_fn(
+        #vis fn #encode_with_fn(
             value: #name,
             format: ::pactum::Format,
             ctx: &::pactum::ValidationContext,
@@ -483,10 +513,18 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: ExportOpts) -> Result<To
     })
 }
 
-pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenStream> {
-    push_forwarded_pactum_attrs(&mut item.attrs, &opts);
+#[allow(clippy::too_many_lines)]
+pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<TokenStream> {
+    if !item.generics.params.is_empty() {
+        return Err(Error::new_spanned(
+            &item.generics,
+            "#[export] enums cannot have generic parameters",
+        ));
+    }
+    push_forwarded_pactum_attrs(&mut item.attrs, opts);
+    let vis = &item.vis;
     let name = &item.ident;
-    let snake = name.to_string().to_snake_case();
+    let snake = name.unraw().to_string().to_snake_case();
     let decode_fn = format_ident!("decode_{snake}");
     let encode_fn = format_ident!("encode_{snake}");
     let decode_with_fn = format_ident!("decode_{snake}_with");
@@ -495,7 +533,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
     let catalog_host_fn = format_ident!("{snake}_catalog_host");
     let catalog_napi_fn = format_ident!("{snake}_catalog_napi");
     let max_frame_bytes = opts.max_frame_bytes;
-    let extra = scoped_and_async_model_fns(name, &opts);
+    let extra = scoped_and_async_model_fns(vis, name, opts);
 
     let mut commands = Vec::new();
     let mut reply_paths: Vec<(String, Path)> = Vec::new();
@@ -508,35 +546,48 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
             continue;
         };
         let reply = reply_short_name(&reply_path);
-        if seen_replies.insert(reply.clone()) {
+        let reply_full_key = quote!(#reply_path).to_string().replace(' ', "");
+        if seen_replies.insert(reply_full_key) {
+            if reply_paths.iter().any(|(existing, _)| existing == &reply) {
+                return Err(Error::new_spanned(
+                    reply_path,
+                    format!("conflicting reply variant name `{reply}` in reply_enum"),
+                ));
+            }
             reply_paths.push((reply.clone(), reply_path));
         }
 
         let variant_serde = pactum_syntax::parse_serde_meta(&variant.attrs);
-        let raw_vname = variant.ident.to_string();
+        let raw_vname = variant.ident.unraw().to_string();
         let wire_name = variant_serde
             .rename
             .clone()
             .unwrap_or_else(|| enum_serde.apply_variant_rename_all(&raw_vname));
-        let cmd_doc = match pactum_syntax::extract_doc(&variant.attrs) {
-            Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
-            None => quote! { ::core::option::Option::None },
+        let cmd_doc = if let Some(d) = pactum_syntax::extract_doc(&variant.attrs) {
+            quote! { ::core::option::Option::Some(#d.to_string()) }
+        } else {
+            quote! { ::core::option::Option::None }
         };
         let cmd_deprecated = pactum_syntax::is_deprecated(&variant.attrs);
-        let emit_field = |fname: String, f: &syn::Field| {
+        let emit_field = |fname: String, f: &syn::Field, container_def: bool| {
             let f_serde = pactum_syntax::parse_serde_meta(&f.attrs);
+            if f_serde.skip {
+                return None;
+            }
             let t = &f.ty;
             let ty = quote!(#t).to_string().replace(' ', "");
             let optional = pactum_syntax::is_option_type(t)
                 || f_serde.skip_serializing_if
-                || f_serde.default;
+                || f_serde.default
+                || container_def;
             let flatten = f_serde.flatten;
-            let f_doc = match pactum_syntax::extract_doc(&f.attrs) {
-                Some(d) => quote! { ::core::option::Option::Some(#d.to_string()) },
-                None => quote! { ::core::option::Option::None },
+            let f_doc = if let Some(d) = pactum_syntax::extract_doc(&f.attrs) {
+                quote! { ::core::option::Option::Some(#d.to_string()) }
+            } else {
+                quote! { ::core::option::Option::None }
             };
             let f_deprecated = pactum_syntax::is_deprecated(&f.attrs);
-            quote! {
+            Some(quote! {
                 ::pactum::FieldSchema {
                     name: #fname.to_string(),
                     type_name: #ty.to_string(),
@@ -551,27 +602,26 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
                     map_keys: ::core::option::Option::None,
                     map_values: ::core::option::Option::None,
                 }
-            }
+            })
         };
         let fields = match &variant.fields {
             Fields::Named(named) => named
                 .named
                 .iter()
-                .map(|f| {
-                    let rust_fname = f.ident.as_ref().unwrap().to_string();
+                .filter_map(|f| {
+                    let rust_fname = f.ident.as_ref().unwrap().unraw().to_string();
                     let f_serde = pactum_syntax::parse_serde_meta(&f.attrs);
-                    let fname = f_serde
-                        .rename
-                        .clone()
-                        .unwrap_or_else(|| variant_serde.apply_field_rename_all(&rust_fname));
-                    emit_field(fname, f)
+                    let fname = f_serde.rename.clone().unwrap_or_else(|| {
+                        variant_serde.apply_variant_field_rename_all(&enum_serde, &rust_fname)
+                    });
+                    emit_field(fname, f, variant_serde.default)
                 })
                 .collect::<Vec<_>>(),
             Fields::Unnamed(unnamed) => unnamed
                 .unnamed
                 .iter()
                 .enumerate()
-                .map(|(idx, f)| emit_field(format!("field_{idx}"), f))
+                .filter_map(|(idx, f)| emit_field(format!("field_{idx}"), f, false))
                 .collect::<Vec<_>>(),
             Fields::Unit => Vec::new(),
         };
@@ -581,14 +631,14 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
                 reply: #reply.to_string(),
                 doc: #cmd_doc,
                 deprecated: #cmd_deprecated,
-                fields: vec![#(#fields),*],
+                fields: ::std::vec![#(#fields),*],
                 invariants: ::std::vec::Vec::new(),
             }
         });
     }
 
     let host = host_fns(name, &decode_fn, &encode_fn);
-    let napi = napi_fns(name, &decode_fn, &encode_fn);
+    let napi = napi_fns(vis, name, &decode_fn, &encode_fn);
 
     let catalog = if commands.is_empty() {
         quote! {}
@@ -601,25 +651,25 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
                 #[cfg(feature = "napi")]
                 #[::napi_derive::napi]
                 pub fn #catalog_napi_fn(
-                    env: &::napi::Env,
+                    __pactum_env: &::napi::Env,
                 ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'_>> {
                     let value = ::pactum::__serde_json::to_value(#catalog_fn())
                         .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    crate::json_to_napi(env, &value)
+                    crate::json_to_napi(__pactum_env, &value)
                 }
             }
             #[allow(unused_imports)]
-            pub use #mod_ident::*;
+            #vis use #mod_ident::*;
         };
         quote! {
-            pub fn #catalog_fn() -> ::std::vec::Vec<::pactum::CommandSpec> {
+            #vis fn #catalog_fn() -> ::std::vec::Vec<::pactum::CommandSpec> {
                 #[allow(unused_imports)]
                 use ::pactum::DescribeModel as _;
                 let schema = <#name as ::pactum::DescribeModel>::model_schema();
                 if !schema.commands.is_empty() {
                     schema.commands
                 } else {
-                    vec![#(#commands),*]
+                    ::std::vec![#(#commands),*]
                 }
             }
 
@@ -637,7 +687,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         }
     };
 
-    let reply_enum_tokens = if let Some(reply_enum_ident) = opts.reply_enum {
+    let reply_enum_tokens = if let Some(reply_enum_ident) = &opts.reply_enum {
         if reply_paths.is_empty() {
             return Err(Error::new_spanned(
                 reply_enum_ident,
@@ -647,20 +697,25 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         let variants: Vec<_> = reply_paths
             .iter()
             .map(|(rname, rpath)| {
+                if rname.is_empty() || rname.contains('<') || rname == "()" {
+                    return Err(Error::new_spanned(
+                        rpath,
+                        "reply_enum requires named struct/enum reply types",
+                    ));
+                }
                 let vident = format_ident!("{rname}");
-                quote! {
+                Ok(quote! {
                     #[serde(rename_all = "camelCase")]
                     #vident {
                         #[check(nested)]
                         value: #rpath
                     }
-                }
+                })
             })
-            .collect();
-        let vis = &item.vis;
+            .collect::<Result<Vec<_>>>()?;
         quote! {
             #[::pactum::export(max_frame_bytes = #max_frame_bytes)]
-            #[derive(Debug, Clone, PartialEq, ::pactum::__serde::Serialize, ::pactum::__serde::Deserialize, ::pactum::Model)]
+            #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::cmp::PartialEq, ::pactum::__serde::Serialize, ::pactum::__serde::Deserialize, ::pactum::Model)]
             #[serde(tag = "reply", rename_all = "camelCase")]
             #vis enum #reply_enum_ident {
                 #(#variants),*
@@ -678,7 +733,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         #item
 
         #cfg
-        pub fn #decode_fn(
+        #vis fn #decode_fn(
             bytes: &[u8],
             format: ::pactum::Format,
         ) -> ::core::result::Result<#name, ::pactum::Error> {
@@ -686,7 +741,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         }
 
         #cfg
-        pub fn #encode_fn(
+        #vis fn #encode_fn(
             value: #name,
             format: ::pactum::Format,
         ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
@@ -694,7 +749,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         }
 
         #cfg
-        pub fn #decode_with_fn(
+        #vis fn #decode_with_fn(
             bytes: &[u8],
             format: ::pactum::Format,
             ctx: &::pactum::ValidationContext,
@@ -703,7 +758,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: ExportOpts) -> Result<TokenS
         }
 
         #cfg
-        pub fn #encode_with_fn(
+        #vis fn #encode_with_fn(
             value: #name,
             format: ::pactum::Format,
             ctx: &::pactum::ValidationContext,
@@ -734,7 +789,7 @@ fn host_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
             bytes: ::std::vec::Vec<u8>,
             format: crate::HostFormat,
         ) -> ::core::result::Result<#name, crate::PactumBindError> {
-            Ok(#decode_fn(&bytes, format.into())?)
+            ::core::result::Result::Ok(#decode_fn(&bytes, format.into())?)
         }
 
         #[allow(unexpected_cfgs)]
@@ -744,12 +799,12 @@ fn host_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
             value: #name,
             format: crate::HostFormat,
         ) -> ::core::result::Result<::std::vec::Vec<u8>, crate::PactumBindError> {
-            Ok(#encode_fn(value, format.into())?)
+            ::core::result::Result::Ok(#encode_fn(value, format.into())?)
         }
     }
 }
 
-fn napi_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
+fn napi_fns(vis: &Visibility, name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
     let decode_napi = format_ident!("{decode_fn}_napi");
     let encode_napi = format_ident!("{encode_fn}_napi");
     let mod_ident = format_ident!("__pactum_napi_{decode_fn}");
@@ -761,7 +816,7 @@ fn napi_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
             #[cfg(feature = "napi")]
             #[::napi_derive::napi]
             pub fn #decode_napi<'env>(
-                env: &'env ::napi::Env,
+                __pactum_env: &'env ::napi::Env,
                 bytes: ::napi::bindgen_prelude::Uint8Array,
                 wire_format: ::std::string::String,
             ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
@@ -769,25 +824,25 @@ fn napi_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
                 let decoded = #decode_fn(bytes.as_ref(), fmt).map_err(crate::pactum_err_to_napi)?;
                 let json = ::pactum::__serde_json::to_value(&decoded)
                     .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                crate::json_to_napi(env, &json)
+                crate::json_to_napi(__pactum_env, &json)
             }
 
             #[cfg(feature = "napi")]
             #[::napi_derive::napi]
             pub fn #encode_napi<'env>(
-                env: &'env ::napi::Env,
+                __pactum_env: &'env ::napi::Env,
                 value: ::napi::bindgen_prelude::Unknown<'env>,
                 wire_format: ::std::string::String,
             ) -> ::napi::Result<::napi::bindgen_prelude::Uint8Array> {
                 let fmt = crate::parse_napi_format(&wire_format)?;
-                let json = crate::napi_to_json(env, value)?;
+                let json = crate::napi_to_json(__pactum_env, value)?;
                 let typed: #name = ::pactum::__serde_json::from_value(json)
                     .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
                 let bytes = #encode_fn(typed, fmt).map_err(crate::pactum_err_to_napi)?;
-                Ok(::napi::bindgen_prelude::Uint8Array::from(bytes))
+                ::core::result::Result::Ok(::napi::bindgen_prelude::Uint8Array::from(bytes))
             }
         }
         #[allow(unused_imports)]
-        pub use #mod_ident::*;
+        #vis use #mod_ident::*;
     }
 }

@@ -34,6 +34,8 @@ const BANNED_IO_CRATES: &[&str] = &[
 ];
 
 const BANNED_STD_MODULES: &[&str] = &["fs", "net", "process", "env"];
+const BANNED_STD_OS_SUBMODULES: &[&str] = &["unix", "windows", "fd", "wasi", "linux", "macos"];
+const BANNED_MACROS: &[&str] = &["include", "include_str", "include_bytes"];
 
 const ALLOWED_FRONTMATTER_KEYS: &[&str] = &[
     "name",
@@ -109,14 +111,78 @@ pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
     let Ok(doc) = raw.parse::<toml_edit::DocumentMut>() else {
         return Vec::new();
     };
-    let Some(features) = doc.get("features").and_then(|f| f.as_table_like()) else {
-        return Vec::new();
-    };
-    features
-        .iter()
-        .map(|(k, _)| k.to_string())
-        .filter(|name| name != "default" && name != "napi")
-        .collect()
+    let mut out: Vec<String> = Vec::new();
+    let mut explicit_dep_refs: BTreeSet<String> = BTreeSet::new();
+    if let Some(features) = doc.get("features").and_then(|f| f.as_table_like()) {
+        for (k, v) in features.iter() {
+            if let Some(arr) = v.as_array() {
+                for item in arr.iter().filter_map(|i| i.as_str()) {
+                    if let Some(dep_name) = item
+                        .strip_prefix("dep:")
+                        .or_else(|| item.split_once('/').map(|(d, _)| d.trim_end_matches('?')))
+                    {
+                        explicit_dep_refs.insert(dep_name.to_string());
+                    }
+                }
+            }
+            if k != "default" && k != "napi" {
+                out.push(k.to_string());
+            }
+        }
+    }
+    if let Some(deps) = doc.get("dependencies").and_then(|d| d.as_table_like()) {
+        for (dep_key, dep_val) in deps.iter() {
+            let is_opt = dep_val
+                .as_table_like()
+                .and_then(|t| t.get("optional"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if is_opt
+                && dep_key != "napi"
+                && !explicit_dep_refs.contains(dep_key)
+                && !out.iter().any(|existing| existing == dep_key)
+            {
+                out.push(dep_key.to_string());
+            }
+        }
+    }
+    out
+}
+
+fn resolve_crate_dir_via_metadata(root: &Path, pkg: &str) -> Option<PathBuf> {
+    let out = Command::new("cargo")
+        .args(["metadata", "--no-deps", "--format-version", "1"])
+        .current_dir(root)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let meta: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    let pkgs = meta.get("packages")?.as_array()?;
+    for p in pkgs {
+        if p.get("name").and_then(|n| n.as_str()) == Some(pkg) {
+            let manifest = p.get("manifest_path")?.as_str()?;
+            return Path::new(manifest).parent().map(Path::to_path_buf);
+        }
+    }
+    None
+}
+
+fn custom_lib_rs_path(crate_dir: &Path) -> Option<PathBuf> {
+    let raw = fs::read_to_string(crate_dir.join("Cargo.toml")).ok()?;
+    let doc = raw.parse::<toml_edit::DocumentMut>().ok()?;
+    let rel = doc
+        .get("lib")?
+        .as_table_like()?
+        .get("path")?
+        .as_str()?
+        .trim();
+    if rel.is_empty() {
+        None
+    } else {
+        Some(crate_dir.join(rel))
+    }
 }
 
 pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
@@ -141,23 +207,38 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     }
 
     for pkg in &crates {
-        let dir = find_crate_dir(&root, pkg);
+        let dir = find_crate_dir(&root, pkg).or_else(|| resolve_crate_dir_via_metadata(&root, pkg));
         check_cargo_tree_args(&root, pkg, &[], &banned_crates)?;
-        match dir.as_deref() {
-            Some(crate_dir) => {
-                let feats = extract_non_napi_features(crate_dir);
-                if !feats.is_empty() {
-                    let joined = feats.join(",");
-                    check_cargo_tree_args(&root, pkg, &["--features", &joined], &banned_crates)?;
+        let Some(crate_dir) = dir else {
+            return Err(format!(
+                "could not locate crate directory for `{pkg}` under {}",
+                root.display()
+            ));
+        };
+        let feats = extract_non_napi_features(&crate_dir);
+        if !feats.is_empty() {
+            let joined = feats.join(",");
+            check_cargo_tree_args(&root, pkg, &["--features", &joined], &banned_crates)?;
+        }
+        let build_rs = crate_dir.join("build.rs");
+        if build_rs.is_file() {
+            let text = fs::read_to_string(&build_rs)
+                .map_err(|e| format!("failed to read {}: {e}", build_rs.display()))?;
+            check_rust_source_for_banned_ast(&text, &build_rs, pkg)?;
+        }
+        if let Some(lib_path) = custom_lib_rs_path(&crate_dir) {
+            if lib_path.is_file() {
+                let text = fs::read_to_string(&lib_path)
+                    .map_err(|e| format!("failed to read {}: {e}", lib_path.display()))?;
+                check_rust_source_for_banned_ast(&text, &lib_path, pkg)?;
+            }
+            if let Some(parent) = lib_path.parent() {
+                if parent != crate_dir {
+                    scan_dir_for_banned_ast(parent, pkg)?;
                 }
             }
-            None => {
-                check_cargo_tree_args(&root, pkg, &["--all-features"], &banned_crates)?;
-            }
         }
-        if let Some(crate_dir) = dir {
-            scan_dir_for_banned_ast(&crate_dir.join("src"), pkg)?;
-        }
+        scan_dir_for_banned_ast(&crate_dir.join("src"), pkg)?;
         if is_logic_crate_name(pkg) {
             println!("ok logic crate: {pkg}");
         } else {
@@ -373,13 +454,26 @@ fn has_cfg_test(attrs: &[Attribute]) -> bool {
 }
 
 fn scan_dir_for_banned_ast(dir: &Path, pkg: &str) -> Result<(), String> {
-    let Ok(entries) = fs::read_dir(dir) else {
+    if !dir.exists() {
         return Ok(());
-    };
-    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
-    paths.sort();
-    for path in paths {
-        if path.is_dir() {
+    }
+    let entries = fs::read_dir(dir)
+        .map_err(|e| format!("failed to read directory {}: {e}", dir.display()))?;
+    let mut items: Vec<(PathBuf, bool)> = Vec::new();
+    for entry_res in entries {
+        let entry = entry_res
+            .map_err(|e| format!("failed to read directory entry in {}: {e}", dir.display()))?;
+        let ft = entry
+            .file_type()
+            .map_err(|e| format!("failed to inspect {}: {e}", entry.path().display()))?;
+        if ft.is_symlink() {
+            continue;
+        }
+        items.push((entry.path(), ft.is_dir()));
+    }
+    items.sort_by(|a, b| a.0.cmp(&b.0));
+    for (path, is_dir) in items {
+        if is_dir {
             scan_dir_for_banned_ast(&path, pkg)?;
         } else if path.extension().is_some_and(|e| e == "rs") {
             let text = fs::read_to_string(&path)
@@ -400,8 +494,10 @@ pub(crate) fn check_rust_source_for_banned_ast(
     let mut visitor = BannedAstVisitor {
         pkg,
         path,
+        std_aliases: BTreeSet::from(["std".to_string()]),
         error: None,
     };
+    visitor.collect_std_aliases(&file.items);
     visitor.visit_file(&file);
     if let Some(err) = visitor.error {
         return Err(err);
@@ -412,6 +508,7 @@ pub(crate) fn check_rust_source_for_banned_ast(
 struct BannedAstVisitor<'a> {
     pkg: &'a str,
     path: &'a Path,
+    std_aliases: BTreeSet<String>,
     error: Option<String>,
 }
 
@@ -427,6 +524,55 @@ impl<'a> BannedAstVisitor<'a> {
         }
     }
 
+    fn collect_std_aliases_from_use(&mut self, tree: &UseTree, depth: usize) {
+        match tree {
+            UseTree::Rename(r) if depth == 0 && r.ident == "std" => {
+                self.std_aliases.insert(r.rename.to_string());
+            }
+            UseTree::Group(g) if depth == 0 => {
+                for item in &g.items {
+                    self.collect_std_aliases_from_use(item, 0);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_std_aliases(&mut self, items: &[Item]) {
+        for item in items {
+            match item {
+                Item::ExternCrate(ec) if ec.ident == "std" && !has_cfg_test(&ec.attrs) => {
+                    if let Some((_, rename)) = &ec.rename {
+                        self.std_aliases.insert(rename.to_string());
+                    }
+                }
+                Item::Use(u) if !has_cfg_test(&u.attrs) => {
+                    self.collect_std_aliases_from_use(&u.tree, 0);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn check_std_segments(&mut self, segs: &[String]) -> bool {
+        if segs.len() < 2 || !self.std_aliases.contains(&segs[0]) {
+            return false;
+        }
+        if BANNED_STD_MODULES.contains(&segs[1].as_str()) {
+            self.set_err(&format!("std::{}", segs[1]));
+            return true;
+        }
+        if segs[1] == "os"
+            && segs
+                .get(2)
+                .is_some_and(|sub| BANNED_STD_OS_SUBMODULES.contains(&sub.as_str()))
+        {
+            self.set_err(&format!("std::os::{}", segs[2]));
+            return true;
+        }
+        false
+    }
+
     fn check_use_tree(&mut self, tree: &UseTree, prefix: &mut Vec<String>) {
         if self.error.is_some() {
             return;
@@ -434,11 +580,7 @@ impl<'a> BannedAstVisitor<'a> {
         match tree {
             UseTree::Path(p) => {
                 prefix.push(p.ident.to_string());
-                if prefix.len() == 2
-                    && prefix[0] == "std"
-                    && BANNED_STD_MODULES.contains(&prefix[1].as_str())
-                {
-                    self.set_err(&format!("std::{}", prefix[1]));
+                if self.check_std_segments(prefix) {
                     prefix.pop();
                     return;
                 }
@@ -447,31 +589,16 @@ impl<'a> BannedAstVisitor<'a> {
             }
             UseTree::Name(n) => {
                 prefix.push(n.ident.to_string());
-                if prefix.len() >= 2
-                    && prefix[0] == "std"
-                    && BANNED_STD_MODULES.contains(&prefix[1].as_str())
-                {
-                    self.set_err(&format!("std::{}", prefix[1]));
-                }
+                let _ = self.check_std_segments(prefix);
                 prefix.pop();
             }
             UseTree::Rename(r) => {
                 prefix.push(r.ident.to_string());
-                if prefix.len() >= 2
-                    && prefix[0] == "std"
-                    && BANNED_STD_MODULES.contains(&prefix[1].as_str())
-                {
-                    self.set_err(&format!("std::{}", prefix[1]));
-                }
+                let _ = self.check_std_segments(prefix);
                 prefix.pop();
             }
             UseTree::Glob(_) => {
-                if prefix.len() >= 2
-                    && prefix[0] == "std"
-                    && BANNED_STD_MODULES.contains(&prefix[1].as_str())
-                {
-                    self.set_err(&format!("std::{}", prefix[1]));
-                }
+                let _ = self.check_std_segments(prefix);
             }
             UseTree::Group(group) => {
                 for item in &group.items {
@@ -480,6 +607,60 @@ impl<'a> BannedAstVisitor<'a> {
                         break;
                     }
                 }
+            }
+        }
+    }
+
+    fn scan_token_stream(&mut self, stream: &proc_macro2::TokenStream) {
+        if self.error.is_some() {
+            return;
+        }
+        let tokens: Vec<proc_macro2::TokenTree> = stream.clone().into_iter().collect();
+        let mut i = 0usize;
+        while i < tokens.len() && self.error.is_none() {
+            match &tokens[i] {
+                proc_macro2::TokenTree::Group(g) => {
+                    self.scan_token_stream(&g.stream());
+                    i += 1;
+                }
+                proc_macro2::TokenTree::Ident(id) => {
+                    let s0 = id.to_string();
+                    if self.std_aliases.contains(&s0)
+                        && i + 3 < tokens.len()
+                        && matches!(&tokens[i + 1], proc_macro2::TokenTree::Punct(p) if p.as_char() == ':' && p.spacing() == proc_macro2::Spacing::Joint)
+                        && matches!(&tokens[i + 2], proc_macro2::TokenTree::Punct(p) if p.as_char() == ':')
+                    {
+                        if let proc_macro2::TokenTree::Ident(mod_id) = &tokens[i + 3] {
+                            let s1 = mod_id.to_string();
+                            if BANNED_STD_MODULES.contains(&s1.as_str()) {
+                                self.set_err(&format!("std::{s1}"));
+                                return;
+                            }
+                            if s1 == "os"
+                                && i + 6 < tokens.len()
+                                && matches!(&tokens[i + 4], proc_macro2::TokenTree::Punct(p) if p.as_char() == ':' && p.spacing() == proc_macro2::Spacing::Joint)
+                                && matches!(&tokens[i + 5], proc_macro2::TokenTree::Punct(p) if p.as_char() == ':')
+                            {
+                                if let proc_macro2::TokenTree::Ident(os_id) = &tokens[i + 6] {
+                                    let s2 = os_id.to_string();
+                                    if BANNED_STD_OS_SUBMODULES.contains(&s2.as_str()) {
+                                        self.set_err(&format!("std::os::{s2}"));
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if BANNED_MACROS.contains(&s0.as_str())
+                        && i + 1 < tokens.len()
+                        && matches!(&tokens[i + 1], proc_macro2::TokenTree::Punct(p) if p.as_char() == '!')
+                    {
+                        self.set_err(&format!("{s0}!"));
+                        return;
+                    }
+                    i += 1;
+                }
+                _ => i += 1,
             }
         }
     }
@@ -576,7 +757,29 @@ impl<'ast> Visit<'ast> for BannedAstVisitor<'_> {
             self.set_err("mod ws_channel");
             return;
         }
+        if let Some((_, items)) = &item_mod.content {
+            let saved = self.std_aliases.clone();
+            self.collect_std_aliases(items);
+            visit::visit_item_mod(self, item_mod);
+            self.std_aliases = saved;
+            return;
+        }
         visit::visit_item_mod(self, item_mod);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        if self.error.is_some() {
+            return;
+        }
+        if let Some(last) = mac.path.segments.last() {
+            let name = last.ident.to_string();
+            if BANNED_MACROS.contains(&name.as_str()) {
+                self.set_err(&format!("{name}!"));
+                return;
+            }
+        }
+        self.scan_token_stream(&mac.tokens);
+        visit::visit_macro(self, mac);
     }
 
     fn visit_path(&mut self, path: &'ast SynPath) {
@@ -584,8 +787,7 @@ impl<'ast> Visit<'ast> for BannedAstVisitor<'_> {
             return;
         }
         let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
-        if segs.len() >= 2 && segs[0] == "std" && BANNED_STD_MODULES.contains(&segs[1].as_str()) {
-            self.set_err(&format!("std::{}", segs[1]));
+        if self.check_std_segments(&segs) {
             return;
         }
         visit::visit_path(self, path);
@@ -639,7 +841,16 @@ pub(crate) fn validate_skill_dir(skill_dir: &Path) -> Result<(), String> {
         ));
     }
 
-    for (line_no, line) in lines.iter().enumerate() {
+    let mut in_fence = false;
+    for (line_no, line) in lines.iter().enumerate().skip(end_idx + 1) {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
         let mut rest = *line;
         while let Some(pos) = rest.find("](") {
             let after = &rest[pos + 2..];
@@ -650,6 +861,7 @@ pub(crate) fn validate_skill_dir(skill_dir: &Path) -> Result<(), String> {
                 || target.starts_with("https://")
                 || target.starts_with('#')
                 || target.starts_with("file://")
+                || target.starts_with("mailto:")
             {
                 continue;
             }
@@ -827,10 +1039,20 @@ mod tests {
             ("use ::std::{io, net::TcpStream};", "std::net"),
             ("pub fn f() { let _ = std::process::Command::new(\"ls\"); }", "std::process"),
             ("pub fn f() -> Option<String> { std::env::var(\"HOME\").ok() }", "std::env"),
+            ("pub fn f() { let _ = s::fs::read(\"x\"); } use std as s;", "std::fs"),
+            ("extern crate std as mystd; pub fn f() { let _ = mystd::net::IpAddr::V4; }", "std::net"),
+            ("use std::os::unix::net::UnixStream;", "std::os::unix"),
+            ("pub const S: &str = include_str!(\"Cargo.toml\");", "include_str!"),
+            ("pub fn f() { println!(\"{:?}\", std::fs::read(\"a\")); }", "std::fs"),
             ("pub trait Controller { fn run(&self); }", "trait Controller"),
             ("pub fn dispatch() {}", "fn dispatch"),
             ("pub fn ws_channel() {}", "fn ws_channel"),
             ("pub mod ws_channel {}", "mod ws_channel"),
+            ("extern crate std as s; pub fn f() { let _ = s::fs::read(\"x\"); }", "std::fs"),
+            ("pub fn f() { let _ = s::env::var(\"X\"); } use ::std as s;", "std::env"),
+            ("use std::os::unix::net::UnixStream;", "std::os::unix"),
+            ("pub fn f() -> &'static str { include_str!(\"secret.txt\") }", "include_str!"),
+            ("pub fn f() { println!(\"{:?}\", std::fs::metadata(\".\")); }", "std::fs"),
         ];
         for (src, expected) in cases {
             let err = check_rust_source_for_banned_ast(src, Path::new("lib.rs"), "demo-contract")

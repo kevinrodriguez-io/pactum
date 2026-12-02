@@ -79,6 +79,7 @@ describe("createWebSocketTransport & createWsSession", () => {
 
     // Malformed frames must be ignored cleanly
     sock.emit("message", { data: JSON.stringify({ frame: "reply", id: 123 }) });
+    sock.emit("message", { data: JSON.stringify({ frame: "reply", id: "orphan-no-reply" }) });
     sock.emit("message", { data: JSON.stringify({ frame: "error", code: 42 }) });
     sock.emit("message", { data: JSON.stringify({ frame: "event" }) });
 
@@ -199,6 +200,44 @@ describe("createWebSocketTransport & createWsSession", () => {
     assert.equal(errors[0].code, "BAD");
     ev.close();
     assert.equal(sock.listenerCount(), 0);
+  });
+
+  it("removes aborted and timed-out sends from pre-open pendingQueue and drains peer Blob reply before close", async () => {
+    const sock = new MockSocket(0);
+    const { base, sendEnvelope } = createWsSession({ socket: sock });
+
+    const ac = new AbortController();
+    const abortedBeforeOpen = sendEnvelope({ command: "ghost1" }, { signal: ac.signal });
+    ac.abort();
+    await assert.rejects(abortedBeforeOpen, (e) => e instanceof PactumWsError && e.code === "ABORTED");
+
+    const timedOutBeforeOpen = sendEnvelope({ command: "ghost2" }, { timeoutMs: 5 });
+    await assert.rejects(timedOutBeforeOpen, (e) => e instanceof PactumWsError && e.code === "TIMEOUT");
+
+    const validBeforeOpen = sendEnvelope({ command: "real" }, { id: "req_3" });
+    const autoIdBeforeOpen = sendEnvelope({ command: "real2" });
+    sock.open();
+
+    // Neither aborted nor timed-out command was transmitted, and auto makeId skipped "req_3"!
+    assert.equal(sock.sent.length, 2);
+    assert.equal(JSON.parse(sock.sent[0]).id, "req_3");
+    assert.equal(JSON.parse(sock.sent[1]).id, "req_4");
+
+    // Server sends async Blob replies followed immediately by peer close:
+    const blob1 = {
+      text: async () => JSON.stringify({ frame: "reply", id: "req_3", reply: { v: 1 } }),
+    };
+    const blob2 = {
+      text: async () => JSON.stringify({ frame: "reply", id: "req_4", reply: { v: 2 } }),
+    };
+    sock.emit("message", { data: blob1 });
+    sock.emit("message", { data: blob2 });
+    sock.readyState = 3;
+    sock.emit("close", { code: 1000, reason: "done" });
+
+    assert.deepEqual(await validBeforeOpen, { v: 1 });
+    assert.deepEqual(await autoIdBeforeOpen, { v: 2 });
+    base.close();
   });
 });
 

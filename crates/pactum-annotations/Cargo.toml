@@ -15,7 +15,6 @@ categories = ["data-structures", "encoding"]
 async-trait = { workspace = true }
 pactum-annotations-macros = { workspace = true }
 serde = { workspace = true }
-thiserror = { workspace = true }
 
 [dev-dependencies]
 proptest = { version = "1.11", default-features = false, features = ["std"] }

@@ -68,6 +68,16 @@ pub(crate) fn run_init_args(args: InitArgs) -> Result<i32, String> {
     if slug.is_empty() {
         return Err("project name must contain alphanumeric characters".to_string());
     }
+    if slug.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
+        return Err(format!(
+            "project name `{slug}` must start with an ASCII letter"
+        ));
+    }
+    if slug.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
+        return Err(format!(
+            "project name `{slug}` must start with an ASCII letter (Cargo/Rust crate names cannot start with a digit)"
+        ));
+    }
 
     let opts = InitOptions {
         dir,
@@ -184,6 +194,18 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
         return Err(format!(
             "contract crate already exists at {}",
             dir.join(&contract_rel).display()
+        ));
+    }
+    if opts.with_logic && dir.join(&logic_rel).join("Cargo.toml").exists() {
+        return Err(format!(
+            "logic crate already exists at {}",
+            dir.join(&logic_rel).display()
+        ));
+    }
+    if has_node && dir.join(&node_rel).join("Cargo.toml").exists() {
+        return Err(format!(
+            "Node NAPI crate already exists at {}",
+            dir.join(&node_rel).display()
         ));
     }
 
@@ -344,6 +366,9 @@ fn insert_workspace_members(
     let ws_table = ws_item
         .as_table_like_mut()
         .ok_or("Cargo.toml `[workspace]` is not a table")?;
+    if !ws_table.contains_key("resolver") {
+        ws_table.insert("resolver", toml_edit::value("2"));
+    }
 
     let members_item = ws_table.entry("members").or_insert_with(|| {
         let mut arr = toml_edit::Array::new();
@@ -372,7 +397,12 @@ fn insert_workspace_members(
         .filter_map(|v| v.as_str().map(ToString::to_string))
         .collect();
     for m in new_members {
-        if !existing.iter().any(|c| c == m) {
+        let covered = existing.iter().any(|c| {
+            c == m
+                || ((c.contains('*') || c.contains('?') || c.contains('['))
+                    && glob::Pattern::new(c).is_ok_and(|pat| pat.matches(m)))
+        });
+        if !covered {
             if is_multiline {
                 let mut val = toml_edit::Value::from(m.as_str());
                 val.decor_mut().set_prefix("\n    ");
@@ -478,7 +508,6 @@ fn write_contract_crate(
          async-trait = \"0.1\"\n\
          pactum = \"{PACTUM_VERSION_REQ}\"\n\
          serde = {{ version = \"1.0\", features = [\"derive\"] }}\n\
-         thiserror = \"2.0\"\n\
          uniffi = {{ version = \"=0.31.2\", optional = true }}\n\
          \n\
          [target.'cfg(target_arch = \"wasm32\")'.dependencies]\n\

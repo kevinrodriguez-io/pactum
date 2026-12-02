@@ -1,9 +1,10 @@
 {
   "name": "pactum-client",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Transport-agnostic TypeScript HTTP and WebSocket runtime for pactum contracts",
   "license": "Apache-2.0",
   "type": "module",
+  "sideEffects": false,
   "repository": {
     "type": "git",
     "url": "https://github.com/kevinrodriguez-io/pactum",

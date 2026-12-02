@@ -215,7 +215,6 @@ dependencies = [
  "pactum",
  "serde",
  "serde_json",
- "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
 ]
@@ -237,13 +236,14 @@ dependencies = [
 
 [[package]]
 name = "cargo-pactum"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "clap",
  "glob",
  "heck",
  "pactum-annotations",
  "pactum-core",
+ "proc-macro2",
  "serde",
  "serde_json",
  "syn 3.0.10",
@@ -630,7 +630,6 @@ dependencies = [
  "pactum",
  "serde",
  "serde_json",
- "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
 ]
@@ -776,7 +775,6 @@ dependencies = [
  "pactum",
  "serde",
  "serde_json",
- "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
 ]
@@ -959,9 +957,8 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "pactum"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
- "async-trait",
  "pactum-annotations",
  "pactum-core",
  "pactum-macros",
@@ -972,19 +969,18 @@ dependencies = [
 
 [[package]]
 name = "pactum-annotations"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "pactum-annotations-macros",
  "proptest",
  "serde",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
 name = "pactum-annotations-macros"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "pactum-syntax",
  "proc-macro2",
@@ -993,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-core"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "pactum-annotations",
  "proptest",
@@ -1005,7 +1001,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-macros"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "heck",
  "pactum-syntax",
@@ -1016,7 +1012,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-syntax"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -1032,7 +1028,6 @@ dependencies = [
  "rmp-serde",
  "serde",
  "serde_json",
- "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
 ]
@@ -1476,7 +1471,6 @@ dependencies = [
  "pactum",
  "serde",
  "serde_json",
- "thiserror",
  "uniffi",
  "uniffi-runtime-wasm",
 ]

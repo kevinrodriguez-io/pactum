@@ -261,7 +261,30 @@ impl Drop for GitWorktreeGuard {
             .arg(&wt_dir)
             .output();
         let _ = fs::remove_dir_all(&self.wt_dir);
+        let _ = Command::new("git")
+            .args(["-C"])
+            .arg(&git_root)
+            .args(["worktree", "prune"])
+            .output();
     }
+}
+
+fn validate_git_ref(raw: &str) -> Result<&str, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("`--against` requires a non-empty git revision".to_string());
+    }
+    if trimmed.starts_with('-') {
+        return Err(format!(
+            "`--against` git revision `{trimmed}` must not start with `-`"
+        ));
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(format!(
+            "`--against` git revision `{trimmed}` must not contain whitespace or control characters"
+        ));
+    }
+    Ok(trimmed)
 }
 
 fn git_repo_root(start_dir: &Path) -> Result<PathBuf, String> {
@@ -283,7 +306,8 @@ fn git_repo_root(start_dir: &Path) -> Result<PathBuf, String> {
     Ok(PathBuf::from(root_str))
 }
 
-fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, ContractCatalog), String> {
+fn diff_against_git(args: &DiffArgs, raw_git_ref: &str) -> Result<(ContractCatalog, ContractCatalog), String> {
+    let git_ref = validate_git_ref(raw_git_ref)?;
     if args.files.len() > 1 {
         return Err(
             "when `--against <git-ref>` is set, pass zero files or one tracked IDL file path"
@@ -319,7 +343,7 @@ fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, 
         let out = Command::new("git")
             .arg("-C")
             .arg(&git_root)
-            .args(["show", &spec])
+            .args(["show", "--end-of-options", &spec])
             .output()
             .map_err(|e| format!("failed to run git show {spec}: {e}"))?;
         if !out.status.success() {
@@ -363,10 +387,14 @@ fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, 
     let shared_target_dir = canon_root.join("target/pactum-idl-runner");
     let git_root = crate::idl::strip_windows_verbatim(&canon_root);
     let git_wt_dir = crate::idl::strip_windows_verbatim(&wt_dir);
+    let _wt_guard = GitWorktreeGuard {
+        repo_root: git_root.clone(),
+        wt_dir: wt_dir.clone(),
+    };
     let out = Command::new("git")
         .arg("-C")
         .arg(&git_root)
-        .args(["worktree", "add", "--detach"])
+        .args(["worktree", "add", "--detach", "--"])
         .arg(&git_wt_dir)
         .arg(git_ref)
         .output()
@@ -377,10 +405,6 @@ fn diff_against_git(args: &DiffArgs, git_ref: &str) -> Result<(ContractCatalog, 
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
-    let _wt_guard = GitWorktreeGuard {
-        repo_root: git_root,
-        wt_dir: wt_dir.clone(),
-    };
 
     let old_dir = if rel_dir.as_os_str().is_empty() {
         wt_dir
@@ -492,6 +516,12 @@ pub(crate) fn diff_catalogs_with(
                     &mut breaking,
                     &mut non_breaking,
                 );
+                diff_constraints(
+                    &format!("command `{name}`"),
+                    &old_cmd.invariants,
+                    &new_cmd.invariants,
+                    &mut breaking,
+                );
             }
         }
     }
@@ -549,6 +579,12 @@ pub(crate) fn diff_catalogs_with(
                     breaking.push(format!(
                         "operation `{name}` route changed `{:?} {:?}` -> `{:?} {:?}`",
                         old_op.method, old_op.path, new_op.method, new_op.path
+                    ));
+                }
+                if old_op.status != new_op.status {
+                    breaking.push(format!(
+                        "operation `{name}` status changed `{:?}` -> `{:?}`",
+                        old_op.status, new_op.status
                     ));
                 }
                 diff_optional_op_model(
@@ -624,6 +660,12 @@ pub(crate) fn diff_catalogs_with(
                         &mut breaking,
                         &mut non_breaking,
                     );
+                    diff_constraints(
+                        &format!("model `{name}`"),
+                        &old_m.invariants,
+                        &new_m.invariants,
+                        &mut breaking,
+                    );
                 } else if old_m.kind == ModelKind::Newtype {
                     if old_m.fields.is_empty() != new_m.fields.is_empty() {
                         breaking.push(format!("model `{name}` newtype payload changed"));
@@ -649,6 +691,7 @@ pub(crate) fn diff_catalogs_with(
                                 ));
                             }
                         }
+                        diff_field_subschemas(&format!("model `{name}`"), of, nf, &mut breaking);
                         diff_invariants(
                             &format!("model `{name}`"),
                             &of.invariants,
@@ -656,6 +699,12 @@ pub(crate) fn diff_catalogs_with(
                             &mut breaking,
                         );
                     }
+                    diff_constraints(
+                        &format!("model `{name}`"),
+                        &old_m.invariants,
+                        &new_m.invariants,
+                        &mut breaking,
+                    );
                 } else {
                     if old_m.untagged != new_m.untagged {
                         breaking.push(format!(
@@ -733,6 +782,12 @@ fn diff_enum_variants(
                     opts,
                     breaking,
                     non_breaking,
+                );
+                diff_constraints(
+                    &format!("model `{model_name}.{vname}`"),
+                    &ov.invariants,
+                    &nv.invariants,
+                    breaking,
                 );
             }
         }
@@ -884,6 +939,14 @@ fn split_top_level_comma(input: &str) -> Vec<&str> {
     parts
 }
 
+fn is_shape_wrapper(ty: &str) -> bool {
+    strip_generic_wrapper(ty, OPTION_WRAPPERS).is_some()
+        || strip_generic_wrapper(ty, SEQ_WRAPPERS).is_some()
+        || strip_generic_wrapper(ty, MAP_WRAPPERS).is_some()
+        || ty.starts_with('[')
+        || ty.starts_with('(')
+}
+
 fn is_refined_type(old_ty: &str, new_ty: &str, opts: &DiffOptions) -> bool {
     let old_ty = old_ty.trim();
     let new_ty = new_ty.trim();
@@ -891,7 +954,7 @@ fn is_refined_type(old_ty: &str, new_ty: &str, opts: &DiffOptions) -> bool {
         return false;
     }
     if opts.is_refined(old_ty) {
-        return true;
+        return !is_shape_wrapper(new_ty);
     }
     for group in [OPTION_WRAPPERS, SEQ_WRAPPERS, PTR_WRAPPERS] {
         if let (Some(o_inner), Some(n_inner)) = (
@@ -951,6 +1014,8 @@ fn diff_fields(
                 }
                 if of.optional && !nf.optional {
                     breaking.push(format!("{scope} field `{fname}` became required"));
+                } else if !of.optional && nf.optional {
+                    non_breaking.push(format!("{scope} field `{fname}` became optional"));
                 }
                 if of.flatten != nf.flatten {
                     breaking.push(format!(
@@ -961,12 +1026,9 @@ fn diff_fields(
                 if !of.deprecated && nf.deprecated {
                     non_breaking.push(format!("{scope} field `{fname}` deprecated"));
                 }
-                diff_invariants(
-                    &format!("{scope}.{fname}"),
-                    &of.invariants,
-                    &nf.invariants,
-                    breaking,
-                );
+                let field_scope = format!("{scope}.{fname}");
+                diff_invariants(&field_scope, &of.invariants, &nf.invariants, breaking);
+                diff_field_subschemas(&field_scope, of, nf, breaking);
             }
         }
     }
@@ -981,6 +1043,72 @@ fn diff_fields(
     }
 }
 
+fn diff_field_subschemas(
+    scope: &str,
+    old_f: &FieldSchema,
+    new_f: &FieldSchema,
+    breaking: &mut Vec<String>,
+) {
+    for (suffix, old_sub, new_sub) in [
+        ("[]", old_f.items.as_deref(), new_f.items.as_deref()),
+        ("<key>", old_f.map_keys.as_deref(), new_f.map_keys.as_deref()),
+        (
+            "<value>",
+            old_f.map_values.as_deref(),
+            new_f.map_values.as_deref(),
+        ),
+    ] {
+        let sub_scope = format!("{scope}{suffix}");
+        match (old_sub, new_sub) {
+            (Some(os), Some(ns)) => {
+                diff_invariants(&sub_scope, &os.invariants, &ns.invariants, breaking);
+                diff_field_subschemas(&sub_scope, os, ns, breaking);
+            }
+            (None, Some(ns)) => {
+                diff_invariants(&sub_scope, &[], &ns.invariants, breaking);
+                if let Some(items) = ns.items.as_deref() {
+                    diff_invariants(&format!("{sub_scope}[]"), &[], &items.invariants, breaking);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn diff_constraints(
+    scope: &str,
+    old_inv: &[InvariantSpec],
+    new_inv: &[InvariantSpec],
+    breaking: &mut Vec<String>,
+) {
+    for ni in new_inv {
+        if (ni.kind == "constraint" || ni.kind == "async_constraint")
+            && !old_inv.iter().any(|oi| {
+                oi.kind == ni.kind
+                    && oi.code == ni.code
+                    && oi.detail == ni.detail
+                    && oi.scope == ni.scope
+            })
+        {
+            breaking.push(format!(
+                "{scope} added or changed constraint `{}` ({})",
+                ni.code, ni.detail
+            ));
+        }
+    }
+}
+
+fn parse_unit(detail: &str) -> Option<&str> {
+    for part in detail.split(';') {
+        if let Some((k, v)) = part.split_once('=') {
+            if k == "unit" {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
 fn diff_invariants(
     scope: &str,
     old_inv: &[InvariantSpec],
@@ -992,15 +1120,26 @@ fn diff_invariants(
             "string_max" | "list_max" => {
                 let new_max =
                     parse_bound(&ni.detail, "max").or_else(|| ni.detail.parse::<f64>().ok());
-                let old_max = old_inv
+                let old_entry = old_inv
                     .iter()
-                    .find(|oi| oi.kind == ni.kind)
-                    .and_then(|oi| {
-                        parse_bound(&oi.detail, "max").or_else(|| oi.detail.parse::<f64>().ok())
-                    });
+                    .find(|oi| oi.kind == ni.kind && oi.scope == ni.scope);
+                let old_max = old_entry.and_then(|oi| {
+                    parse_bound(&oi.detail, "max").or_else(|| oi.detail.parse::<f64>().ok())
+                });
                 if let (Some(om), Some(nm)) = (old_max, new_max) {
                     if nm < om {
                         breaking.push(format!("{scope} tightened {} `{om}` -> `{nm}`", ni.code));
+                    } else if ni.kind == "string_max" {
+                        if let Some(oe) = old_entry {
+                            let ou = parse_unit(&oe.detail).unwrap_or("chars");
+                            let nu = parse_unit(&ni.detail).unwrap_or("chars");
+                            if ou != nu {
+                                breaking.push(format!(
+                                    "{scope} changed {} unit `{ou}` -> `{nu}`",
+                                    ni.code
+                                ));
+                            }
+                        }
                     }
                 } else if old_max.is_none() && new_max.is_some() {
                     breaking.push(format!("{scope} added max bound {}", ni.code));
@@ -1009,46 +1148,92 @@ fn diff_invariants(
             "string_min" | "list_min" => {
                 let new_min =
                     parse_bound(&ni.detail, "min").or_else(|| ni.detail.parse::<f64>().ok());
-                let old_min = old_inv
+                let old_entry = old_inv
                     .iter()
-                    .find(|oi| oi.kind == ni.kind)
-                    .and_then(|oi| {
-                        parse_bound(&oi.detail, "min").or_else(|| oi.detail.parse::<f64>().ok())
-                    });
+                    .find(|oi| oi.kind == ni.kind && oi.scope == ni.scope);
+                let old_min = old_entry.and_then(|oi| {
+                    parse_bound(&oi.detail, "min").or_else(|| oi.detail.parse::<f64>().ok())
+                });
                 if let (Some(om), Some(nm)) = (old_min, new_min) {
                     if nm > om {
                         breaking.push(format!("{scope} tightened {} `{om}` -> `{nm}`", ni.code));
+                    } else if ni.kind == "string_min" {
+                        if let Some(oe) = old_entry {
+                            let ou = parse_unit(&oe.detail).unwrap_or("chars");
+                            let nu = parse_unit(&ni.detail).unwrap_or("chars");
+                            if ou != nu {
+                                breaking.push(format!(
+                                    "{scope} changed {} unit `{ou}` -> `{nu}`",
+                                    ni.code
+                                ));
+                            }
+                        }
                     }
                 } else if old_min.is_none() && new_min.is_some() {
                     breaking.push(format!("{scope} added min bound {}", ni.code));
                 }
             }
-            "number_max" => {
+            "number_max" | "timestamp_max" => {
                 let new_max = ni.detail.parse::<f64>().ok();
                 let old_max = old_inv
                     .iter()
-                    .find(|oi| oi.kind == "number_max")
+                    .find(|oi| oi.kind == ni.kind && oi.scope == ni.scope)
                     .and_then(|oi| oi.detail.parse::<f64>().ok());
                 if let (Some(om), Some(nm)) = (old_max, new_max) {
                     if nm < om {
                         breaking.push(format!("{scope} tightened max `{om}` -> `{nm}`"));
                     }
+                } else if old_max.is_none() && new_max.is_some() {
+                    breaking.push(format!("{scope} added max bound {}", ni.code));
                 }
             }
-            "number_min" => {
+            "number_min" | "timestamp_min" => {
                 let new_min = ni.detail.parse::<f64>().ok();
                 let old_min = old_inv
                     .iter()
-                    .find(|oi| oi.kind == "number_min")
+                    .find(|oi| oi.kind == ni.kind && oi.scope == ni.scope)
                     .and_then(|oi| oi.detail.parse::<f64>().ok());
                 if let (Some(om), Some(nm)) = (old_min, new_min) {
                     if nm > om {
                         breaking.push(format!("{scope} tightened min `{om}` -> `{nm}`"));
                     }
+                } else if old_min.is_none() && new_min.is_some() {
+                    breaking.push(format!("{scope} added min bound {}", ni.code));
+                }
+            }
+            "number_lt" => {
+                let new_lt = ni.detail.parse::<f64>().ok();
+                let old_lt = old_inv
+                    .iter()
+                    .find(|oi| oi.kind == "number_lt" && oi.scope == ni.scope)
+                    .and_then(|oi| oi.detail.parse::<f64>().ok());
+                if let (Some(ol), Some(nl)) = (old_lt, new_lt) {
+                    if nl < ol {
+                        breaking.push(format!("{scope} tightened lt `{ol}` -> `{nl}`"));
+                    }
+                } else if old_lt.is_none() && new_lt.is_some() {
+                    breaking.push(format!("{scope} added exclusive upper bound {}", ni.code));
+                }
+            }
+            "number_gt" => {
+                let new_gt = ni.detail.parse::<f64>().ok();
+                let old_gt = old_inv
+                    .iter()
+                    .find(|oi| oi.kind == "number_gt" && oi.scope == ni.scope)
+                    .and_then(|oi| oi.detail.parse::<f64>().ok());
+                if let (Some(og), Some(ng)) = (old_gt, new_gt) {
+                    if ng > og {
+                        breaking.push(format!("{scope} tightened gt `{og}` -> `{ng}`"));
+                    }
+                } else if old_gt.is_none() && new_gt.is_some() {
+                    breaking.push(format!("{scope} added exclusive lower bound {}", ni.code));
                 }
             }
             "one_of" => {
-                if let Some(old_one) = old_inv.iter().find(|oi| oi.kind == "one_of") {
+                if let Some(old_one) = old_inv
+                    .iter()
+                    .find(|oi| oi.kind == "one_of" && oi.scope == ni.scope)
+                {
                     if let (Ok(ov), Ok(nv)) = (
                         serde_json::from_str::<Vec<String>>(&old_one.detail),
                         serde_json::from_str::<Vec<String>>(&ni.detail),
@@ -1059,9 +1244,71 @@ fn diff_invariants(
                             }
                         }
                     }
+                } else {
+                    breaking.push(format!("{scope} added one_of constraint {}", ni.code));
                 }
             }
-            _ => {}
+            "charset" => {
+                if let Some(old_cs) = old_inv
+                    .iter()
+                    .find(|oi| oi.kind == "charset" && oi.scope == ni.scope)
+                {
+                    if old_cs.detail.chars().any(|c| !ni.detail.contains(c)) {
+                        breaking.push(format!("{scope} tightened charset {}", ni.code));
+                    }
+                } else {
+                    breaking.push(format!("{scope} added charset constraint {}", ni.code));
+                }
+            }
+            "starts_with" => {
+                if let Some(old_sw) = old_inv
+                    .iter()
+                    .find(|oi| oi.kind == "starts_with" && oi.scope == ni.scope)
+                {
+                    if !old_sw.detail.starts_with(&ni.detail) {
+                        breaking.push(format!("{scope} tightened starts_with {}", ni.code));
+                    }
+                } else {
+                    breaking.push(format!("{scope} added starts_with constraint {}", ni.code));
+                }
+            }
+            "ends_with" => {
+                if let Some(old_ew) = old_inv
+                    .iter()
+                    .find(|oi| oi.kind == "ends_with" && oi.scope == ni.scope)
+                {
+                    if !old_ew.detail.ends_with(&ni.detail) {
+                        breaking.push(format!("{scope} tightened ends_with {}", ni.code));
+                    }
+                } else {
+                    breaking.push(format!("{scope} added ends_with constraint {}", ni.code));
+                }
+            }
+            "url" => {
+                let had_url_or_stricter = old_inv.iter().any(|oi| {
+                    (oi.kind == "url" || oi.kind == "https_url") && oi.scope == ni.scope
+                });
+                if !had_url_or_stricter {
+                    breaking.push(format!("{scope} added check `url` ({})", ni.code));
+                }
+            }
+            "ip" => {
+                let had_ip_or_stricter = old_inv.iter().any(|oi| {
+                    matches!(oi.kind.as_str(), "ip" | "ipv4" | "ipv6") && oi.scope == ni.scope
+                });
+                if !had_ip_or_stricter {
+                    breaking.push(format!("{scope} added check `ip` ({})", ni.code));
+                }
+            }
+            "constraint" | "async_constraint" => {}
+            other => {
+                let matched = old_inv.iter().any(|oi| {
+                    oi.kind == other && oi.detail == ni.detail && oi.scope == ni.scope
+                });
+                if !matched {
+                    breaking.push(format!("{scope} added or changed check `{other}` ({})", ni.code));
+                }
+            }
         }
     }
 }
@@ -1941,6 +2188,91 @@ mod tests {
             "got: {err_too_many}"
         );
 
+        let err_flag_ref = run_diff_args(DiffArgs {
+            refine: vec![],
+            against: Some("--upload-pack=evil".to_string()),
+            crate_name: None,
+            dir: dir.clone(),
+            features: vec![],
+            offline: false,
+            files: vec![idl_path.to_str().unwrap().to_string()],
+        })
+        .unwrap_err();
+        assert!(err_flag_ref.contains("must not start with `-`"), "got: {err_flag_ref}");
+
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_catches_status_constraints_subschemas_and_added_format_bounds() {
+        let base_field = FieldSchema {
+            doc: None,
+            deprecated: false,
+            flatten: false,
+            name: "tags".into(),
+            type_name: "Vec<String>".into(),
+            optional: false,
+            ts_type: None,
+            normalizers: vec![],
+            invariants: vec![],
+            items: None,
+            map_keys: None,
+            map_values: None,
+        };
+        let score_field = FieldSchema {
+            name: "score".into(),
+            type_name: "f64".into(),
+            ..base_field.clone()
+        };
+        let old = ContractCatalog::new("app", "0.1.0")
+            .with_operations(vec![
+                OperationSpec::new("submit", None, "OkView").with_route("POST", "/submit", Some(200)),
+            ])
+            .with_models(vec![ModelSchema::struct_model(
+                "Payload",
+                vec![base_field.clone(), score_field.clone()],
+            )]);
+
+        let mut new_tags = base_field;
+        new_tags.items = Some(Box::new(FieldSchema {
+            name: "item".into(),
+            type_name: "item".into(),
+            invariants: vec![InvariantSpec {
+                code: "INVALID_SLUG".into(),
+                field: None,
+                kind: "slug".into(),
+                detail: String::new(),
+                scope: None,
+            }],
+            ..score_field.clone()
+        }));
+        let mut new_score = score_field;
+        new_score.invariants = vec![InvariantSpec {
+            code: "NUMBER_TOO_LARGE".into(),
+            field: Some("score".into()),
+            kind: "number_max".into(),
+            detail: "100".into(),
+            scope: None,
+        }];
+        let mut new_model = ModelSchema::struct_model("Payload", vec![new_tags, new_score]);
+        new_model.invariants = vec![InvariantSpec {
+            code: "BAD_PAYLOAD".into(),
+            field: None,
+            kind: "constraint".into(),
+            detail: "self.score > 0.0".into(),
+            scope: None,
+        }];
+
+        let new = ContractCatalog::new("app", "0.2.0")
+            .with_operations(vec![
+                OperationSpec::new("submit", None, "OkView").with_route("POST", "/submit", Some(201)),
+            ])
+            .with_models(vec![new_model]);
+
+        let rep = diff_catalogs(&old, &new);
+        assert!(rep.breaking.iter().any(|m| m.contains("status changed")), "{:?}", rep.breaking);
+        assert!(rep.breaking.iter().any(|m| m.contains("tags[]") && m.contains("slug")), "{:?}", rep.breaking);
+        assert!(rep.breaking.iter().any(|m| m.contains("score") && m.contains("added max bound")), "{:?}", rep.breaking);
+        assert!(rep.breaking.iter().any(|m| m.contains("BAD_PAYLOAD")), "{:?}", rep.breaking);
     }
 }

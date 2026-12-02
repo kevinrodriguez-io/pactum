@@ -28,15 +28,16 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 | collections & maps | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested`, `async_nested` |
 | combinators | `any(email, phone)`, `not(one_of("admin", "root"))` |
 | bool | `bool(is_true)` |
-| arbitrary fn / closure | `with = fn_path` or `with(\|v: &str\| !v.contains(".."), code = "NO_DOTDOT", reason = "...")` |
+| arbitrary fn / closure | `with = fn_path` (`bool`, `Result<(), E>`, or `Result<bool, E>` via `IntoSyncError`) or `with(\|v: &str\| !v.contains(".."), code = "NO_DOTDOT", reason = "...")` |
 | named pipeline | `rule = path::to::rule` (from `define_rule!` or `#[pactum_rule(code = "…")]`) |
 | scoped (sync or async) | `server(not(ends_with("@corp.local")))`, `client(string(min = 12))`, `scope(admin, ...)` |
 | host-resolved async | `resolve(email_available, code = "EMAIL_TAKEN", reason = "...")`, `resolve(server::email_available, ...)`, `async_with(fn_expr, ...)`, `async_rule = my_async_rule` |
 
 ## Model shapes, docs & deprecation
 
-- **Newtype structs:** `struct HostId(#[norm(trim)] #[check(hostname)] String);` derives `Model` (single unnamed field only); issues surface at the parent field and the schema kind is `newtype`.
-- **`#[serde(default)]`** marks a field optional in schemas; **`#[serde(flatten)]`** with `#[check(nested)]` flattens a nested model's schema and validation keys into the parent.
+- **Newtype, `#[serde(transparent)]` & unit structs:** `struct HostId(#[norm(trim)] #[check(hostname)] String);` and single-active-field `#[serde(transparent)]` structs derive `Model`; issues surface at the parent field and the schema kind is `newtype`. Unit structs (`struct Ping;`) also derive `Model`.
+- **`#[serde(default)]`, `#[serde(flatten)]`, `#[serde(skip)]` & `rename_all_fields`:** field- or container-level `#[serde(default)]` marks fields optional in schemas; `#[serde(skip)]`, `skip_serializing`, `skip_deserializing`, enum `#[serde(rename_all_fields = "...")]`, and `rename(serialize = ..., deserialize = ...)` follow exact `serde` wire rules; `#[serde(flatten)]` with `#[check(nested)]` flattens a nested model's schema and validation keys into the parent.
+- **Built-in std types:** `NonZero*` integers, `IpAddr` / `Ipv4Addr` / `Ipv6Addr`, `Cow<'_, T>`, `Box` / `Rc` / `Arc`, `VecDeque`, `HashSet` / `BTreeSet`, `HashMap` / `BTreeMap`, tuples, and `[T; N]` implement all validation traits and JSON Schema / TypeScript mappings.
 - **`///` doc comments** on models, fields, variants, and commands become `doc` in `ModelSchema` and render as JSON Schema `description` / TypeScript JSDoc.
 - **`#[deprecated]`** or **`#[pactum(deprecated)]`** (container, field, variant) sets `deprecated: true` in schemas and `@deprecated` in TypeScript.
 

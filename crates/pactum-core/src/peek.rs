@@ -59,12 +59,24 @@ pub fn peek_string_field_bounded(
         }),
         #[cfg(feature = "msgpack")]
         crate::codec::Format::Binary => {
-            let mut de = rmp_serde::Deserializer::new(bytes);
-            PeekRootSeed { field }
+            let mut cur = std::io::Cursor::new(bytes);
+            let mut de = rmp_serde::Deserializer::new(&mut cur);
+            de.set_max_depth(128);
+            let out = PeekRootSeed { field }
                 .deserialize(&mut de)
                 .map_err(|err| Error::Codec {
                     reason: err.to_string(),
-                })
+                })?;
+            let consumed = cur.position() as usize;
+            if consumed != bytes.len() {
+                return Err(Error::Codec {
+                    reason: format!(
+                        "trailing bytes after MessagePack value ({} unread byte(s))",
+                        bytes.len().saturating_sub(consumed)
+                    ),
+                });
+            }
+            Ok(out)
         }
         #[cfg(not(feature = "msgpack"))]
         crate::codec::Format::Binary => Err(Error::Codec {
@@ -108,8 +120,16 @@ impl<'de, 'a> Visitor<'de> for PeekRootVisitor<'a> {
         A: MapAccess<'de>,
     {
         let mut found: Option<String> = None;
+        let mut seen_target = false;
         while let Some(matched) = map.next_key_seed(KeyMatchSeed { target: self.field })? {
             if matched {
+                if seen_target {
+                    return Err(serde::de::Error::custom(format!(
+                        "duplicate field `{}`",
+                        self.field
+                    )));
+                }
+                seen_target = true;
                 found = map.next_value_seed(OptStringSeed)?;
             } else {
                 let _ = map.next_value::<IgnoredAny>()?;
@@ -172,6 +192,14 @@ impl<'de, 'a> Visitor<'de> for PeekRootVisitor<'a> {
     {
         deserializer.deserialize_any(self)
     }
+
+    fn visit_newtype_struct<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let _ = <IgnoredAny as serde::Deserialize<'de>>::deserialize(deserializer)?;
+        Ok(None)
+    }
 }
 
 #[cfg(any(feature = "json", feature = "msgpack"))]
@@ -222,7 +250,15 @@ impl<'de, 'a> Visitor<'de> for KeyMatchVisitor<'a> {
         Ok(false)
     }
 
+    fn visit_i128<E>(self, _v: i128) -> Result<Self::Value, E> {
+        Ok(false)
+    }
+
     fn visit_u64<E>(self, _v: u64) -> Result<Self::Value, E> {
+        Ok(false)
+    }
+
+    fn visit_u128<E>(self, _v: u128) -> Result<Self::Value, E> {
         Ok(false)
     }
 
@@ -239,6 +275,14 @@ impl<'de, 'a> Visitor<'de> for KeyMatchVisitor<'a> {
     }
 
     fn visit_none<E>(self) -> Result<Self::Value, E> {
+        Ok(false)
+    }
+
+    fn visit_newtype_struct<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let _ = <IgnoredAny as serde::Deserialize<'de>>::deserialize(deserializer)?;
         Ok(false)
     }
 
@@ -301,7 +345,15 @@ impl<'de> Visitor<'de> for OptStringVisitor {
         Ok(None)
     }
 
+    fn visit_i128<E>(self, _v: i128) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
     fn visit_u64<E>(self, _v: u64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_u128<E>(self, _v: u128) -> Result<Self::Value, E> {
         Ok(None)
     }
 
@@ -326,6 +378,14 @@ impl<'de> Visitor<'de> for OptStringVisitor {
         D: Deserializer<'de>,
     {
         deserializer.deserialize_any(self)
+    }
+
+    fn visit_newtype_struct<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let _ = <IgnoredAny as serde::Deserialize<'de>>::deserialize(deserializer)?;
+        Ok(None)
     }
 
     fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
@@ -410,5 +470,18 @@ mod tests {
         );
         let err = peek_string_field_bounded(&bytes, Format::Binary, "id", 4).unwrap_err();
         assert_eq!(err.code(), "FRAME_TOO_LARGE");
+
+        let mut with_trailing = bytes.clone();
+        with_trailing.push(0xc0);
+        let trail_err = peek_string_field(&with_trailing, Format::Binary, "id").unwrap_err();
+        assert!(trail_err.reason().contains("trailing bytes"));
+    }
+
+    #[cfg(feature = "json")]
+    #[test]
+    fn json_peek_rejects_duplicate_target_field() {
+        let dup = br#"{"id":"victim","id":"attacker"}"#;
+        let err = peek_string_field(dup, Format::Json, "id").unwrap_err();
+        assert!(err.reason().contains("duplicate field"));
     }
 }

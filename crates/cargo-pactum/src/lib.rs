@@ -54,6 +54,17 @@ pub(crate) enum Command {
     Version,
 }
 
+fn exit_code_from_i32(code: i32) -> ExitCode {
+    if code == 0 {
+        ExitCode::SUCCESS
+    } else {
+        match u8::try_from(code) {
+            Ok(0) | Err(_) => ExitCode::FAILURE,
+            Ok(byte) => ExitCode::from(byte),
+        }
+    }
+}
+
 pub fn cli_main() -> ExitCode {
     #[cfg(feature = "bindgen")]
     if let Ok(mode) = env::var("PACTUM_INTERNAL_UNIFFI") {
@@ -97,11 +108,7 @@ pub fn cli_main() -> ExitCode {
         Err(err) => {
             let code = err.exit_code();
             let _ = err.print();
-            return if code == 0 {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::from(code as u8)
-            };
+            return exit_code_from_i32(code);
         }
     };
 
@@ -123,8 +130,7 @@ pub fn cli_main() -> ExitCode {
     };
 
     match res {
-        Ok(0) => ExitCode::SUCCESS,
-        Ok(code) => ExitCode::from(code as u8),
+        Ok(code) => exit_code_from_i32(code),
         Err(err) => {
             eprintln!("error: {err}");
             ExitCode::FAILURE

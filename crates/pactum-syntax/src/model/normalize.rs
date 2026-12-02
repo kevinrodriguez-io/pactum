@@ -8,11 +8,14 @@ use super::{companion_path, Check, FieldInfo, Norm};
 pub(crate) fn normalize_fields(fields: &[FieldInfo], krate: &Path) -> TokenStream {
     let mut stmts = Vec::new();
     for field in fields {
+        if field.skipped {
+            continue;
+        }
         let Some(access) = field.member_access() else {
             continue;
         };
         stmts.push(normalize_value(
-            access,
+            &access,
             is_option(&field.ty),
             &field.norms,
             &field.checks,
@@ -30,8 +33,11 @@ pub(crate) fn normalize_binding_fields(
 ) -> TokenStream {
     let mut stmts = Vec::new();
     for (field, ident) in fields.iter().zip(idents) {
+        if field.skipped {
+            continue;
+        }
         stmts.push(normalize_value(
-            quote! { #ident },
+            &quote! { #ident },
             is_option(&field.ty),
             &field.norms,
             &field.checks,
@@ -42,8 +48,9 @@ pub(crate) fn normalize_binding_fields(
     quote! { #(#stmts)* }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(crate) fn normalize_value(
-    access: TokenStream,
+    access: &TokenStream,
     is_opt: bool,
     norms: &[Norm],
     checks: &[Check],
@@ -59,7 +66,7 @@ pub(crate) fn normalize_value(
 
     // 1. Run #[norm(...)] first (non-clamp, clamp, with, norm(rule = ...))
     for norm in norms {
-        let stmt = norm_one_stmt(norm, &access, &mut_place, is_opt, already_mut_ref, krate);
+        let stmt = norm_one_stmt(norm, access, &mut_place, is_opt, already_mut_ref, krate);
         stmts.push(stmt);
     }
 
@@ -74,7 +81,7 @@ pub(crate) fn normalize_value(
                     quote! { #access }
                 };
                 stmts.push(quote! {
-                    if let Some(ref mut __rule) = #inner {
+                    if let ::core::option::Option::Some(ref mut __rule) = #inner {
                         #norm_fn(__rule);
                     }
                 });
@@ -94,7 +101,7 @@ pub(crate) fn normalize_value(
                 checks: elem_checks,
             } => {
                 let elem_body = normalize_value(
-                    quote! { __elem },
+                    &quote! { __elem },
                     false,
                     elem_norms,
                     elem_checks,
@@ -109,7 +116,7 @@ pub(crate) fn normalize_value(
                             quote! { #access }
                         };
                         stmts.push(quote! {
-                            if let Some(ref mut __list) = #inner {
+                            if let ::core::option::Option::Some(ref mut __list) = #inner {
                                 for __elem in __list.iter_mut() {
                                     #elem_body
                                 }
@@ -129,7 +136,7 @@ pub(crate) fn normalize_value(
                 checks: val_checks,
             } => {
                 let val_body = normalize_value(
-                    quote! { __val },
+                    &quote! { __val },
                     false,
                     val_norms,
                     val_checks,
@@ -144,7 +151,7 @@ pub(crate) fn normalize_value(
                             quote! { #access }
                         };
                         stmts.push(quote! {
-                            if let Some(ref mut __map) = #inner {
+                            if let ::core::option::Option::Some(ref mut __map) = #inner {
                                 for (_, __val) in __map.iter_mut() {
                                     #val_body
                                 }
@@ -164,7 +171,9 @@ pub(crate) fn normalize_value(
     }
 
     // 4. Recurse into nested models
-    let has_nested = checks.iter().any(|c| matches!(c, Check::Nested));
+    let has_nested = checks
+        .iter()
+        .any(|c| matches!(c, Check::Nested | Check::AsyncNested));
     if has_nested || stmts.is_empty() {
         let target = if already_mut_ref {
             quote! { (*#access) }
@@ -210,7 +219,7 @@ fn norm_one_stmt(
             quote! { #access }
         };
         quote! {
-            if let Some(ref mut __v) = #inner {
+            if let ::core::option::Option::Some(ref mut __v) = #inner {
                 #call_on_v
             }
         }

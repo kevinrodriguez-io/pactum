@@ -85,22 +85,47 @@ export class PactumHttpError<Status extends number = number> extends Error {
   }
 }
 
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+
+function coercePathValue(kind: "path" | "wildcard", name: string, value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  throw new Error(
+    `Invalid ${kind} parameter "${name}": expected string or finite number, got ${typeof value}`,
+  );
+}
+
+function safeEncodeURIComponent(kind: "path" | "wildcard", name: string, segment: string): string {
+  try {
+    return encodeURIComponent(segment);
+  } catch {
+    throw new Error(`Invalid ${kind} parameter "${name}": malformed UTF-16 sequence`);
+  }
+}
+
 export function encodePathParam(name: string, value: unknown): string {
-  const str = String(value);
-  if (str === "" || str === "." || str === "..") {
+  const str = coercePathValue("path", name, value);
+  if (str === "" || str === "." || str === ".." || CONTROL_CHAR_RE.test(str)) {
     throw new Error(`Invalid path parameter "${name}": ${JSON.stringify(str)}`);
   }
-  return encodeURIComponent(str);
+  return safeEncodeURIComponent("path", name, str);
 }
 
 export function encodeWildcard(name: string, value: unknown): string {
-  const raw = String(value);
+  const raw = coercePathValue("wildcard", name, value);
+  if (raw.includes("\\") || CONTROL_CHAR_RE.test(raw)) {
+    throw new Error(`Invalid wildcard parameter "${name}": ${JSON.stringify(raw)}`);
+  }
   const trimmed = raw.startsWith("/") ? raw.slice(1) : raw;
   const segments = trimmed.split("/");
   if (segments.length === 0 || segments.some((seg) => seg === "" || seg === "." || seg === "..")) {
     throw new Error(`Invalid wildcard parameter "${name}": ${JSON.stringify(raw)}`);
   }
-  return segments.map((seg) => encodeURIComponent(seg)).join("/");
+  return segments.map((seg) => safeEncodeURIComponent("wildcard", name, seg)).join("/");
 }
 
 export function normalizeHeaders(
@@ -119,9 +144,11 @@ export function normalizeHeaders(
 }
 
 function joinUrl(baseUrl: string, path: string): string {
-  const base = baseUrl.replace(/\/+$/, "");
-  const rel = path.startsWith("/") ? path : `/${path}`;
-  return `${base}${rel}`;
+  const hashIdx = baseUrl.indexOf("#");
+  const cleanBase = (hashIdx >= 0 ? baseUrl.slice(0, hashIdx) : baseUrl).replace(/\/+$/, "");
+  const hash = hashIdx >= 0 ? baseUrl.slice(hashIdx) : "";
+  const rel = `/${path.replace(/^\/+/, "")}`;
+  return `${cleanBase}${rel}${hash}`;
 }
 
 function appendQuery(url: string, query?: Record<string, unknown> | undefined): string {
@@ -141,7 +168,11 @@ function appendQuery(url: string, query?: Record<string, unknown> | undefined): 
   }
   const qs = params.toString();
   if (!qs) return url;
-  return url.includes("?") ? `${url}&${qs}` : `${url}?${qs}`;
+  const hashIdx = url.indexOf("#");
+  const beforeHash = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+  const hash = hashIdx >= 0 ? url.slice(hashIdx) : "";
+  const sep = beforeHash.includes("?") ? "&" : "?";
+  return `${beforeHash}${sep}${qs}${hash}`;
 }
 
 function applyHeadersInit(out: Record<string, string>, src: HeadersInit | undefined): void {
@@ -222,12 +253,27 @@ export function createFetchTransport(
     if (!res.ok) {
       throw new PactumHttpError(res.status, res, await parseErrorBody(res));
     }
-    if (!req.expectsBody || res.status === 204) {
+    if (!req.expectsBody) {
       await res.body?.cancel();
       return undefined;
     }
+    if (res.status === 204) {
+      await res.body?.cancel();
+      throw new PactumHttpError(
+        res.status,
+        res,
+        "Expected JSON response body, received 204 No Content",
+      );
+    }
     const text = await res.text();
-    return text ? JSON.parse(text) : undefined;
+    if (!text) {
+      throw new PactumHttpError(res.status, res, "Expected JSON response body, received empty body");
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new PactumHttpError(res.status, res, text);
+    }
   };
 }
 

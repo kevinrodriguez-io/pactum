@@ -8,27 +8,58 @@ use crate::model::{
     parse_one_check, parse_one_norm, Check, Norm,
 };
 
+#[allow(clippy::too_many_lines)]
 pub fn expand_pactum_rule(
-    attr: TokenStream,
-    input: ItemFn,
+    attr: &TokenStream,
+    input: &ItemFn,
     default_crate: &str,
 ) -> Result<TokenStream> {
     let mut code = "CUSTOM_RULE".to_string();
+    let mut krate: Path = syn::parse_str(default_crate)?;
     if !attr.is_empty() {
-        if let Ok(Meta::NameValue(nv)) = syn::parse2::<Meta>(attr) {
-            if nv.path.is_ident("code") {
-                if let syn::Expr::Lit(syn::ExprLit {
-                    lit: syn::Lit::Str(s),
-                    ..
-                }) = nv.value
-                {
+        let metas = parse_metas(attr.clone())?;
+        for meta in metas {
+            match meta {
+                Meta::NameValue(nv) if nv.path.is_ident("code") => {
+                    let syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }) = nv.value
+                    else {
+                        return Err(syn::Error::new_spanned(
+                            nv.value,
+                            "expected string literal for `code = \"...\"`",
+                        ));
+                    };
                     code = s.value();
+                }
+                Meta::NameValue(nv) if nv.path.is_ident("crate") => match nv.value {
+                    syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }) => {
+                        krate = s.parse::<Path>()?;
+                    }
+                    syn::Expr::Path(p) => {
+                        krate = p.path;
+                    }
+                    other => {
+                        return Err(syn::Error::new_spanned(
+                            other,
+                            "expected crate path for `crate = ...`",
+                        ));
+                    }
+                },
+                other => {
+                    return Err(syn::Error::new_spanned(
+                        other,
+                        "#[pactum_rule(...)] only supports `code = \"...\"` and `crate = ...`",
+                    ));
                 }
             }
         }
     }
 
-    let krate: Path = syn::parse_str(default_crate)?;
     let vis = &input.vis;
     let name = &input.sig.ident;
     let spec_name = format_ident!("{name}_rule_spec");
@@ -36,26 +67,20 @@ pub fn expand_pactum_rule(
     let check_fn = format_ident!("{name}_pactum_check");
     let async_check_fn = format_ident!("{name}_pactum_async_check");
     let inv_fn = format_ident!("{name}_pactum_invariants");
-    let norms_fn = format_ident!("{name}_pactum_normalizers");
+    let normalizers_fn = format_ident!("{name}_pactum_normalizers");
     let detail = format!("custom rule {name}");
+    let generics = &input.sig.generics;
+    let (impl_generics, _, where_clause) = generics.split_for_impl();
 
     if input.sig.asyncness.is_some() {
-        let (target_ty, is_mut_ref) = extract_param_type(&input)?;
+        let (target_ty, is_mut_ref) = extract_param_type(input)?;
         if is_mut_ref {
             return Err(syn::Error::new_spanned(
                 &input.sig,
                 "async #[pactum_rule] must take (&T, &R) rather than &mut T",
             ));
         }
-        let resolver_ty = extract_second_ref_type(&input)?;
-        let generics = &input.sig.generics;
-        let (_, _, where_clause) = generics.split_for_impl();
-        let impl_generics = if generics.params.is_empty() {
-            quote! {}
-        } else {
-            let params = &generics.params;
-            quote! { <#params> }
-        };
+        let resolver_ty = extract_second_ref_type(input)?;
 
         return Ok(quote! {
             #input
@@ -93,7 +118,7 @@ pub fn expand_pactum_rule(
             }
 
             #vis fn #inv_fn(field: &str) -> ::std::vec::Vec<#krate::InvariantSpec> {
-                vec![#krate::InvariantSpec {
+                ::std::vec![#krate::InvariantSpec {
                     code: #code.to_string(),
                     field: ::core::option::Option::Some(field.to_string()),
                     kind: "async_rule".to_string(),
@@ -104,7 +129,7 @@ pub fn expand_pactum_rule(
         });
     }
 
-    let (target_ty, is_mut_ref) = extract_param_type(&input)?;
+    let (target_ty, is_mut_ref) = extract_param_type(input)?;
     let norm_body = if is_mut_ref {
         quote! { let _ = #name(val); }
     } else {
@@ -112,7 +137,7 @@ pub fn expand_pactum_rule(
     };
     let check_body = if is_mut_ref {
         quote! {
-            let mut __tmp = val.clone();
+            let mut __tmp = ::std::borrow::ToOwned::to_owned(val);
             let __res = #name(&mut __tmp);
             let __errs = #krate::CheckOutcome::into_issues(__res, field, #code, "rule failed");
             if __errs.is_empty() {
@@ -146,21 +171,21 @@ pub fn expand_pactum_rule(
             }
         }
 
-        #vis fn #norm_fn(val: &mut #target_ty) {
+        #vis fn #norm_fn #impl_generics (val: &mut #target_ty) #where_clause {
             #norm_body
         }
 
         #[allow(clippy::ptr_arg)]
-        #vis fn #check_fn(
+        #vis fn #check_fn #impl_generics (
             field: &str,
             val: &#target_ty,
             _ctx: &#krate::ValidationContext,
-        ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
+        ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> #where_clause {
             #check_body
         }
 
         #vis fn #inv_fn(field: &str) -> ::std::vec::Vec<#krate::InvariantSpec> {
-            vec![#krate::InvariantSpec {
+            ::std::vec![#krate::InvariantSpec {
                 code: #code.to_string(),
                 field: ::core::option::Option::Some(field.to_string()),
                 kind: "rule".to_string(),
@@ -169,7 +194,7 @@ pub fn expand_pactum_rule(
             }]
         }
 
-        #vis fn #norms_fn() -> ::std::vec::Vec<::std::string::String> {
+        #vis fn #normalizers_fn() -> ::std::vec::Vec<::std::string::String> {
             ::std::vec::Vec::new()
         }
     })
@@ -206,14 +231,26 @@ fn extract_param_type(input: &ItemFn) -> Result<(Type, bool)> {
     };
     if let Type::Reference(ref_ty) = &*pat_ty.ty {
         let is_mut = ref_ty.mutability.is_some();
-        if let Type::Path(p) = &*ref_ty.elem {
+        let mut elem = (*ref_ty.elem).clone();
+        strip_ref_lifetimes(&mut elem);
+        if let Type::Path(p) = &elem {
             if p.path.is_ident("str") {
-                return Ok((syn::parse_quote!(String), is_mut));
+                return Ok((syn::parse_quote!(::std::string::String), is_mut));
             }
         }
-        return Ok(((*ref_ty.elem).clone(), is_mut));
+        return Ok((elem, is_mut));
     }
-    Ok(((*pat_ty.ty).clone(), false))
+    Err(syn::Error::new_spanned(
+        &pat_ty.ty,
+        "#[pactum_rule] first parameter must be a reference (&T or &mut T)",
+    ))
+}
+
+fn strip_ref_lifetimes(ty: &mut Type) {
+    if let Type::Reference(r) = ty {
+        r.lifetime = None;
+        strip_ref_lifetimes(&mut r.elem);
+    }
 }
 
 struct DefineRuleBlock {
@@ -229,7 +266,7 @@ struct RuleDef {
 }
 
 impl Parse for DefineRuleBlock {
-    fn parse(input: ParseStream) -> Result<Self> {
+    fn parse(input: ParseStream<'_>) -> Result<Self> {
         let mut rules = Vec::new();
         while !input.is_empty() {
             let vis: Visibility = input.parse()?;
@@ -265,6 +302,7 @@ impl Parse for DefineRuleBlock {
                     }
                     Meta::List(list) if list.path.is_ident("rule") => {
                         let path: Path = syn::parse2(list.tokens)?;
+                        norms.push(Norm::Rule(path.clone()));
                         checks.push(Check::Rule(path));
                     }
                     other => {
@@ -296,45 +334,64 @@ pub fn expand_define_rule(input: TokenStream, default_crate: &str) -> Result<Tok
         let ty = &rule.ty;
         let name_str = name.to_string();
 
+        let type_alias = format_ident!("__PactumRuleTy_{name}");
         let norm_fn = format_ident!("{name}_pactum_norm");
         let check_fn = format_ident!("{name}_pactum_check");
         let inv_fn = format_ident!("{name}_pactum_invariants");
-        let norms_fn = format_ident!("{name}_pactum_normalizers");
+        let normalizers_fn = format_ident!("{name}_pactum_normalizers");
+
+        // Avoid running `Norm::Rule` normalizers twice when `rule(base)` is in both `norms` & `checks`:
+        let checks_without_dup_rule_norms: Vec<Check> = rule
+            .checks
+            .iter()
+            .filter(|c| {
+                !matches!(c, Check::Rule(p) if rule.norms.iter().any(|n| matches!(n, Norm::Rule(np) if np == p)))
+            })
+            .cloned()
+            .collect();
 
         let norm_body = normalize_value(
-            quote! { val },
+            &quote! { val },
             false,
             &rule.norms,
-            &rule.checks,
+            &checks_without_dup_rule_norms,
             true,
             &krate,
         );
 
         let mut check_stmts = Vec::new();
+        let field_tok = quote! { field };
+        let val_tok = quote! { val };
+        let issues_tok = quote! { __issues };
         for c in &rule.checks {
             check_stmts.push(check_tokens(
                 c,
-                quote! { field },
-                &quote! { val },
+                &field_tok,
+                &val_tok,
                 None,
-                quote! { __issues },
+                &issues_tok,
                 &krate,
             )?);
         }
 
-        let norms_expr = normalizer_vec_expr(&rule.norms, &rule.checks, &krate);
+        let norms_expr =
+            normalizer_vec_expr(&rule.norms, &checks_without_dup_rule_norms, &krate);
         let inv_expr = invariant_vec_expr(quote! { field }, &rule.checks, &krate);
 
         out.extend(quote! {
-            #vis fn #norm_fn(val: &mut #ty) {
+            #[doc(hidden)]
+            #[allow(non_camel_case_types)]
+            #vis type #type_alias = #ty;
+
+            #vis fn #norm_fn(val: &mut #type_alias) {
                 #norm_body
             }
 
             #[allow(clippy::ptr_arg)]
             #vis fn #check_fn(
                 field: &str,
-                val: &#ty,
-                ctx: &#krate::ValidationContext,
+                val: &#type_alias,
+                __pactum_ctx: &#krate::ValidationContext,
             ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
                 let mut __issues = ::std::vec::Vec::new();
                 #(#check_stmts)*
@@ -349,39 +406,36 @@ pub fn expand_define_rule(input: TokenStream, default_crate: &str) -> Result<Tok
                 #inv_expr
             }
 
-            #vis fn #norms_fn() -> ::std::vec::Vec<::std::string::String> {
+            #vis fn #normalizers_fn() -> ::std::vec::Vec<::std::string::String> {
                 #norms_expr
             }
 
             #vis mod #name {
-                #[allow(unused_imports)]
-                use super::*;
-
-                pub fn normalize(val: &mut #ty) {
-                    #norm_fn(val);
+                pub fn normalize(val: &mut super::#type_alias) {
+                    super::#norm_fn(val);
                 }
 
                 #[allow(clippy::ptr_arg)]
                 pub fn validate(
                     field: &str,
-                    val: &#ty,
+                    val: &super::#type_alias,
                     ctx: &#krate::ValidationContext,
                 ) -> ::core::result::Result<(), ::std::vec::Vec<#krate::FieldIssue>> {
-                    #check_fn(field, val, ctx)
+                    super::#check_fn(field, val, ctx)
                 }
 
-                pub fn parse(mut val: #ty) -> ::core::result::Result<#ty, ::std::vec::Vec<#krate::FieldIssue>> {
+                pub fn parse(mut val: super::#type_alias) -> ::core::result::Result<super::#type_alias, ::std::vec::Vec<#krate::FieldIssue>> {
                     normalize(&mut val);
                     validate(#name_str, &val, &#krate::ValidationContext::default())?;
                     ::core::result::Result::Ok(val)
                 }
 
                 pub fn invariants(field: &str) -> ::std::vec::Vec<#krate::InvariantSpec> {
-                    #inv_fn(field)
+                    super::#inv_fn(field)
                 }
 
                 pub fn normalizers() -> ::std::vec::Vec<::std::string::String> {
-                    #norms_fn()
+                    super::#normalizers_fn()
                 }
             }
         });

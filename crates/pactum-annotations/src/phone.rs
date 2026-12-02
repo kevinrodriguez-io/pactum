@@ -1,7 +1,7 @@
 use crate::error::FieldIssue;
 
 /// Dial-plan entry for a locale (ISO 3166-1 alpha-2).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DialPlan {
     pub locale: &'static str,
     pub country_code: &'static str,
@@ -55,8 +55,8 @@ pub const DIAL_PLANS: &[DialPlan] = &[
     DialPlan {
         locale: "DE",
         country_code: "49",
-        national_min: 10,
-        national_max: 11,
+        national_min: 3,
+        national_max: 12,
     },
     DialPlan {
         locale: "AU",
@@ -78,12 +78,15 @@ pub const DIAL_PLANS: &[DialPlan] = &[
     },
 ];
 
+#[must_use]
 pub fn dial_plan(locale: &str) -> Option<&'static DialPlan> {
-    let locale = locale.trim().to_uppercase();
-    DIAL_PLANS.iter().find(|plan| plan.locale == locale)
+    let locale = locale.trim();
+    DIAL_PLANS
+        .iter()
+        .find(|plan| plan.locale.eq_ignore_ascii_case(locale))
 }
 
-/// Strict E.164: leading `+`, 7..=15 digits after the plus.
+/// Strict ITU-T E.164: leading `+`, non-zero country code digit, 7..=15 total digits.
 pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldIssue> {
     let Some(digits) = value.strip_prefix('+') else {
         return Err(FieldIssue::new(
@@ -104,6 +107,13 @@ pub fn check_phone_e164(field: &str, value: &str) -> Result<(), FieldIssue> {
             field,
             "INVALID_PHONE",
             "phone digit count must be between 7 and 15",
+        ));
+    }
+    if digits.starts_with('0') {
+        return Err(FieldIssue::new(
+            field,
+            "INVALID_PHONE",
+            "phone country code cannot start with 0",
         ));
     }
     Ok(())
@@ -146,13 +156,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepts_us_number() {
+    fn accepts_us_and_german_numbers() {
         assert!(check_phone_locale("phone", "+14155552671", "US").is_ok());
+        assert!(check_phone_locale("phone", "+49301234567", "DE").is_ok());
+        assert!(check_phone_locale("phone", "+4915123456789", "de").is_ok());
     }
 
     #[test]
-    fn rejects_short_e164() {
+    fn rejects_short_or_zero_cc_e164() {
         assert!(check_phone_e164("phone", "+123").is_err());
+        assert!(check_phone_e164("phone", "+0123456789").is_err());
     }
 
     #[test]

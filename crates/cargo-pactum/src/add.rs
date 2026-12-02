@@ -210,6 +210,10 @@ fn add_model(lib_rs: &Path, name: &str, fields: Option<&str>) -> Result<(), Stri
     fs::write(lib_rs, src).map_err(|e| format!("failed to write {}: {e}", lib_rs.display()))
 }
 
+const VALID_HTTP_METHODS: &[&str] = &[
+    "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE",
+];
+
 #[allow(clippy::too_many_arguments)]
 fn add_operation(
     lib_rs: &Path,
@@ -221,10 +225,22 @@ fn add_operation(
     status: Option<u16>,
     extras: &OpExtras,
 ) -> Result<(), String> {
+    let method_upper = method.trim().to_ascii_uppercase();
+    if !VALID_HTTP_METHODS.contains(&method_upper.as_str()) {
+        return Err(format!(
+            "unsupported HTTP `--method {method}` (expected one of: {})",
+            VALID_HTTP_METHODS.join(", ")
+        ));
+    }
+    let parsed_segs = pactum_core::parse_path_template(path)?;
+    if let Some(code) = status {
+        if !(100..=599).contains(&code) {
+            return Err(format!("`--status {code}` must be in 100..=599"));
+        }
+    }
     let mut src = fs::read_to_string(lib_rs)
         .map_err(|e| format!("failed to read {}: {e}", lib_rs.display()))?;
     let op_name = name.to_snake_case();
-    let method_upper = method.to_ascii_uppercase();
     let status_code = status.unwrap_or(match method_upper.as_str() {
         "POST" => 201,
         _ => 200,
@@ -246,7 +262,21 @@ fn add_operation(
 
     if let Some(params_ty) = extras.params.as_deref() {
         if !type_exists(&src, params_ty) {
-            let snippet = render_params_struct(params_ty, &path_placeholders(path));
+            let placeholders: Vec<(String, String)> = parsed_segs
+                .iter()
+                .filter_map(|seg| match seg {
+                    pactum_core::PathSegment::Static(_) => None,
+                    pactum_core::PathSegment::Param(n) | pactum_core::PathSegment::Wildcard(n) => {
+                        Some((n.clone(), n.to_snake_case()))
+                    }
+                })
+                .fold(Vec::new(), |mut acc, (raw, snake)| {
+                    if !acc.iter().any(|(_, existing)| existing == &snake) {
+                        acc.push((raw, snake));
+                    }
+                    acc
+                });
+            let snippet = render_params_struct(params_ty, &placeholders);
             src = insert_before_contract(&src, &snippet)?;
         }
     }
@@ -314,7 +344,7 @@ fn add_command(
 
     let variant_block = render_command_variant(&variant, reply_ty, fields);
 
-    if let Some(enum_pos) = src.find(&format!("enum {target_enum}")) {
+    if let Some(enum_pos) = find_kw_ident_pos(&src, "enum", &target_enum) {
         let brace_open = src[enum_pos..]
             .find('{')
             .map(|o| enum_pos + o)
@@ -368,7 +398,7 @@ fn add_logic(crate_dir: &Path, name: &str) -> Result<(), String> {
         let insert_at = lib_src
             .find("define_rule!")
             .or_else(|| lib_src.find("#[export"))
-            .or_else(|| lib_src.find("contract!"))
+            .or_else(|| find_contract_macro(&lib_src).map(|(start, _)| start))
             .unwrap_or(lib_src.len());
         lib_src.insert_str(insert_at, "pub mod logic;\npub use logic::*;\n\n");
         fs::write(&lib_rs, lib_src)
@@ -382,7 +412,7 @@ fn add_logic(crate_dir: &Path, name: &str) -> Result<(), String> {
         "use pactum::{export, Error};\n".to_string()
     };
     let fn_name = name.to_snake_case();
-    if logic_src.contains(&format!("fn {fn_name}(")) {
+    if find_kw_ident_pos(&logic_src, "fn", &fn_name).is_some() {
         return Err(format!("function `{fn_name}` already exists in {}", logic_rs.display()));
     }
     if !logic_src.ends_with('\n') {
@@ -403,13 +433,19 @@ fn add_logic(crate_dir: &Path, name: &str) -> Result<(), String> {
         .map_err(|e| format!("failed to write {}: {e}", logic_rs.display()))
 }
 
-/// `(raw, snake_case)` names from `{name}` / `{*name}` / `:name` path segments (deduplicated, in order).
+/// `(raw, snake_case)` names from `{name}` / `{*name}` / `{name:path}` / `:name` / `*name` path segments.
+#[cfg_attr(not(test), allow(dead_code))]
 fn path_placeholders(path: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for seg in path.split('/') {
         let name = if let Some(inner) = seg.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-            inner.trim_start_matches('*').trim_end_matches("...")
+            inner
+                .trim_start_matches('*')
+                .trim_end_matches("...")
+                .trim_end_matches(":path")
         } else if let Some(n) = seg.strip_prefix(':') {
+            n
+        } else if let Some(n) = seg.strip_prefix('*') {
             n
         } else {
             continue;
@@ -450,16 +486,136 @@ fn render_params_struct(name: &str, placeholders: &[(String, String)]) -> String
     )
 }
 
+/// Replace comments and string literals with spaces while preserving byte offsets 1:1.
+fn mask_comments_and_strings(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let mut out = vec![b' '; bytes.len()];
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            i += 2;
+            let mut depth = 1usize;
+            while i < bytes.len() && depth > 0 {
+                if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+                    depth += 1;
+                    i += 2;
+                } else if i + 1 < bytes.len() && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    if bytes[i] == b'\n' {
+                        out[i] = b'\n';
+                    }
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        if bytes[i] == b'"' {
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                    continue;
+                }
+                if bytes[i] == b'"' {
+                    i += 1;
+                    break;
+                }
+                if bytes[i] == b'\n' {
+                    out[i] = b'\n';
+                }
+                i += 1;
+            }
+            continue;
+        }
+        out[i] = bytes[i];
+        i += 1;
+    }
+    // Safe: non-ASCII UTF-8 bytes outside comments/strings are copied verbatim, and replaced bytes are ASCII `b' '`.
+    String::from_utf8(out).unwrap_or_else(|_| src.to_string())
+}
+
+fn is_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn find_kw_ident_pos(src: &str, kw: &str, ident: &str) -> Option<usize> {
+    let masked = mask_comments_and_strings(src);
+    let bytes = masked.as_bytes();
+    let needle = format!("{kw} {ident}");
+    let mut offset = 0usize;
+    while let Some(rel) = masked[offset..].find(&needle) {
+        let pos = offset + rel;
+        let before_ok = pos == 0 || !is_ident_byte(bytes[pos - 1]);
+        let end = pos + needle.len();
+        let after_ok = end == bytes.len() || !is_ident_byte(bytes[end]);
+        if before_ok && after_ok {
+            return Some(pos);
+        }
+        offset = pos + kw.len();
+    }
+    None
+}
+
+fn find_contract_macro(src: &str) -> Option<(usize, usize)> {
+    let masked = mask_comments_and_strings(src);
+    let bytes = masked.as_bytes();
+    let mut offset = 0usize;
+    while let Some(rel) = masked[offset..].find("contract!") {
+        let c_pos = offset + rel;
+        let before_ok = c_pos == 0 || !is_ident_byte(bytes[c_pos - 1]) || (c_pos >= 2 && &masked[c_pos - 2..c_pos] == "::");
+        if before_ok {
+            // Walk back across optional `::pactum::` / `pactum::` path prefix
+            let mut start = c_pos;
+            while start >= 2 && &masked[start - 2..start] == "::" {
+                let seg_end = start - 2;
+                let mut seg_start = seg_end;
+                while seg_start > 0 && is_ident_byte(bytes[seg_start - 1]) {
+                    seg_start -= 1;
+                }
+                if seg_start == seg_end {
+                    start = seg_end;
+                    break;
+                }
+                start = seg_start;
+            }
+            let after_bang = c_pos + "contract!".len();
+            if let Some(open_rel) = masked[after_bang..].find('{') {
+                if masked[after_bang..after_bang + open_rel]
+                    .bytes()
+                    .all(|b| b.is_ascii_whitespace())
+                {
+                    return Some((start, after_bang + open_rel));
+                }
+            }
+        }
+        offset = c_pos + "contract!".len();
+    }
+    None
+}
+
 fn type_exists(src: &str, ident: &str) -> bool {
-    src.contains(&format!("struct {ident}")) || src.contains(&format!("enum {ident}"))
+    let short = ident.rsplit("::").next().unwrap_or(ident).trim();
+    find_kw_ident_pos(src, "struct", short).is_some()
+        || find_kw_ident_pos(src, "enum", short).is_some()
 }
 
 fn find_command_enum(src: &str) -> Option<String> {
-    let idx = src.find("commands:")?;
-    let after = &src[idx + "commands:".len()..];
-    let open = after.find('[')?;
-    let close = after[open..].find(']')?;
-    let inner = after[open + 1..open + close].trim();
+    let (_, open) = find_contract_macro(src)?;
+    let close = find_matching_delim(src, open, '{', '}')?;
+    let block = &src[open..=close];
+    let idx = block.find("commands:")?;
+    let after = &block[idx + "commands:".len()..];
+    let arr_open = after.find('[')?;
+    let arr_close = find_matching_delim(after, arr_open, '[', ']')?;
+    let inner = after[arr_open + 1..arr_close].trim();
     inner
         .split(',')
         .map(str::trim)
@@ -511,13 +667,39 @@ fn render_command_variant(variant: &str, reply_ty: &str, fields: Option<&str>) -
     }
 }
 
+fn split_top_level_fields(input: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut depth_angle = 0usize;
+    let mut depth_paren = 0usize;
+    let mut depth_bracket = 0usize;
+    let mut start = 0usize;
+    for (idx, ch) in input.char_indices() {
+        match ch {
+            '<' => depth_angle += 1,
+            '>' => depth_angle = depth_angle.saturating_sub(1),
+            '(' => depth_paren += 1,
+            ')' => depth_paren = depth_paren.saturating_sub(1),
+            '[' => depth_bracket += 1,
+            ']' => depth_bracket = depth_bracket.saturating_sub(1),
+            ',' if depth_angle == 0 && depth_paren == 0 && depth_bracket == 0 => {
+                out.push(input[start..idx].trim());
+                start = idx + ch.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    out.push(input[start..].trim());
+    out
+}
+
 fn parse_field_list(fields: Option<&str>) -> Vec<(String, String)> {
     let Some(raw) = fields else {
         return Vec::new();
     };
-    raw.split(',')
+    split_top_level_fields(raw)
+        .into_iter()
         .filter_map(|item| {
-            let (name, ty) = item.trim().split_once(':')?;
+            let (name, ty) = item.split_once(':')?;
             let n = name.trim().to_snake_case();
             let t = ty.trim().to_string();
             if n.is_empty() || t.is_empty() {
@@ -530,8 +712,7 @@ fn parse_field_list(fields: Option<&str>) -> Vec<(String, String)> {
 }
 
 fn insert_before_contract(src: &str, snippet: &str) -> Result<String, String> {
-    let pos = src
-        .find("contract!")
+    let (pos, _) = find_contract_macro(src)
         .ok_or_else(|| "could not find `contract! { ... }` macro invocation".to_string())?;
     let mut out = String::with_capacity(src.len() + snippet.len());
     out.push_str(&src[..pos]);
@@ -541,29 +722,25 @@ fn insert_before_contract(src: &str, snippet: &str) -> Result<String, String> {
 }
 
 fn ensure_contract_list_item(src: &str, field: &str, item: &str) -> Result<String, String> {
-    let c_pos = src
-        .find("contract!")
+    let (_, open) = find_contract_macro(src)
         .ok_or_else(|| "could not find `contract! { ... }`".to_string())?;
-    let open = src[c_pos..]
-        .find('{')
-        .map(|o| c_pos + o)
-        .ok_or_else(|| "malformed `contract!` block".to_string())?;
     let close = find_matching_delim(src, open, '{', '}')
         .ok_or_else(|| "unclosed `contract!` block".to_string())?;
 
-    let block = &src[open..=close];
+    let masked = mask_comments_and_strings(src);
+    let block = &masked[open..=close];
     let key_pat = format!("{field}:");
     if let Some(k_rel) = block.find(&key_pat) {
         let k_abs = open + k_rel;
-        let arr_open = src[k_abs..]
+        let arr_open = masked[k_abs..]
             .find('[')
             .map(|o| k_abs + o)
             .ok_or_else(|| format!("malformed `{field}: [...]` in `contract!`"))?;
         let arr_close = find_matching_delim(src, arr_open, '[', ']')
             .ok_or_else(|| format!("unclosed `{field}: [...]` in `contract!`"))?;
         let inside = &src[arr_open + 1..arr_close];
-        if inside
-            .split(',')
+        if split_top_level_fields(inside)
+            .into_iter()
             .any(|existing| existing.trim() == item)
         {
             return Ok(src.to_string());
@@ -595,26 +772,9 @@ fn ensure_contract_list_item(src: &str, field: &str, item: &str) -> Result<Strin
 }
 
 fn find_matching_delim(s: &str, open_idx: usize, open_ch: char, close_ch: char) -> Option<usize> {
+    let masked = mask_comments_and_strings(s);
     let mut depth = 0usize;
-    let mut in_str = false;
-    let mut escape = false;
-    for (rel, ch) in s[open_idx..].char_indices() {
-        if escape {
-            escape = false;
-            continue;
-        }
-        if in_str {
-            if ch == '\\' {
-                escape = true;
-            } else if ch == '"' {
-                in_str = false;
-            }
-            continue;
-        }
-        if ch == '"' {
-            in_str = true;
-            continue;
-        }
+    for (rel, ch) in masked[open_idx..].char_indices() {
         if ch == open_ch {
             depth += 1;
         } else if ch == close_ch {
@@ -841,5 +1001,36 @@ mod tests {
         assert!(err.contains("--params"), "got: {err}");
         assert!(err.contains("--errors"), "got: {err}");
         assert!(err.contains("add model"), "got: {err}");
+    }
+
+    #[test]
+    fn add_handles_generic_fields_commented_contract_and_pactum_qualified_macro() {
+        let dir = env::temp_dir().join(format!("pactum-add-generics-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        let lib_rs = dir.join("src/lib.rs");
+        fs::write(
+            &lib_rs,
+            "// Do not match contract! { fake } in comments\nuse serde::{Deserialize, Serialize};\nuse pactum::{export, Model};\n\n#[export]\n#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]\npub struct ItemView {\n    pub ok: bool,\n}\n\npactum::contract! {\n    name: \"demo\",\n    models: [ItemView],\n}\n",
+        )
+        .unwrap();
+
+        // Word-boundary check: `Item` must NOT collide with `ItemView`!
+        add_model(
+            &lib_rs,
+            "Item",
+            Some("attrs:std::collections::BTreeMap<String, String>,pair:(i32, i32)"),
+        )
+        .unwrap();
+
+        let content = fs::read_to_string(&lib_rs).unwrap();
+        assert!(content.contains("pub struct Item {"), "{content}");
+        assert!(
+            content.contains("pub attrs: std::collections::BTreeMap<String, String>,"),
+            "{content}"
+        );
+        assert!(content.contains("pub pair: (i32, i32),"), "{content}");
+        assert!(content.contains("models: [ItemView, Item],"), "{content}");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

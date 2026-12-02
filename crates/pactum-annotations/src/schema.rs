@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+#[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -23,16 +24,19 @@ pub struct ModelSchema {
     /// `#[deprecated]` or `#[pactum(deprecated)]` marker.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deprecated: bool,
+    #[serde(default)]
     pub fields: Vec<FieldSchema>,
+    #[serde(default)]
     pub invariants: Vec<InvariantSpec>,
     /// For non-command enums: variant names and fields.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub variants: Vec<VariantSchema>,
     /// For command enums: one entry per variant.
+    #[serde(default)]
     pub commands: Vec<CommandSpec>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ModelKind {
     Struct,
@@ -47,6 +51,7 @@ pub enum ModelKind {
 pub struct FieldSchema {
     pub name: String,
     pub type_name: String,
+    #[serde(default)]
     pub optional: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ts_type: Option<String>,
@@ -57,7 +62,9 @@ pub struct FieldSchema {
     /// `#[serde(flatten)]` field.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flatten: bool,
+    #[serde(default)]
     pub normalizers: Vec<String>,
+    #[serde(default)]
     pub invariants: Vec<InvariantSpec>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub items: Option<Box<FieldSchema>>,
@@ -75,6 +82,7 @@ pub struct VariantSchema {
     pub doc: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub deprecated: bool,
+    #[serde(default)]
     pub fields: Vec<FieldSchema>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub tuple: bool,
@@ -86,8 +94,10 @@ pub struct VariantSchema {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InvariantSpec {
     pub code: String,
+    #[serde(default)]
     pub field: Option<String>,
     pub kind: String,
+    #[serde(default)]
     pub detail: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub scope: Option<String>,
@@ -104,7 +114,9 @@ pub struct CommandSpec {
     pub doc: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub deprecated: bool,
+    #[serde(default)]
     pub fields: Vec<FieldSchema>,
+    #[serde(default)]
     pub invariants: Vec<InvariantSpec>,
 }
 
