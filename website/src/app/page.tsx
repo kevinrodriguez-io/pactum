@@ -53,6 +53,14 @@ pub struct CreateBookingBody {
 }
 
 #[export]
+#[derive(Debug, Clone, Serialize, Deserialize, Model)]
+#[serde(rename_all = "camelCase")]
+pub struct BookingView {
+    pub id: i64,
+    pub host_handle: String,
+}
+
+#[export]
 pub fn wip_remaining(doing_count: u32) -> u32 {
     3u32.saturating_sub(doing_count)
 }
