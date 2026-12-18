@@ -22,7 +22,7 @@ Modern multi-platform products end up rewriting the same domain rules in three t
 2. **Duplicated pure business logic:** Pricing calculations, quota limits (`wip_remaining`), workflow state machines (`allowed_next_columns`), eligibility checks, and URL/text parsers diverge whenever one platform updates first.
 3. **Hardcoded route strings & broken paths:** Hand-copying `/api/users/{id}/todos` across Axum, FastAPI, Go `net/http`, ASP.NET Core, Swift, Kotlin, and `fetch` leads to silent 404s and path-traversal bugs.
 4. **FFI mirror boilerplate:** Sharing Rust with Node.js via NAPI-RS traditionally requires duplicating every struct as `#[napi(object)]` mirrors with manual `From` conversions.
-5. **Accidental IO leakage in shared cores:** Without automated guardrails, shared crates slowly pull in `tokio`, HTTP clients, or database drivers, breaking WebAssembly, iOS, Android, and fast offline tests.
+5. **Accidental IO leakage in shared cores:** Without automated guardrails, shared crates slowly pull in `tokio`, HTTP clients, or database drivers, breaking WebAssembly, iOS, Android, and fast offline tests (see [Testing in Rust](/docs/testing)).
 
 ## How `pactum` Compares
 

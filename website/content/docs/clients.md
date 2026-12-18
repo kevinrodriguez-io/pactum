@@ -2,7 +2,7 @@
 title: Client Tracks
 description: Choose between Shared Rust Codecs & Logic (UniFFI/WASM2), Zero-WASM Typed TypeScript Client (pactum-client), or OpenAPI 3.1.
 section: Hosts & Clients
-order: 10
+order: 11
 keywords:
   - rust to typescript http websocket client
   - pactum-client npm

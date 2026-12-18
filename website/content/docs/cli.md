@@ -2,7 +2,7 @@
 title: CLI Reference (cargo pactum)
 description: "Complete command reference for cargo-pactum: init, add, bindgen, skill, check, idl, diff, schema, typescript/ts, openapi, and pactum.toml."
 section: Reference
-order: 13
+order: 14
 keywords:
   - cargo-pactum cli reference
   - cargo pactum check zero-io lint

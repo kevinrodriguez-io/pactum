@@ -47,3 +47,4 @@ pactum separates domain truth from transport and runtime infrastructure:
 - [Docs for Coding Agents](/docs/for-agents): install the embedded skill and inspect machine-readable endpoints (`/llms.txt`, `/skill.md`, `/docs/*.md`).
 - [Models, Rules & Validation](/docs/annotations): explore `define_rule!`, `#[norm]`, `#[check]`, and `#[constraint]`.
 - [Shared Business Logic](/docs/business-logic): share calculations, state machines, and draft validation across all surfaces.
+- [Testing in Rust](/docs/testing): test wire round-trips, `FieldIssue` wire keys, pure logic, async resolvers, and schema snapshots offline with `cargo test`.

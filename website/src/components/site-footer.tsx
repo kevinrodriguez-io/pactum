@@ -53,6 +53,11 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/docs/testing" className="hover:text-[var(--ink)]">
+                  Testing in Rust
+                </Link>
+              </li>
+              <li>
                 <Link href="/docs/cli" className="hover:text-[var(--ink)]">
                   CLI Reference
                 </Link>

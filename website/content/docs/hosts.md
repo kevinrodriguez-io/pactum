@@ -2,7 +2,7 @@
 title: Backend Hosts & Typed Routing
 description: Bind HTTP and WebSocket routes idiomatically in Rust, Python, Go, C#, and Node.js using Endpoint, route_of, and PactumPathStyle.
 section: Hosts & Clients
-order: 9
+order: 10
 keywords:
   - typed route descriptors rust axum
   - python fastapi rust uniffi integration

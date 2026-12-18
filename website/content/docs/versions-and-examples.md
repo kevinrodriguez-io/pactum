@@ -2,7 +2,7 @@
 title: Pinned Versions & Examples
 description: Exact FFI version pinning policy, workspace crate map, and six complete multi-language reference applications.
 section: Reference
-order: 14
+order: 15
 keywords:
   - pactum pinned versions uniffi 0.31.2 napi 3.16.3
   - rust axum fastapi go asp.net node.js examples

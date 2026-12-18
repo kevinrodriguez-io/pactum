@@ -2,7 +2,7 @@
 title: "Recipes: Evolving Contracts"
 description: Step-by-step recipes for adding operations, WebSocket commands, backwards-compatible fields, rules, constraints, and shared logic.
 section: Hosts & Clients
-order: 11
+order: 12
 keywords:
   - evolve rust api contract backwards compatible
   - cargo pactum diff breaking change detection

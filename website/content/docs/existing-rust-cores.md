@@ -2,7 +2,7 @@
 title: Migrating Existing Rust Cores
 description: Incrementally standardize rust-domain, hand-rolled UniFFI/NAPI-RS, wasm-bindgen, or serde DTO crates onto pactum without a rewrite.
 section: Hosts & Clients
-order: 12
+order: 13
 keywords:
   - migrate rust-domain to pactum
   - eliminate napi-rs mirror structs

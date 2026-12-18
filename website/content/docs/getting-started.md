@@ -237,3 +237,5 @@ cargo pactum bindgen --lang python --features server --out backend/generated
 cargo pactum bindgen --lang wasm   --dir frontend --release
 cargo pactum ts -p bookings-contract --client --out frontend/src/api.generated.ts
 ```
+
+See [Testing in Rust](/docs/testing) for round-trip, `ValidationContext`, async mock resolver, and schema snapshot test patterns.
