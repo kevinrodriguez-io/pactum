@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-  <img alt="pactum — Transport-free Rust contracts, shared business logic &amp; polyglot codecs" src="assets/hero-light.svg" width="880">
+  <img alt="pactum: Transport-free Rust contracts, shared business logic &amp; polyglot codecs" src="assets/hero-light.svg" width="880">
 </picture>
 
 <br/>
@@ -86,7 +86,7 @@ Install the CLI once (exposes both `cargo pactum <cmd>` and standalone `pactum <
 cargo install cargo-pactum
 ```
 
-#### Option A — New project or existing non-Rust repo (Python, Go, Node, .NET, React, iOS, Android)
+#### Option A: New project or existing non-Rust repo (Python, Go, Node, .NET, React, iOS, Android)
 
 ```bash
 cargo pactum init my-app --with-logic --targets wasm
@@ -108,7 +108,7 @@ my-app/
 
 Pass `--targets wasm,node` if you also want a `bindings-node/` NAPI-RS addon crate (`pactum::setup_napi!()`). Whenever `--targets` is non-empty (`python`, `swift`, `kotlin`, `go`, `cs`, `node`, `wasm`), `init` also writes a ready-to-run `pactum.toml` with one `[[target]]` per requested target so `cargo pactum bindgen --all` works immediately.
 
-#### Option B — Existing Rust workspace or single-crate repo
+#### Option B: Existing Rust workspace or single-crate repo
 
 Run inside your repository root:
 
@@ -119,9 +119,9 @@ cargo pactum init billing --with-logic
 - **Existing `[workspace]`:** Creates `crates/billing-contract` (and `crates/billing-logic`) and inserts only the new paths into `[workspace].members` without touching existing crates.
 - **Single-package `[package]`:** Creates `crates/billing-contract` and appends `[workspace]`. Add `billing-contract = { path = "crates/billing-contract" }` to your server crate's `[dependencies]` (e.g. Axum, Actix).
 
-#### Option C — Existing shared Rust core (UniFFI / NAPI-RS / `rust-domain`)
+#### Option C: Existing shared Rust core (UniFFI / NAPI-RS / `rust-domain`)
 
-If you already share a zero-IO Rust crate across mobile or Node.js — such as a [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain) `core/` workspace, a hand-rolled UniFFI/NAPI-RS setup, `wasm-bindgen`, or a `serde` DTO crate — you can standardize incrementally without rewriting existing `#[uniffi::export]` objects or mobile build pipelines:
+If you already share a zero-IO Rust crate across mobile or Node.js (such as a [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain) `core/` workspace, a hand-rolled UniFFI/NAPI-RS setup, `wasm-bindgen`, or a `serde` DTO crate), you can standardize incrementally without rewriting existing `#[uniffi::export]` objects or mobile build pipelines:
 
 - **Wrap or adopt in-place:** Keep `core/` pure and add a `*-contract` crate in front of it, or add `pactum` directly inside `core/` alongside existing UniFFI types.
 - **Standardize validation & drop NAPI mirrors:** Replace ad-hoc field validation with `define_rule!` + `Model` (`FieldIssue` errors, OpenAPI 3.1, `cargo pactum diff`) and retire `bindings/napi/` `#[napi(object)]` mirror structs with `pactum::setup_napi!()` / `#[pactum::export]`.
@@ -337,7 +337,7 @@ Both `encode` and `decode` run the same two-phase pipeline before returning a va
 | **Normalizers (`#[norm(...)]`)** | `trim`, `lowercase`, `uppercase`, `strip_whitespace`, `clamp(min = …, max = …)` (any int/float via `ClampNum`), `with = fn_or_closure` (`Fn(&mut T)`), `rule = path` |
 | **Strings & text shapes** | `string(min = 1, max = 32, unit = "chars" \| "bytes" \| "utf16")`, `non_empty`, `ascii`, `alphanumeric`, `digits`, `slug`, `charset("a-z0-9_-")`, `starts_with("x")`, `ends_with("y")`, `one_of("a", "b")` |
 | **Identifiers, web & phone** | `uuid`, `url`, `https_url`, `email`, `phone`, `phone(locale = "US")`, `phone(locale = self.country_code)` |
-| **Network, versions & encodings** | `ipv4`, `ipv6`, `ip`, `hostname` (RFC 1123), `semver` (strict SemVer 2.0.0), `hex` — zero-dependency, IO-free checks that map to JSON Schema / OpenAPI `format` or `pattern` |
+| **Network, versions & encodings** | `ipv4`, `ipv6`, `ip`, `hostname` (RFC 1123), `semver` (strict SemVer 2.0.0), `hex` (zero-dependency, IO-free checks that map to JSON Schema / OpenAPI `format` or `pattern`) |
 | **Numbers & booleans** | `number(min, max, gt, lt, multiple_of)`, `positive`, `non_negative`, `finite` (all signed/unsigned integer and float primitives), `bool(is_true)` |
 | **Dates & timestamps** | `date(ymd)` (`CivilDate`), `date(rfc3339)` (strict `Z` or `±HH:MM` offset), `timestamp_ms(after_now, before_now, min, max)` (checked against `ValidationContext`) |
 | **Collections & maps** | `list(min, max, unique)`, `each(norm(...), check(...))`, `keys(...)`, `values(...)`, `nested` |
@@ -386,7 +386,7 @@ pub struct CreateUserBody {
   - **Node.js (NAPI-RS):** Pass either an ES6 `class` instance (bound `this` preserved across `await`) or a plain JS object with sync or Promise-returning methods; rejecting Promises surface cleanly as `Error::Host`.
 - **Execution & error semantics:**
   - All synchronous checks on a field run first; if a field already has a sync error, its async check is skipped unless `always = true` is set.
-  - Validation failures aggregate into `Error::Invalid { issues }` (`422`), whereas host IO/network/exception failures short-circuit immediately as `Error::Host { code, reason }` (`502`/`503` — `PactumBindError.Host` over UniFFI).
+  - Validation failures aggregate into `Error::Invalid { issues }` (`422`), whereas host IO/network/exception failures short-circuit immediately as `Error::Host { code, reason }` (`502`/`503`, `PactumBindError.Host` over UniFFI).
 - **Split builds for isomorphic targets (Rust, JS/TS, Swift, Kotlin, Python, C#):** Gate scopes with `feature = "server"` / `feature = "client"` and build separately via `cargo pactum bindgen --features server` and `--features client` (or `wasm2.features: [uniffi, client]` in `ubrn.config.yaml`) so client binaries never carry server traits or schemas.
 
 ---
@@ -454,7 +454,7 @@ pub fn validate_todo_draft(
 - **Shared calculations, derived state & UI affordances:** React WASM2, Swift, and Kotlin call `evaluateTodoUrgency(...)`, `wipRemaining(doingCount)`, `allowedNextColumns(...)`, `extractMentions(...)`, `bookmarkDomain(...)`, and `validateTodoDraft(...)` directly in memory with zero HTTP round-trips so badges, disabled buttons, quotes, and parsed outputs always match the backend.
 - **Identical server execution:** ASP.NET Core (`KanbanContractMethods.ValidateCardMove`), Python FastAPI (`contract.evaluate_todo_urgency`), Go, and Node.js NAPI (`contract.extractMentions` / `contract.validateDirectMessage`) call the exact same Rust functions so client state, calculations, and server enforcement never diverge.
 - **`#[pactum::export]` vs direct `#[uniffi::export]`:**
-  - **`#[pactum::export]` (Recommended — especially for Node.js NAPI, `Error`, and feature-gated builds):** Supports `&str`, `&[T]`, `&T`, owned values, `Option<T>`, `Vec<T>`, `#[export]` structs/enums, `FieldIssue` / `Vec<FieldIssue>`, and `Result<T, Error>`. Automatically generates UniFFI/WASM2 scaffolding (gated by `feature = "uniffi"`) **and** Node.js NAPI (`*_napi`) wrappers without manual NAPI struct mirroring.
+  - **`#[pactum::export]` (Recommended, especially for Node.js NAPI, `Error`, and feature-gated builds):** Supports `&str`, `&[T]`, `&T`, owned values, `Option<T>`, `Vec<T>`, `#[export]` structs/enums, `FieldIssue` / `Vec<FieldIssue>`, and `Result<T, Error>`. Automatically generates UniFFI/WASM2 scaffolding (gated by `feature = "uniffi"`) **and** Node.js NAPI (`*_napi`) wrappers without manual NAPI struct mirroring.
   - **Direct `#[uniffi::export]` (or `#[cfg_attr(feature = "uniffi", ::uniffi::export)]`):** Works out of the box alongside `pactum::setup_uniffi!()` for UniFFI-only stacks (Swift, Kotlin, Python, Go, C#, Browser WASM2), including `#[derive(uniffi::Record, uniffi::Enum, uniffi::Error, uniffi::Object)]` (see `bookmark_domain` in [examples/bookmarks/contract/src/lib.rs](examples/bookmarks/contract/src/lib.rs)). Requires manual NAPI wrappers if a Node.js host also calls the function.
 
 ---
@@ -463,7 +463,7 @@ pub fn validate_todo_draft(
 
 > **Legend:** ✅ Supported natively · ⚠️ Partial / manual or server-side only · ❌ Unsupported (static schema outlier)
 
-| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(Shared Business Logic — recommended)* | Scoped &amp; Async (`#[export] trait` / `resolve`) | Direct `#[uniffi::export] fn` |
+| Target | Codecs (`JSON` &amp; `MsgPack`) | Typed `Endpoint` Routes | `#[norm]` &amp; `#[constraint]` | `#[pactum::export] fn` *(Shared Business Logic, recommended)* | Scoped &amp; Async (`#[export] trait` / `resolve`) | Direct `#[uniffi::export] fn` |
 |---|---|---|---|---|---|---|
 | **Rust** (`rlib`) | ✅ Both | ✅ `Endpoint` | ✅ Auto | ✅ Native | ✅ Native (`#[async_trait]`) | ✅ Native |
 | **Browser / React (`WASM2`)** | ✅ Both | ✅ `routeOf` / `formatPath` | ✅ Auto | ✅ Auto | ✅ Native (UniFFI `?Send`) | ✅ Native (UniFFI) |
@@ -475,7 +475,7 @@ pub fn validate_todo_draft(
 | **Node.js (`NAPI-RS`)** | ✅ Both | ✅ `routeOfNapi` | ✅ Auto | ✅ Auto | ✅ Native (`Promise` / JS objects) | ⚠️ Manual NAPI wrapper |
 | **OpenAPI 3.1** *(outlier)* | ⚠️ JSON only | ✅ `paths` + `operationId` | ⚠️ Server-side (`422` + `x-pactum-*`) | ❌ Not executable | ⚠️ Server-side (`422` + `x-pactum-rules` `scope`) | ❌ Not executable |
 
-> **Why OpenAPI 3.1 is the only outlier:** OpenAPI 3.1 is a static JSON/YAML contract description rather than an executable runtime. Zero-WASM OpenAPI clients cannot run `#[norm]` normalizers, `#[constraint]` expressions, or `#[export] pub fn` shared business logic (such as calculations, state transitions, permissions, derived UI state, or live form validation) in the browser — they rely on the server's Rust `decode_*` and logic pass, handling structured `422` `{ code, reason, issues }` responses (see [examples/contacts](examples/contacts)).
+> **Why OpenAPI 3.1 is the only outlier:** OpenAPI 3.1 is a static JSON/YAML contract description rather than an executable runtime. Zero-WASM OpenAPI clients cannot run `#[norm]` normalizers, `#[constraint]` expressions, or `#[export] pub fn` shared business logic (such as calculations, state transitions, permissions, derived UI state, or live form validation) in the browser; they rely on the server's Rust `decode_*` and logic pass, handling structured `422` `{ code, reason, issues }` responses (see [examples/contacts](examples/contacts)).
 
 ### Serde Wire-Key Fidelity
 
@@ -498,12 +498,12 @@ pactum::decode_with::<CreateBookingBody>(bytes, Format::Json, max_frame_bytes, &
 - **Pre-decode inspection:** `peek_string_field(bytes, format, "id")` extracts a top-level string field via streaming deserialization without validating the full payload (bounded by `DEFAULT_PEEK_MAX_BYTES`, 512 KiB), and `peek_string_field_bounded(bytes, format, "id", max_frame_bytes)` sets an explicit frame-size limit.
 - **Opt-in WebSocket envelopes:** `ClientEnvelope<C>` (`{ id, command }`) and `ServerEnvelope<R, E>` (`Reply`, `Event`, `Error { id, code, reason, issues }`).
 - **Schema & catalog renderers:**
-  - `contract_idl_json()` — Full contract IR (`ContractCatalog`) for CI diffs and offline tooling.
-  - `contract_json_schema()` — JSON Schema Draft 2020-12 (`$defs`, `pattern`, numeric/string/array bounds, and `x-pactum-*` metadata).
-  - `contract_openapi_json()` — OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
-  - `contract_agent_tools_json()` — Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
-  - `contract_typescript()` — Standalone TypeScript declarations (`.d.ts`) for models, discriminated command/event unions, reply maps, and `ContractOperations`.
-  - `contract_typescript_client()` — Thin, transport-agnostic typed TypeScript client (`.ts`) backed by the zero-dependency [`pactum-client`](packages/pactum-client) runtime package for HTTP operations (`PactumTransport<RequestOptions>` + default `createFetchTransport` with `HeadersInit`, full `RequestInit`/`credentials`, `PactumHttpError`, `CONTRACT_ROUTES`, `ContractRouteName`, `ContractClient<RequestOptions>`, `createClient`) and/or WebSocket commands & events (`PactumWsTransport<SendOptions>` + default `createWebSocketTransport`, `PactumClientEnvelope`/`PactumServerEnvelope`/`PactumWsError`, `ContractWsClient<SendOptions>`, `createWsClient`). Pass `--runtime-import <specifier>` to override `pactum-client`.
+  - `contract_idl_json()`: Full contract IR (`ContractCatalog`) for CI diffs and offline tooling.
+  - `contract_json_schema()`: JSON Schema Draft 2020-12 (`$defs`, `pattern`, numeric/string/array bounds, and `x-pactum-*` metadata).
+  - `contract_openapi_json()`: OpenAPI 3.1.0 spec combining passive `operations` routes, schemas, and structured `422` validation error payloads.
+  - `contract_agent_tools_json()`: Function/RPC parameter-schema JSON definitions derived from `commands` and `operations`.
+  - `contract_typescript()`: Standalone TypeScript declarations (`.d.ts`) for models, discriminated command/event unions, reply maps, and `ContractOperations`.
+  - `contract_typescript_client()`: Thin, transport-agnostic typed TypeScript client (`.ts`) backed by the zero-dependency [`pactum-client`](packages/pactum-client) runtime package for HTTP operations (`PactumTransport<RequestOptions>` + default `createFetchTransport` with `HeadersInit`, full `RequestInit`/`credentials`, `PactumHttpError`, `CONTRACT_ROUTES`, `ContractRouteName`, `ContractClient<RequestOptions>`, `createClient`) and/or WebSocket commands & events (`PactumWsTransport<SendOptions>` + default `createWebSocketTransport`, `PactumClientEnvelope`/`PactumServerEnvelope`/`PactumWsError`, `ContractWsClient<SendOptions>`, `createWsClient`). Pass `--runtime-import <specifier>` to override `pactum-client`.
 
 ---
 
@@ -580,7 +580,7 @@ const res = await fetch(`${api}${path}`, { method });
 val (_, method, path, _, status) = routeOf(Endpoint.CREATE_GROUP)
 ```
 
-**Node.js (`pactum::setup_napi!()` — direct JS objects without `JSON.parse`):**
+**Node.js (`pactum::setup_napi!()`, direct JS objects without `JSON.parse`):**
 
 ```ts
 const catalog = contract.peerCommandCatalog();
@@ -591,7 +591,7 @@ const outBytes = contract.encodePeerServerFrame(frame, "json");
 ### Three Client Consumption Tracks
 
 1. **Shared Rust Codec & Logic (UniFFI, WASM2, NAPI):** Swift, Kotlin, and browser WASM2 apps build native types, run shared `#[export] pub fn` business logic (calculations, state transitions, permissions, derived UI state, parsers, and live form validation), validate on `encode_*_host(...)` before sending bytes, decode replies with `decode_*_host(...)`, and catch structured `PactumBindError::Invalid { code, reason, issues }` directly without parsing JSON strings.
-2. **Zero-WASM Typed TypeScript Client (`pactum-client`):** TypeScript frontends, Node/Bun/Deno services, and edge workers run `cargo pactum ts --client` + `npm install pactum-client` to get end-to-end typed HTTP operations (`createClient`) and correlated WebSocket command/event sessions (`createWsClient`) with traversal-safe URLs and structured `PactumHttpError` / `PactumWsError` handling — while relying on the server's Rust `decode_*` and shared business-logic pass (see [examples/contacts/client-ts](examples/contacts/client-ts)).
+2. **Zero-WASM Typed TypeScript Client (`pactum-client`):** TypeScript frontends, Node/Bun/Deno services, and edge workers run `cargo pactum ts --client` + `npm install pactum-client` to get end-to-end typed HTTP operations (`createClient`) and correlated WebSocket command/event sessions (`createWsClient`) with traversal-safe URLs and structured `PactumHttpError` / `PactumWsError` handling, while relying on the server's Rust `decode_*` and shared business-logic pass (see [examples/contacts/client-ts](examples/contacts/client-ts)).
 3. **Zero-WASM OpenAPI 3.1 Consumers (language-agnostic static spec):** Frontends or third-party services in any language fetch `/openapi.json` (or run `cargo pactum openapi`), resolve routes by `operationId`, and rely on the server's Rust `decode_*` and shared business-logic pass for calculations, domain rules, normalization, and structured `422` `{ code, reason, issues }` error responses (see [examples/contacts/client-openapi](examples/contacts/client-openapi)).
 
 ---

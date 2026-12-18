@@ -25,11 +25,11 @@ cargo pactum init my-app --with-logic --targets wasm
 ```
 
 This creates:
-- `Cargo.toml` — workspace root with `[profile.release]` and `[profile.wasm]` (`panic = "abort"`, `strip = true`).
-- `logic/` (`my-app-logic`) — pure FFI-free crate depending only on `pactum` (for any shared business logic: calculations, state machines, permissions, derived state, parsers, and validation).
-- `contract/` (`my-app-contract`) — `crate-type = ["cdylib", "staticlib", "rlib"]` with feature-gated `uniffi = "=0.31.2"`, `wasm32` runtime allocator (`uniffi-runtime-wasm = "=0.31.0-8"`), `pactum::setup_uniffi!()`, `src/logic.rs`, and `tests/roundtrip.rs`.
-- `ubrn.config.yaml` (when `--targets wasm` is passed) — ready for `cargo pactum bindgen --lang wasm`.
-- `.agents/skills/pactum/` — embedded agent skill so AI assistants in the repo automatically follow contract boundaries.
+- `Cargo.toml`: workspace root with `[profile.release]` and `[profile.wasm]` (`panic = "abort"`, `strip = true`).
+- `logic/` (`my-app-logic`): pure FFI-free crate depending only on `pactum` (for any shared business logic: calculations, state machines, permissions, derived state, parsers, and validation).
+- `contract/` (`my-app-contract`): `crate-type = ["cdylib", "staticlib", "rlib"]` with feature-gated `uniffi = "=0.31.2"`, `wasm32` runtime allocator (`uniffi-runtime-wasm = "=0.31.0-8"`), `pactum::setup_uniffi!()`, `src/logic.rs`, and `tests/roundtrip.rs`.
+- `ubrn.config.yaml` (when `--targets wasm` is passed): ready for `cargo pactum bindgen --lang wasm`.
+- `.agents/skills/pactum/`: embedded agent skill so AI assistants in the repo automatically follow contract boundaries.
 
 Pass `--targets node` as well if a Node.js server needs direct JS object NAPI bindings (`bindings-node/`).
 

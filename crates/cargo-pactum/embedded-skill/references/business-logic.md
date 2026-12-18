@@ -1,11 +1,11 @@
 # Shared Business Logic (`#[export] pub fn` & `*-logic` Crates)
 
-Pure business logic belongs in Rust alongside—or in a dedicated `*-logic` crate outside—the contract, never duplicated in TypeScript, Swift, Kotlin, Python, Go, or C#. Sharing it guarantees calculations, state transitions, permissions, derived view state, and validation stay identical across every surface.
+Pure business logic belongs in Rust alongside (or in a dedicated `*-logic` crate outside) the contract, never duplicated in TypeScript, Swift, Kotlin, Python, Go, or C#. Sharing it guarantees calculations, state transitions, permissions, derived view state, and validation stay identical across every surface.
 
 ## Two complementary layers
 
 1. **Declarative contract annotations (`#[norm]`, `#[check]`, `define_rule!`, `#[constraint]`):** Shape, normalize, and validate individual wire payloads and emit JSON Schema / OpenAPI 3.1 metadata automatically.
-2. **Any pure business logic (`#[pactum::export] pub fn` outside `pactum::contract!`):** Not just validation — any deterministic rule, calculation, state transition, permission check, derived model, or parser that multiple surfaces must agree on.
+2. **Any pure business logic (`#[pactum::export] pub fn` outside `pactum::contract!`):** Not just validation: any deterministic rule, calculation, state transition, permission check, derived model, or parser that multiple surfaces must agree on.
 
 ## What belongs in shared business logic (not just validation)
 
@@ -14,7 +14,7 @@ Pure business logic belongs in Rust alongside—or in a dedicated `*-logic` crat
 3. **Derived state, parsers & formatters:** Extracting mentions (`extract_mentions`), canonical URL domain parsing (`bookmark_domain`), formatting labels or slugs.
 4. **Live in-memory model/draft validation:** Zero-serialization draft checks (`pactum::validate_model`) returning structured `FieldIssue` errors.
 
-> **Keep shared logic free of IO crates:** No HTTP clients, sockets, database handles, or `tokio` inside `*-contract` or `*-logic`. For deterministic sync logic, pass state inputs directly (`doing_count: u32`, `today_ymd: &str`). When Rust logic must query host state (DB/RPC/cache), declare a host-implemented trait with `#[pactum::export] pub trait` and `.await` it from `#[pactum::export] pub async fn` — the host drives the future on its own runtime.
+> **Keep shared logic free of IO crates:** No HTTP clients, sockets, database handles, or `tokio` inside `*-contract` or `*-logic`. For deterministic sync logic, pass state inputs directly (`doing_count: u32`, `today_ymd: &str`). When Rust logic must query host state (DB/RPC/cache), declare a host-implemented trait with `#[pactum::export] pub trait` and `.await` it from `#[pactum::export] pub async fn`; the host drives the future on its own runtime.
 
 ## Host-resolved async traits & `async fn`
 

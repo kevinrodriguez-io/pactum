@@ -27,13 +27,13 @@ If you haven't authenticated Cargo on this machine yet:
 
 `pactum` consists of 7 publishable crates that must reach crates.io in dependency order:
 
-1. `pactum-syntax` *(shared `syn`/`quote` expansion engine — no internal deps)*
+1. `pactum-syntax` *(shared `syn`/`quote` expansion engine, no internal deps)*
 2. `pactum-annotations-macros` *(depends on `pactum-syntax`)*
 3. `pactum-annotations` *(depends on `pactum-annotations-macros`)*
 4. `pactum-core` *(depends on `pactum-annotations`)*
 5. `pactum-macros` *(depends on `pactum-syntax`)*
-6. `pactum` *(facade crate — depends on `pactum-annotations`, `pactum-core`, `pactum-macros`)*
-7. `cargo-pactum` *(CLI `cargo pactum` / `pactum` — depends on `pactum-annotations`, `pactum-core`, `uniffi`)*
+6. `pactum` *(facade crate, depends on `pactum-annotations`, `pactum-core`, `pactum-macros`)*
+7. `cargo-pactum` *(CLI `cargo pactum` / `pactum`, depends on `pactum-annotations`, `pactum-core`, `uniffi`)*
 
 When bumping versions for a new release, update `[workspace.package].version` and internal crate versions in `[workspace.dependencies]` in root `Cargo.toml` (all 7 publishable crates inherit `version.workspace = true`).
 

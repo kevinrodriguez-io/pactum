@@ -1,0 +1,35 @@
+{
+  "name": "pactum-website",
+  "version": "0.7.0",
+  "private": true,
+  "scripts": {
+    "sync-skill": "node scripts/sync-skill.mjs",
+    "predev": "node scripts/sync-skill.mjs",
+    "prebuild": "node scripts/sync-skill.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "geist": "latest",
+    "gray-matter": "^4.0.3",
+    "motion": "latest",
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "shiki": "latest",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "latest",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^22.0.0",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "tailwindcss": "latest",
+    "typescript": "^5.9.0"
+  }
+}

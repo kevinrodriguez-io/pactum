@@ -18,7 +18,7 @@ mod skill;
     name = "cargo-pactum",
     bin_name = "cargo pactum",
     version,
-    about = "Transport-free Rust contracts & shared business logic — scaffolding, bindgen, hygiene, and schema tools",
+    about = "Transport-free Rust contracts & shared business logic: scaffolding, bindgen, hygiene, and schema tools",
     arg_required_else_help = true
 )]
 pub(crate) struct Cli {

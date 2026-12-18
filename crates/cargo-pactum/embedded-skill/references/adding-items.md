@@ -58,7 +58,7 @@ cargo pactum add logic validate_product_draft
    ```
    Leading `///` comments become the operation `doc` (OpenAPI `summary` = first line, `description` = full text when multi-line, Agent Tools `description`, TypeScript JSDoc). Mark retired endpoints with `#[deprecated]` or `#[pactum(deprecated)]` before the operation name to emit `deprecated: true` / `@deprecated`.
 
-   *(Note: types referenced in `operations` — including optional `params`, `query`, and `headers` models — are automatically registered into schemas, and listing response/extra models in `models: [...]` keeps the catalog explicit.)*
+   *(Note: types referenced in `operations`, including optional `params`, `query`, and `headers` models, are automatically registered into schemas, and listing response/extra models in `models: [...]` keeps the catalog explicit.)*
 3. **Bind the route in your host** using `Endpoint::CreateProduct` / `route_of(Endpoint.CREATE_PRODUCT)` instead of hardcoding `"/api/products"` in the host.
 
 ---
@@ -141,7 +141,7 @@ pub subtitle: Option<String>,
 
 ## Recipe 5: Add Shared Pure Business Logic (`#[export] pub fn`)
 
-Share **any** pure, deterministic business logic outside `contract!` (in `src/logic.rs` or a `*-logic` crate)—not just validation, including pricing calculations, state transitions, permission/eligibility checks, derived views, parsers, and draft validation—so all surfaces behave identically:
+Share **any** pure, deterministic business logic outside `contract!` (in `src/logic.rs` or a `*-logic` crate), not just validation (including pricing calculations, state transitions, permission/eligibility checks, derived views, parsers, and draft validation), so all surfaces behave identically:
 
 ```rust
 use pactum::{export, validate_model, Error};

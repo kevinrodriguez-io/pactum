@@ -4,11 +4,11 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 
 ## Traits
 
-- `Normalize` — mutate into canonical form before checks (runs `#[norm]` -> `#[check(rule = ...)]` normalizers -> `each`/`values` element normalizers -> `nested`).
-- `Validate` / `validate_with(&ValidationContext)` — accumulate shared `FieldIssue`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
-- `ScopedValidate<Scope>` (`Server`, `Client`, or custom ZST) — runs shared + scope-specific synchronous checks and propagates through `#[check(nested)]`.
-- `AsyncValidate<R, Scope = ()>` — runs sync validation first, then awaits scope-matching async checks via resolver `&R`, returning `AsyncValidationError::Issues` or `Host(HostError)`.
-- `DescribeModel` — static `ModelSchema` for catalogs, IDL, JSON Schema, OpenAPI 3.1, and TypeScript declaration codegen (reads `#[serde(tag, content, untagged, skip_serializing_if)]`, tuple variants, and container or field `#[pactum(ts_type = "...")]` overrides for custom `Serialize` models and `#[serde(with = "...")]` fields).
+- `Normalize`: mutate into canonical form before checks (runs `#[norm]` -> `#[check(rule = ...)]` normalizers -> `each`/`values` element normalizers -> `nested`).
+- `Validate` / `validate_with(&ValidationContext)`: accumulate shared `FieldIssue`s using wire keys (`#[serde(rename_all)]` / `#[serde(rename)]`). The text field is `reason`.
+- `ScopedValidate<Scope>` (`Server`, `Client`, or custom ZST): runs shared + scope-specific synchronous checks and propagates through `#[check(nested)]`.
+- `AsyncValidate<R, Scope = ()>`: runs sync validation first, then awaits scope-matching async checks via resolver `&R`, returning `AsyncValidationError::Issues` or `Host(HostError)`.
+- `DescribeModel`: static `ModelSchema` for catalogs, IDL, JSON Schema, OpenAPI 3.1, and TypeScript declaration codegen (reads `#[serde(tag, content, untagged, skip_serializing_if)]`, tuple variants, and container or field `#[pactum(ts_type = "...")]` overrides for custom `Serialize` models and `#[serde(with = "...")]` fields).
 
 ## `#[norm(...)]`
 
@@ -21,7 +21,7 @@ Available directly from `pactum` (or standalone `pactum-annotations` with zero c
 | string | `string(min = 1, max = 32)`, `unit = "chars" \| "bytes" \| "utf16"` |
 | text shape | `non_empty`, `ascii`, `alphanumeric`, `digits`, `slug`, `charset("a-z0-9_-")`, `starts_with("x")`, `ends_with("y")`, `one_of("a", "b")` |
 | identifiers / web | `uuid`, `url`, `https_url`, `email` (pair with `#[norm(trim, lowercase)]`) |
-| network / versions | `ipv4`, `ipv6`, `ip` (either), `hostname` (RFC 1123), `semver` (strict SemVer 2.0.0), `hex` (non-empty ASCII hex digits) — IO-free, mapped to JSON Schema `format` / `pattern` |
+| network / versions | `ipv4`, `ipv6`, `ip` (either), `hostname` (RFC 1123), `semver` (strict SemVer 2.0.0), `hex` (non-empty ASCII hex digits), IO-free, mapped to JSON Schema `format` / `pattern` |
 | phone | `phone`, `phone(locale = "US")`, `phone(locale = self.country_code)` |
 | numbers | `number(min, max, gt, lt, multiple_of)`, `positive`, `non_negative`, `finite` (all int + float types) |
 | dates | `date(ymd)`, `date(rfc3339)` (strict `Z` or `±HH:MM`), `timestamp_ms(after_now, before_now, min, max)` |

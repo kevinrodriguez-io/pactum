@@ -577,7 +577,7 @@ fn client_codegen_hardens_paths_collisions_casing_and_strict_types() {
         id: String,
     }
 
-    // Model whose name matches a module path segment (`models`) — must NOT be imported!
+    // Model whose name matches a module path segment (`models`): must NOT be imported!
     #[derive(Serialize, Deserialize, Model)]
     #[allow(dead_code, non_camel_case_types)]
     struct models {

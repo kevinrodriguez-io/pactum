@@ -1,6 +1,6 @@
 # Standardizing Existing Shared Rust Cores (including `rust-domain`)
 
-Use this guide when migrating or standardizing an existing shared-Rust-core workspace onto `pactum` — especially repositories built with [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain), hand-rolled UniFFI + NAPI-RS cores, `wasm-bindgen` shared logic crates, or `serde` DTO crates.
+Use this guide when migrating or standardizing an existing shared-Rust-core workspace onto `pactum`, especially repositories built with [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain), hand-rolled UniFFI + NAPI-RS cores, `wasm-bindgen` shared logic crates, or `serde` DTO crates.
 
 ## 1. Detection checklist (run before editing anything)
 
@@ -12,7 +12,7 @@ Inspect the existing workspace before adding `pactum` or changing crate manifest
 4. **Scaffolding macro:** Search for `uniffi::setup_scaffolding!()` and `include_scaffolding!()`. `pactum::setup_uniffi!()` calls `::uniffi::setup_scaffolding!()` internally, so **never** call both in the same crate.
 5. **NAPI-RS mirror layer:** Check `bindings/napi/` or `node/addon/` for hand-written `#[napi(object)]` mirror structs and `From` conversions.
 6. **Core purity:** Verify zero DB, HTTP, or async-runtime crates (`sqlx`, `diesel`, `rusqlite`, `reqwest`, `tokio`, etc.) inside the core via `cargo pactum check -p <crate>`.
-7. **IDE project files:** Detect `project.pbxproj`, `.xcodeproj`, `.xcworkspace`, `.xcscheme`, and `.idea/`. **Never create or hand-edit IDE-generated project files** — preserve `rust-domain`'s rule that the human owns Xcode and Android Studio UI targets while the agent edits only Rust, Gradle (`*.gradle.kts`), and `Package.swift` / build scripts.
+7. **IDE project files:** Detect `project.pbxproj`, `.xcodeproj`, `.xcworkspace`, `.xcscheme`, and `.idea/`. **Never create or hand-edit IDE-generated project files**: preserve `rust-domain`'s rule that the human owns Xcode and Android Studio UI targets while the agent edits only Rust, Gradle (`*.gradle.kts`), and `Package.swift` / build scripts.
 
 ---
 
@@ -20,7 +20,7 @@ Inspect the existing workspace before adding `pactum` or changing crate manifest
 
 Choose the topology that fits the existing repo:
 
-### Option A — Wrap alongside (lowest risk for an existing `core/`)
+### Option A: Wrap alongside (lowest risk for an existing `core/`)
 
 Leave the existing `core/` crate untouched as pure domain logic (acting in the `*-logic` role, verified with `cargo pactum check -p <core>`), and add a `crates/<app>-contract` crate (`cargo pactum init <app>`):
 
@@ -28,7 +28,7 @@ Leave the existing `core/` crate untouched as pure domain logic (acting in the `
 - `crates/<app>-contract` depends on `core/`, defines wire `Model`s, `define_rule!`, `Endpoint` routes, codecs, JSON Schema / OpenAPI 3.1, and `#[pactum::export]` wrappers delegating to `core/`.
 - Migrate endpoints and DTOs incrementally from host-side manual validation into `crates/<app>-contract`.
 
-### Option B — Standardize `core/` in-place
+### Option B: Standardize `core/` in-place
 
 Adopt `pactum` directly inside the existing `core/` crate when you want one crate for both wire contracts and domain logic:
 
@@ -39,14 +39,14 @@ Adopt `pactum` directly inside the existing `core/` crate when you want one crat
 
 ---
 
-## 3. UniFFI version alignment (`=0.32.1` vs `=0.31.2`) — CRITICAL
+## 3. UniFFI version alignment (`=0.32.1` vs `=0.31.2`) (CRITICAL)
 
 Pick **one** UniFFI alignment path explicitly based on your target platforms:
 
 | Path | When to choose | Required rules |
 |---|---|---|
-| **Path 1 — Align to `=0.31.2`** | You want `cargo pactum bindgen`, Browser WASM2 (`ubrn`), Go, C#, or Python bindings | Pin `uniffi = "=0.31.2"` across crate & bindgen (or retire the custom `uniffi-bindgen/` binary in favor of `cargo pactum bindgen`, which embeds `=0.31.2`). `0.31.2` already includes the ARM32 JNA signedness and BOM fixes and avoids `0.32.0`'s aarch64 checksum bug. **Regenerate Swift and Kotlin bindings in the same commit** to prevent runtime `UniFFI API checksum mismatch`. |
-| **Path 2 — Keep `=0.32.1`** | Mobile-only `rust-domain` workspace (Swift + Kotlin, plus optional Node NAPI) with no WASM2/Go/C# | `pactum` does not depend on `uniffi` directly — its macros only emit `::uniffi::...` tokens. You may keep your workspace `uniffi-bindgen` pinned at `=0.32.1` under two strict rules: **(1) Never run `cargo pactum bindgen`** (it embeds `0.31.2` and will cause a runtime `UniFFI API checksum mismatch` — keep invoking `cargo run -p uniffi-bindgen` / `uniffi-bindgen-swift`), and **(2) keep foreign callback traits on direct `#[uniffi::export(rust, foreign)]`** (because `#[pactum::export] pub trait` emits `#[::uniffi::export(with_foreign)]`, which is deprecated in 0.32). |
+| **Path 1: Align to `=0.31.2`** | You want `cargo pactum bindgen`, Browser WASM2 (`ubrn`), Go, C#, or Python bindings | Pin `uniffi = "=0.31.2"` across crate & bindgen (or retire the custom `uniffi-bindgen/` binary in favor of `cargo pactum bindgen`, which embeds `=0.31.2`). `0.31.2` already includes the ARM32 JNA signedness and BOM fixes and avoids `0.32.0`'s aarch64 checksum bug. **Regenerate Swift and Kotlin bindings in the same commit** to prevent runtime `UniFFI API checksum mismatch`. |
+| **Path 2: Keep `=0.32.1`** | Mobile-only `rust-domain` workspace (Swift + Kotlin, plus optional Node NAPI) with no WASM2/Go/C# | `pactum` does not depend on `uniffi` directly; its macros only emit `::uniffi::...` tokens. You may keep your workspace `uniffi-bindgen` pinned at `=0.32.1` under two strict rules: **(1) Never run `cargo pactum bindgen`** (it embeds `0.31.2` and will cause a runtime `UniFFI API checksum mismatch`; keep invoking `cargo run -p uniffi-bindgen` / `uniffi-bindgen-swift`), and **(2) keep foreign callback traits on direct `#[uniffi::export(rust, foreign)]`** (because `#[pactum::export] pub trait` emits `#[::uniffi::export(with_foreign)]`, which is deprecated in 0.32). |
 
 ---
 
@@ -67,7 +67,7 @@ Keep these hard-won mobile and host practices intact:
 - **IDE ownership:** Never touch `project.pbxproj`, `.xcodeproj`, `.xcworkspace`, `.xcscheme`, or `.idea/`.
 - **Android build & threading:** Keep `cargo-ndk`, `net.java.dev.jna:jna:...@aar`, and `attach_current_thread_permanently` for any Rust-to-Kotlin callbacks.
 - **Apple build:** Keep `staticlib` in `crate-type`, XCFramework linking, and `uniffi-bindgen-swift` when using an in-workspace bindgen.
-- **Cancellation:** UniFFI still has no native cancellation propagation — keep explicit `cancel()` methods/flags mapped to an error variant.
+- **Cancellation:** UniFFI still has no native cancellation propagation; keep explicit `cancel()` methods/flags mapped to an error variant.
 - **Host-owned IO & queues:** Keep Room/SwiftData/SQLite/Postgres, BullMQ (`maxmemory-policy=noeviction`, idempotent job execution), and process-scoped APNs/FCM connection pools in the hosts.
 
 ---

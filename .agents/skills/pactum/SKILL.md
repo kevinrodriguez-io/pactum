@@ -1,6 +1,6 @@
 ---
 name: pactum
-description: Author transport-free Rust contracts and shared pure business logic with pactum — annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings. Use when setting up a contract crate in new or existing projects, standardizing or migrating existing shared Rust cores (rust-domain, hand-rolled UniFFI, NAPI-RS, wasm-bindgen, or serde DTO crates), adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
+description: Author transport-free Rust contracts and shared pure business logic with pactum (annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot bindings). Use when setting up a contract crate in new or existing projects, standardizing or migrating existing shared Rust cores (rust-domain, hand-rolled UniFFI, NAPI-RS, wasm-bindgen, or serde DTO crates), adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
 license: Apache-2.0
 compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.7"). Optional WASM2/Node/Go/C# bindings use ubrn, napi-rs, or uniffi-bindgen-go/-cs.
 metadata:
@@ -84,7 +84,7 @@ pub struct EmojiAck { pub ok: bool }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
 pub struct OkView { pub ok: bool }
 
-// Pure business logic outside `contract!` — shared across Rust, WASM2, Swift, Kotlin, Python, Go, C#, Node.
+// Pure business logic outside `contract!`, shared across Rust, WASM2, Swift, Kotlin, Python, Go, C#, Node.
 #[export]
 pub fn can_send_emoji(from_id: &str, to_id: &str, emoji: &str) -> bool {
     !from_id.trim().is_empty() && from_id.trim() != to_id.trim() && !emoji.trim().is_empty()

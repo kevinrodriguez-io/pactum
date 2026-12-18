@@ -1,6 +1,6 @@
 # Standardizing Existing Shared Rust Cores onto `pactum`
 
-If you already built an application around a pure, zero-IO shared Rust core — especially using [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain), hand-rolled UniFFI + NAPI-RS bindings, a `wasm-bindgen` domain crate, or a `serde` DTO crate — you do **not** need a rewrite to adopt `pactum`.
+If you already built an application around a pure, zero-IO shared Rust core (especially using [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain), hand-rolled UniFFI + NAPI-RS bindings, a `wasm-bindgen` domain crate, or a `serde` DTO crate), you do **not** need a rewrite to adopt `pactum`.
 
 Both architectures share the same foundational discipline:
 
@@ -25,7 +25,7 @@ What `pactum` standardizes on top of that foundation:
 | **Crate role** | `core/` (`cdylib` + `staticlib`) | `*-logic` (FFI-free pure logic) + `*-contract` (`cdylib` + `staticlib` + `rlib`), or a combined `*-contract` |
 | **UniFFI scaffolding** | `uniffi::setup_scaffolding!()` + manual `From<UnexpectedUniFFICallbackError>` | `#[cfg(feature = "uniffi")] pactum::setup_uniffi!()` (includes `From<UnexpectedUniFFICallbackError>` for `PactumBindError`) |
 | **Validation & errors** | Manual checks returning `CoreError::Invalid { reason }` | `define_rule!`, `#[norm]`, `#[check]`, `#[constraint]` -> structured `Error::Invalid { code, reason, issues }` (`PactumBindError::Invalid`) |
-| **Node.js NAPI layer** | `node/addon/` or `bindings/napi/` with `#[napi(object)]` mirror structs + `From` impls + round-trip tests | `pactum::setup_napi!()` (`json_to_napi`/`napi_to_json` + `decode_*`/`encode_*`) and `#[pactum::export]` `*_napi` wrappers — no mirror structs |
+| **Node.js NAPI layer** | `node/addon/` or `bindings/napi/` with `#[napi(object)]` mirror structs + `From` impls + round-trip tests | `pactum::setup_napi!()` (`json_to_napi`/`napi_to_json` + `decode_*`/`encode_*`) and `#[pactum::export]` `*_napi` wrappers (no mirror structs) |
 | **Host async lookups** | Host pulls DB rows and passes owned values into Rust (or `#[uniffi::export(rust, foreign)]`) | Keep host-side pull for DB/queues; use `#[pactum::export] pub trait` + `scope(server, ...)` for async validation/policy checks (`call_async_catch` on Node, `From<UnexpectedUniFFICallbackError>` on UniFFI) |
 | **Purity enforcement** | Manual `cargo tree \| grep -i -E '...'` | `cargo pactum check [-p <crate>]` checks both default and non-NAPI feature dependency trees plus `syn` AST inspection (ignoring `#[cfg(test)]`, comments, string literals, and unrelated domain identifiers) |
 | **Schemas, routes & diffs** | Manual / none | `contract_openapi_json()`, `contract_json_schema()`, `contract_idl_json()`, `Endpoint` / `route_of`, `cargo pactum diff` |
@@ -35,9 +35,9 @@ What `pactum` standardizes on top of that foundation:
 
 ## Choosing Your Adoption Topology
 
-You can standardize incrementally — one endpoint, command, or model at a time.
+You can standardize incrementally, one endpoint, command, or model at a time.
 
-### Option A — Wrap `core/` alongside a new `*-contract` crate (lowest risk)
+### Option A: Wrap `core/` alongside a new `*-contract` crate (lowest risk)
 
 Keep your existing `core/` crate untouched in the `*-logic` role, and add `crates/<app>-contract` (`cargo pactum init <app>`) in front of it:
 
@@ -50,7 +50,7 @@ crates/myapp-contract/        # New pactum crate depending on `core`
 
 Use this when `core/` already has complex `#[derive(uniffi::Object)]` types, existing Swift/Kotlin call sites you do not want to touch yet, or when you want strict separation between FFI-free domain logic and wire contracts.
 
-### Option B — Standardize `core/` in-place
+### Option B: Standardize `core/` in-place
 
 Add `pactum` directly to `core/` so wire models, normalization rules, `Endpoint` descriptors, and existing `#[uniffi::export]` objects live in one crate:
 
@@ -100,7 +100,7 @@ serde = { version = "1.0", features = ["derive"] }
 uniffi = { version = "=0.31.2", optional = true }
 ```
 
-In `src/lib.rs`, replace `uniffi::setup_scaffolding!();` with `pactum::setup_uniffi!();` — **never call both**, because `pactum::setup_uniffi!()` invokes `::uniffi::setup_scaffolding!()` internally and defines `PactumBindError` (including `From<uniffi::UnexpectedUniFFICallbackError>`):
+In `src/lib.rs`, replace `uniffi::setup_scaffolding!();` with `pactum::setup_uniffi!();`. **Never call both**, because `pactum::setup_uniffi!()` invokes `::uniffi::setup_scaffolding!()` internally and defines `PactumBindError` (including `From<uniffi::UnexpectedUniFFICallbackError>`):
 
 ```rust
 #[cfg(feature = "uniffi")]
@@ -211,7 +211,7 @@ impl From<CreateAccountInput> for core::CreateAccountInput {
 // + From<core::...> for ... + manual round-trip tests per struct
 ```
 
-**After (`pactum::setup_napi!()` — see [examples/peer-chat/bindings-node/src/lib.rs](../examples/peer-chat/bindings-node/src/lib.rs)):**
+**After (`pactum::setup_napi!()`, see [examples/peer-chat/bindings-node/src/lib.rs](../examples/peer-chat/bindings-node/src/lib.rs)):**
 
 ```rust
 use napi::bindgen_prelude::*;
@@ -244,8 +244,8 @@ Or enable `napi` feature exports directly with `#[pactum::export]` to generate `
 
 | Choice | Best for | Rules to follow |
 |---|---|---|
-| **Path 1 — Align to `=0.31.2`** | Workspaces adding Browser WASM2 (`ubrn`), Python, Go, or C#, or wanting `cargo pactum bindgen` out of the box | Pin `uniffi = "=0.31.2"` across crate & bindgen (or use `cargo pactum bindgen` directly). `0.31.2` already includes the ARM32 JNA signedness and BOM fixes and avoids `0.32.0`'s aarch64 checksum bug. **Regenerate Swift and Kotlin bindings in the same commit** so runtime API checksums match. |
-| **Path 2 — Stay on `=0.32.1`** | Mobile-only `rust-domain` apps (Swift + Kotlin + optional Node.js NAPI) with no WASM2/Go/C# | `pactum` does not depend on `uniffi` directly — its macros only emit `::uniffi::...` tokens. Keep your workspace `uniffi-bindgen` binary at `=0.32.1`, **never run `cargo pactum bindgen`** (it embeds `0.31.2` and will throw a runtime checksum mismatch), and keep any foreign callback traits on direct `#[uniffi::export(rust, foreign)]` rather than `#[pactum::export] pub trait` (which emits `with_foreign`). |
+| **Path 1: Align to `=0.31.2`** | Workspaces adding Browser WASM2 (`ubrn`), Python, Go, or C#, or wanting `cargo pactum bindgen` out of the box | Pin `uniffi = "=0.31.2"` across crate & bindgen (or use `cargo pactum bindgen` directly). `0.31.2` already includes the ARM32 JNA signedness and BOM fixes and avoids `0.32.0`'s aarch64 checksum bug. **Regenerate Swift and Kotlin bindings in the same commit** so runtime API checksums match. |
+| **Path 2: Stay on `=0.32.1`** | Mobile-only `rust-domain` apps (Swift + Kotlin + optional Node.js NAPI) with no WASM2/Go/C# | `pactum` does not depend on `uniffi` directly; its macros only emit `::uniffi::...` tokens. Keep your workspace `uniffi-bindgen` binary at `=0.32.1`, **never run `cargo pactum bindgen`** (it embeds `0.31.2` and will throw a runtime checksum mismatch), and keep any foreign callback traits on direct `#[uniffi::export(rust, foreign)]` rather than `#[pactum::export] pub trait` (which emits `with_foreign`). |
 
 ---
 
@@ -256,7 +256,7 @@ Do **not** undo these mobile and server host invariants during standardization:
 - **IDE project ownership:** Never create or edit `project.pbxproj`, `.xcodeproj`, `.xcworkspace`, `.xcscheme`, or `.idea/`. Keep human-created IDE targets and plain-text `Package.swift` / `*.gradle.kts` / Cargo edits.
 - **Android NDK & JNA:** Keep `cargo-ndk`, `net.java.dev.jna:jna:...@aar`, and `attach_current_thread_permanently` for Rust-to-Kotlin callbacks.
 - **Apple XCFramework:** Keep `staticlib` in `[lib].crate-type` and `uniffi-bindgen-swift` when using an in-workspace bindgen.
-- **Cancellation:** UniFFI has no native cancellation propagation — keep explicit `cancel()` methods/flags.
+- **Cancellation:** UniFFI has no native cancellation propagation; keep explicit `cancel()` methods/flags.
 - **Host IO & queues:** Keep Room/SwiftData/SQLite/Postgres in the host, keep BullMQ (`maxmemory-policy=noeviction`, idempotent job execution), and keep process-scoped APNs/FCM clients.
 
 ---
