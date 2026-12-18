@@ -30,6 +30,9 @@ pub(crate) struct IdlArgs {
     /// Pass `--offline` to Cargo when extracting the catalog
     #[arg(long)]
     pub offline: bool,
+    /// Disable the persistent IDL runner cache and compile in a fresh temp directory
+    #[arg(long = "no-cache")]
+    pub no_cache: bool,
 }
 
 #[derive(Deserialize)]
@@ -61,11 +64,14 @@ impl Drop for TempDirGuard {
 }
 
 pub(crate) fn run_idl_args(args: IdlArgs) -> Result<i32, String> {
-    let raw = extract_idl_from_crate(
+    let raw = extract_idl_from_crate_opts(
         &args.dir,
         args.crate_name.as_deref(),
         &args.features,
         args.offline,
+        None,
+        true,
+        args.no_cache,
     )?;
     write_idl_output(&raw, args.out.as_deref())?;
     Ok(0)
@@ -181,13 +187,50 @@ fn resolve_pkg_meta(
     Ok((pkg_dir, pkg.replace('-', "_"), target_dir, dir.to_path_buf()))
 }
 
+fn runner_cache_key(pkg: &str, canon_pkg_dir: &str, clean_features: &[String]) -> String {
+    const FNV_OFFSET: u64 = 0xcbf29ce484222325;
+    const FNV_PRIME: u64 = 0x100000001b3;
+
+    let mut hash = FNV_OFFSET;
+    let mut feed = |bytes: &[u8]| {
+        for &b in bytes {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(FNV_PRIME);
+        }
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(FNV_PRIME);
+    };
+
+    feed(env!("CARGO_PKG_VERSION").as_bytes());
+    feed(pkg.as_bytes());
+    feed(canon_pkg_dir.as_bytes());
+
+    let mut sorted_feats: Vec<&str> = clean_features.iter().map(String::as_str).collect();
+    sorted_feats.sort_unstable();
+    sorted_feats.dedup();
+    for feat in sorted_feats {
+        feed(feat.as_bytes());
+    }
+
+    format!("{hash:016x}")
+}
+
+fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Ok(existing) = fs::read(path) {
+        if existing == bytes {
+            return Ok(());
+        }
+    }
+    fs::write(path, bytes).map_err(|e| format!("failed to write {}: {e}", path.display()))
+}
+
 pub(crate) fn extract_idl_from_crate(
     dir: &Path,
     crate_override: Option<&str>,
     features: &[String],
     offline_flag: bool,
 ) -> Result<String, String> {
-    extract_idl_from_crate_with_target(dir, crate_override, features, offline_flag, None)
+    extract_idl_from_crate_opts(dir, crate_override, features, offline_flag, None, true, false)
 }
 
 pub(crate) fn extract_idl_from_crate_with_target(
@@ -197,6 +240,26 @@ pub(crate) fn extract_idl_from_crate_with_target(
     offline_flag: bool,
     shared_target_dir: Option<&Path>,
 ) -> Result<String, String> {
+    extract_idl_from_crate_opts(
+        dir,
+        crate_override,
+        features,
+        offline_flag,
+        shared_target_dir,
+        false,
+        false,
+    )
+}
+
+pub(crate) fn extract_idl_from_crate_opts(
+    dir: &Path,
+    crate_override: Option<&str>,
+    features: &[String],
+    offline_flag: bool,
+    shared_target_dir: Option<&Path>,
+    cacheable: bool,
+    no_cache_flag: bool,
+) -> Result<String, String> {
     let offline = offline_flag || env_is_truthy("CARGO_NET_OFFLINE");
     let pkg = resolve_contract_pkg(dir, crate_override)?;
     let (pkg_dir, lib_ident, base_target_dir, workspace_root) =
@@ -204,27 +267,54 @@ pub(crate) fn extract_idl_from_crate_with_target(
     let canon_pkg_dir = fs::canonicalize(&pkg_dir).unwrap_or(pkg_dir);
     let path_str = normalize_cargo_path(&canon_pkg_dir);
 
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let seq = NEXT_RUNNER_ID.fetch_add(1, Ordering::Relaxed);
-    let runner_dir = env::temp_dir().join(format!(
-        "pactum-idl-{}-{}-{}",
-        std::process::id(),
-        nanos,
-        seq
-    ));
-    fs::create_dir_all(runner_dir.join("src"))
-        .map_err(|e| format!("failed to create {}: {e}", runner_dir.display()))?;
-    let _guard = TempDirGuard(runner_dir.clone());
-
     let clean_features: Vec<String> = features
         .iter()
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .map(ToString::to_string)
         .collect();
+
+    let runner_target_dir = shared_target_dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| base_target_dir.join("pactum-idl-runner"));
+    let use_cache = cacheable && !no_cache_flag && !env_is_truthy("PACTUM_IDL_NO_CACHE");
+
+    let (_temp_guard, _lock_guard, runner_dir) = if use_cache {
+        let key = runner_cache_key(&pkg, &path_str, &clean_features);
+        let runners_root = runner_target_dir.join("runners");
+        fs::create_dir_all(&runners_root)
+            .map_err(|e| format!("failed to create {}: {e}", runners_root.display()))?;
+        let lock_path = runners_root.join(format!("{key}.lock"));
+        let lock_file = fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&lock_path)
+            .map_err(|e| format!("failed to open {}: {e}", lock_path.display()))?;
+        lock_file
+            .lock()
+            .map_err(|e| format!("failed to lock {}: {e}", lock_path.display()))?;
+        let dir = runners_root.join(&key);
+        fs::create_dir_all(dir.join("src"))
+            .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
+        (None, Some(lock_file), dir)
+    } else {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let seq = NEXT_RUNNER_ID.fetch_add(1, Ordering::Relaxed);
+        let dir = env::temp_dir().join(format!(
+            "pactum-idl-{}-{}-{}",
+            std::process::id(),
+            nanos,
+            seq
+        ));
+        fs::create_dir_all(dir.join("src"))
+            .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
+        (Some(TempDirGuard(dir.clone())), None, dir)
+    };
 
     let mut dep_tbl = toml_edit::InlineTable::new();
     dep_tbl.insert("path", toml_edit::Value::from(path_str.as_str()));
@@ -247,15 +337,18 @@ pub(crate) fn extract_idl_from_crate_with_target(
     deps_tbl[pkg.as_str()] = toml_edit::value(dep_tbl);
     doc["dependencies"] = toml_edit::Item::Table(deps_tbl);
 
-    fs::write(runner_dir.join("Cargo.toml"), doc.to_string())
-        .map_err(|e| format!("failed to write runner Cargo.toml: {e}"))?;
+    write_if_changed(&runner_dir.join("Cargo.toml"), doc.to_string().as_bytes())?;
 
     let ws_lock = workspace_root.join("Cargo.lock");
     let local_lock = dir.join("Cargo.lock");
     if ws_lock.exists() {
-        let _ = fs::copy(&ws_lock, runner_dir.join("Cargo.lock"));
+        if let Ok(lock_bytes) = fs::read(&ws_lock) {
+            let _ = write_if_changed(&runner_dir.join("Cargo.lock"), &lock_bytes);
+        }
     } else if local_lock.exists() {
-        let _ = fs::copy(&local_lock, runner_dir.join("Cargo.lock"));
+        if let Ok(lock_bytes) = fs::read(&local_lock) {
+            let _ = write_if_changed(&runner_dir.join("Cargo.lock"), &lock_bytes);
+        }
     }
 
     let main_rs = format!(
@@ -264,12 +357,8 @@ pub(crate) fn extract_idl_from_crate_with_target(
              print!(\"{{json}}\");\n\
          }}\n"
     );
-    fs::write(runner_dir.join("src/main.rs"), main_rs)
-        .map_err(|e| format!("failed to write runner src/main.rs: {e}"))?;
+    write_if_changed(&runner_dir.join("src/main.rs"), main_rs.as_bytes())?;
 
-    let runner_target_dir = shared_target_dir
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| base_target_dir.join("pactum-idl-runner"));
     let mut cmd = Command::new("cargo");
     cmd.args(["run", "--quiet", "--manifest-path"])
         .arg(runner_dir.join("Cargo.toml"))
@@ -315,6 +404,86 @@ mod tests {
         let raw_sub = extract_idl_from_crate(&subdir, Some("todos-contract"), &[], true).unwrap();
         let catalog_sub: ContractCatalog = serde_json::from_str(&raw_sub).unwrap();
         assert_eq!(catalog_sub.name, "todos");
+    }
+
+    #[test]
+    fn runner_cache_key_is_deterministic_and_sensitive_to_inputs() {
+        let k1 = runner_cache_key("todos-contract", "/repo/todos", &["server".into(), "client".into()]);
+        let k2 = runner_cache_key("todos-contract", "/repo/todos", &["client".into(), "server".into(), "server".into()]);
+        let k3 = runner_cache_key("todos-contract", "/repo/todos", &["server".into()]);
+        let k4 = runner_cache_key("other-contract", "/repo/todos", &["server".into(), "client".into()]);
+        let k5 = runner_cache_key("todos-contract", "/repo/other", &["server".into(), "client".into()]);
+        assert_eq!(k1.len(), 16);
+        assert_eq!(k1, k2);
+        assert_ne!(k1, k3);
+        assert_ne!(k1, k4);
+        assert_ne!(k1, k5);
+    }
+
+    #[test]
+    fn write_if_changed_preserves_mtime_when_content_matches() {
+        let dir = env::temp_dir().join(format!("pactum-wic-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sample.txt");
+
+        write_if_changed(&file, b"hello").unwrap();
+        let m1 = fs::metadata(&file).unwrap().modified().unwrap();
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write_if_changed(&file, b"hello").unwrap();
+        let m2 = fs::metadata(&file).unwrap().modified().unwrap();
+        assert_eq!(m1, m2, "unchanged content should not rewrite file");
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write_if_changed(&file, b"world").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"world");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cached_idl_runner_reuses_files_across_repeated_runs() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let (pkg_dir, _, base_target_dir, _) =
+            resolve_pkg_meta(repo_root, "todos-contract", true).unwrap();
+        let canon_pkg_dir = fs::canonicalize(&pkg_dir).unwrap_or(pkg_dir);
+        let path_str = normalize_cargo_path(&canon_pkg_dir);
+        let key = runner_cache_key("todos-contract", &path_str, &[]);
+        let cached_dir = base_target_dir
+            .join("pactum-idl-runner")
+            .join("runners")
+            .join(&key);
+
+        let first = extract_idl_from_crate(repo_root, Some("todos-contract"), &[], true).unwrap();
+        assert!(cached_dir.join("Cargo.toml").is_file());
+        assert!(cached_dir.join("src/main.rs").is_file());
+        let toml_m1 = fs::metadata(cached_dir.join("Cargo.toml"))
+            .unwrap()
+            .modified()
+            .unwrap();
+        let main_m1 = fs::metadata(cached_dir.join("src/main.rs"))
+            .unwrap()
+            .modified()
+            .unwrap();
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let second = extract_idl_from_crate(repo_root, Some("todos-contract"), &[], true).unwrap();
+        assert_eq!(first, second);
+        let toml_m2 = fs::metadata(cached_dir.join("Cargo.toml"))
+            .unwrap()
+            .modified()
+            .unwrap();
+        let main_m2 = fs::metadata(cached_dir.join("src/main.rs"))
+            .unwrap()
+            .modified()
+            .unwrap();
+        assert_eq!(toml_m1, toml_m2);
+        assert_eq!(main_m1, main_m2);
     }
 
     #[test]

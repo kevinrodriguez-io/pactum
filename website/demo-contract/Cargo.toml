@@ -1,0 +1,27 @@
+[workspace]
+
+[package]
+name = "pactum-playground-demo"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pactum = { path = "../../crates/pactum" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.wasm]
+inherits = "release"
+panic = "abort"
+strip = true

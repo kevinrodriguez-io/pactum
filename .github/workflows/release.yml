@@ -21,6 +21,9 @@ jobs:
   release:
     name: Verify & create GitHub Release
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,3 +108,92 @@ jobs:
           else
             gh release create "$TAG" --title "$TAG" "${PRERELEASE_FLAG[@]}" --generate-notes
           fi
+
+  build-binaries:
+    name: Build prebuilt CLI (${{ matrix.target }})
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            ext: ""
+            archive: tar.gz
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            ext: ""
+            archive: tar.gz
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            ext: ""
+            archive: tar.gz
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            ext: ""
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            ext: ".exe"
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build cargo-pactum & pactum (${{ matrix.target }})
+        run: cargo build --locked --release -p cargo-pactum --target ${{ matrix.target }}
+
+      - name: Package & checksum (Unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          STAGE="dist/${TARGET}"
+          mkdir -p "$STAGE"
+          cp "target/${TARGET}/release/cargo-pactum" "$STAGE/cargo-pactum"
+          cp "target/${TARGET}/release/pactum" "$STAGE/pactum"
+          ASSET="cargo-pactum-${TAG}-${TARGET}.tar.gz"
+          tar -czf "dist/${ASSET}" -C "$STAGE" cargo-pactum pactum
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist && sha256sum "${ASSET}" > "${ASSET}.sha256")
+          else
+            (cd dist && shasum -a 256 "${ASSET}" > "${ASSET}.sha256")
+          fi
+
+      - name: Package & checksum (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          $stage = "dist\$env:TARGET"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target\$env:TARGET\release\cargo-pactum.exe" "$stage\cargo-pactum.exe"
+          Copy-Item "target\$env:TARGET\release\pactum.exe" "$stage\pactum.exe"
+          $asset = "cargo-pactum-$env:TAG-$env:TARGET.zip"
+          Compress-Archive -Path "$stage\cargo-pactum.exe","$stage\pactum.exe" -DestinationPath "dist\$asset" -Force
+          $hash = (Get-FileHash "dist\$asset" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $asset" | Out-File -FilePath "dist\$asset.sha256" -Encoding ascii
+
+      - name: Upload release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          ASSET="cargo-pactum-${TAG}-${TARGET}.${ARCHIVE}"
+          gh release upload "$TAG" "dist/${ASSET}" "dist/${ASSET}.sha256" --clobber

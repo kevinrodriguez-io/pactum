@@ -70,11 +70,6 @@ pub(crate) fn run_init_args(args: InitArgs) -> Result<i32, String> {
     }
     if slug.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
         return Err(format!(
-            "project name `{slug}` must start with an ASCII letter"
-        ));
-    }
-    if slug.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
-        return Err(format!(
             "project name `{slug}` must start with an ASCII letter (Cargo/Rust crate names cannot start with a digit)"
         ));
     }
@@ -836,5 +831,20 @@ mod tests {
         .unwrap_err();
         assert!(bad_slug_err.contains("alphanumeric"), "got: {bad_slug_err}");
         assert!(!dir.exists(), "should not create directory on invalid slug");
+
+        let digit_slug_err = run_init_args(InitArgs {
+            dir: dir.clone(),
+            name: Some("123app".into()),
+            with_logic: false,
+            targets: vec![],
+            no_skill: true,
+            claude: false,
+        })
+        .unwrap_err();
+        assert!(
+            digit_slug_err.contains("Cargo/Rust crate names cannot start with a digit"),
+            "got: {digit_slug_err}"
+        );
+        assert!(!dir.exists(), "should not create directory on digit-leading slug");
     }
 }

@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme = "../../README.md"
-description = "CLI for pactum contracts: init, add, bindgen, skill, check, diff, schema, and openapi"
+description = "CLI for pactum contracts: init, add, bindgen, skill, check, doctor, dev, idl, diff, schema, ts, and openapi"
 keywords = ["contract", "cli", "openapi", "uniffi", "schema"]
 categories = ["command-line-utilities", "development-tools::cargo-plugins"]
 
@@ -39,3 +39,11 @@ uniffi = { workspace = true, optional = true }
 
 [lints]
 workspace = true
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/cargo-pactum-v{ version }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

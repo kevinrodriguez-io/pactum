@@ -1,0 +1,212 @@
+name: "Pactum Contract Check & Diff"
+description: "Enforce zero-IO pactum contract boundaries (`cargo pactum check`) and report breaking/non-breaking contract changes (`cargo pactum diff --against`) on pull requests."
+
+inputs:
+  base-ref:
+    description: "Git ref to diff against (defaults to PR base branch or main)"
+    required: false
+    default: ""
+  dir:
+    description: "Workspace or crate directory"
+    required: false
+    default: "."
+  crate:
+    description: "Contract crate package name (optional if unique in workspace)"
+    required: false
+    default: ""
+  features:
+    description: "Comma-separated Cargo features for diff extraction"
+    required: false
+    default: ""
+  refine:
+    description: "Comma-separated type names allowed for nominal refinement in diff"
+    required: false
+    default: ""
+  run-diff:
+    description: "Whether to run `cargo pactum diff --against`"
+    required: false
+    default: "true"
+  comment-pr:
+    description: "Whether to post/update a summary comment on pull requests"
+    required: false
+    default: "true"
+  version:
+    description: "cargo-pactum version tag (e.g. v0.7.0) or 'latest'"
+    required: false
+    default: "latest"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install cargo-pactum
+      shell: bash
+      env:
+        PACTUM_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if command -v cargo-pactum >/dev/null 2>&1; then
+          echo "Using existing $(cargo-pactum --version)"
+          exit 0
+        fi
+
+        OS="$(uname -s)"
+        ARCH="$(uname -m)"
+        TARGET=""
+        EXT="tar.gz"
+        case "${OS}:${ARCH}" in
+          Linux:x86_64)   TARGET="x86_64-unknown-linux-gnu" ;;
+          Linux:aarch64)  TARGET="aarch64-unknown-linux-gnu" ;;
+          Darwin:arm64)   TARGET="aarch64-apple-darwin" ;;
+          Darwin:x86_64)  TARGET="x86_64-apple-darwin" ;;
+        esac
+
+        INSTALLED=0
+        if [ -n "$TARGET" ]; then
+          TAG="$PACTUM_VERSION"
+          if [ "$TAG" = "latest" ]; then
+            TAG="$(curl -fsSL https://api.github.com/repos/kevinrodriguez-io/pactum/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 || true)"
+          fi
+          if [ -n "$TAG" ]; then
+            URL="https://github.com/kevinrodriguez-io/pactum/releases/download/${TAG}/cargo-pactum-${TAG}-${TARGET}.${EXT}"
+            TMP_DIR="$(mktemp -d)"
+            if curl -fsSL "$URL" -o "${TMP_DIR}/pactum.${EXT}"; then
+              tar -xzf "${TMP_DIR}/pactum.${EXT}" -C "${TMP_DIR}"
+              INSTALL_DIR="${HOME}/.cargo/bin"
+              mkdir -p "$INSTALL_DIR"
+              install -m 0755 "${TMP_DIR}/cargo-pactum" "${INSTALL_DIR}/cargo-pactum"
+              install -m 0755 "${TMP_DIR}/pactum" "${INSTALL_DIR}/pactum"
+              echo "${INSTALL_DIR}" >> "$GITHUB_PATH"
+              INSTALLED=1
+              echo "Installed prebuilt cargo-pactum ${TAG} (${TARGET})"
+            fi
+            rm -rf "$TMP_DIR"
+          fi
+        fi
+
+        if [ "$INSTALLED" -eq 0 ]; then
+          echo "Prebuilt binary unavailable; falling back to cargo install cargo-pactum --locked"
+          if [ "$PACTUM_VERSION" = "latest" ]; then
+            cargo install cargo-pactum --locked
+          else
+            cargo install cargo-pactum --version "${PACTUM_VERSION#v}" --locked
+          fi
+        fi
+
+    - name: Run pactum check and diff
+      id: pactum
+      shell: bash
+      env:
+        INPUT_DIR: ${{ inputs.dir }}
+        INPUT_CRATE: ${{ inputs.crate }}
+        INPUT_FEATURES: ${{ inputs.features }}
+        INPUT_REFINE: ${{ inputs.refine }}
+        INPUT_RUN_DIFF: ${{ inputs.run-diff }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+        PR_BASE_REF: ${{ github.base_ref }}
+      run: |
+        set +e
+        CHECK_OUT="$(cargo pactum check --dir "$INPUT_DIR" 2>&1)"
+        CHECK_STATUS=$?
+        echo "$CHECK_OUT"
+
+        DIFF_STATUS=0
+        DIFF_OUT=""
+        BASE_REF="${INPUT_BASE_REF:-${PR_BASE_REF:-main}}"
+        if [ "$INPUT_RUN_DIFF" = "true" ]; then
+          git fetch --no-tags --depth=1 origin "$BASE_REF" >/dev/null 2>&1 || true
+          DIFF_ARGS=(pactum diff --against "origin/${BASE_REF}" --dir "$INPUT_DIR")
+          if [ -n "$INPUT_CRATE" ]; then
+            DIFF_ARGS+=(--crate "$INPUT_CRATE")
+          fi
+          if [ -n "$INPUT_FEATURES" ]; then
+            DIFF_ARGS+=(--features "$INPUT_FEATURES")
+          fi
+          if [ -n "$INPUT_REFINE" ]; then
+            DIFF_ARGS+=(--refine "$INPUT_REFINE")
+          fi
+          DIFF_OUT="$(cargo "${DIFF_ARGS[@]}" 2>&1)"
+          DIFF_STATUS=$?
+          echo "$DIFF_OUT"
+        fi
+
+        {
+          echo "check_status=${CHECK_STATUS}"
+          echo "diff_status=${DIFF_STATUS}"
+          echo "base_ref=${BASE_REF}"
+          echo "check_out<<EOF_PACTUM_CHECK"
+          echo "$CHECK_OUT"
+          echo "EOF_PACTUM_CHECK"
+          echo "diff_out<<EOF_PACTUM_DIFF"
+          echo "$DIFF_OUT"
+          echo "EOF_PACTUM_DIFF"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Upsert PR summary comment
+      if: inputs.comment-pr == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        CHECK_STATUS: ${{ steps.pactum.outputs.check_status }}
+        DIFF_STATUS: ${{ steps.pactum.outputs.diff_status }}
+        BASE_REF: ${{ steps.pactum.outputs.base_ref }}
+        CHECK_OUT: ${{ steps.pactum.outputs.check_out }}
+        DIFF_OUT: ${{ steps.pactum.outputs.diff_out }}
+        RUN_DIFF: ${{ inputs.run-diff }}
+      run: |
+        set -euo pipefail
+        MARKER="<!-- pactum-contract-check -->"
+        CHECK_ICON=$([ "$CHECK_STATUS" -eq 0 ] && echo "✅" || echo "❌")
+        DIFF_ICON=$([ "$DIFF_STATUS" -eq 0 ] && echo "✅" || echo "❌")
+
+        BODY_FILE="$(mktemp)"
+        {
+          echo "$MARKER"
+          echo "### Pactum Contract Check"
+          echo ""
+          echo "| Check | Status |"
+          echo "|---|---|"
+          echo "| Zero-IO boundary (\`cargo pactum check\`) | ${CHECK_ICON} |"
+          if [ "$RUN_DIFF" = "true" ]; then
+            echo "| Contract diff vs \`origin/${BASE_REF}\` | ${DIFF_ICON} |"
+          fi
+          echo ""
+          echo "<details><summary><code>cargo pactum check</code> output</summary>"
+          echo ""
+          echo '```text'
+          echo "$CHECK_OUT"
+          echo '```'
+          echo "</details>"
+          if [ "$RUN_DIFF" = "true" ]; then
+            echo ""
+            echo "<details open><summary><code>cargo pactum diff --against origin/${BASE_REF}</code></summary>"
+            echo ""
+            echo '```text'
+            echo "$DIFF_OUT"
+            echo '```'
+            echo "</details>"
+          fi
+        } > "$BODY_FILE"
+
+        EXISTING_ID="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)"
+        if [ -n "$EXISTING_ID" ]; then
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${EXISTING_ID}" -F "body=@${BODY_FILE}" >/dev/null
+        else
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -F "body=@${BODY_FILE}" >/dev/null
+        fi
+        rm -f "$BODY_FILE"
+
+    - name: Enforce exit status
+      shell: bash
+      env:
+        CHECK_STATUS: ${{ steps.pactum.outputs.check_status }}
+        DIFF_STATUS: ${{ steps.pactum.outputs.diff_status }}
+      run: |
+        if [ "$CHECK_STATUS" -ne 0 ]; then
+          echo "::error::cargo pactum check failed"
+          exit "$CHECK_STATUS"
+        fi
+        if [ "$DIFF_STATUS" -ne 0 ]; then
+          echo "::error::breaking contract changes detected by cargo pactum diff"
+          exit "$DIFF_STATUS"
+        fi

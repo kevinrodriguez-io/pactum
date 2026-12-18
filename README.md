@@ -83,6 +83,8 @@ cargo pactum skill --global   # writes `~/.agents/skills/pactum/`
 Install the CLI once (exposes both `cargo pactum <cmd>` and standalone `pactum <cmd>`):
 
 ```bash
+cargo binstall cargo-pactum   # prebuilt binary (fast)
+# or compile from source:
 cargo install cargo-pactum
 ```
 
@@ -619,8 +621,14 @@ cargo pactum skill [--dir <path>] [--global] [--claude]
 # dep trees for banned IO crates (with `[check]` overrides in `pactum.toml`), and AST-check .rs files
 cargo pactum check [--dir <path>] [--skill <dir>] [-p <crate>]
 
-# Extract ContractCatalog IDL JSON directly from a contract crate
-cargo pactum idl [-p <crate>] [--features <csv>] [--out contract.idl.json]
+# Diagnose Rust MSRV, target toolchains, UniFFI alignment, and pactum.toml health
+cargo pactum doctor [--dir <path>] [--config <pactum.toml>] [--json]
+
+# Watch contract/logic crates and incrementally re-run check, [[artifact]] outputs, and [[target]] bindgens
+cargo pactum dev [--artifacts-only] [--only <csv>] [--no-check] [--once]
+
+# Extract ContractCatalog IDL JSON directly from a contract crate (cached runner; pass `--no-cache` to bypass)
+cargo pactum idl [-p <crate>] [--features <csv>] [--out contract.idl.json] [--no-cache]
 
 # Detect breaking vs non-breaking changes (file-to-file or against a git branch/tag/commit; exits 1 on breaking)
 cargo pactum diff [--refine <type>]... <old.idl.json> <new.idl.json>

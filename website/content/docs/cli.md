@@ -12,7 +12,7 @@ keywords:
   - cargo pactum openapi idl schema
 ---
 
-Install once via `cargo install cargo-pactum`. This installs both `cargo pactum <cmd>` and standalone `pactum <cmd>` with `--help` and `-V` on every subcommand.
+Install once via `cargo binstall cargo-pactum` (prebuilt binaries) or `cargo install cargo-pactum` (from source). This installs both `cargo pactum <cmd>` and standalone `pactum <cmd>` with `--help` and `-V` on every subcommand.
 
 ## Commands
 
@@ -53,13 +53,29 @@ cargo pactum check [--dir <path>] [--skill <dir>] [-p <crate>]...
 
 Expands globbed workspace members (honoring `exclude` and optional `pactum.toml` `[check]` overrides), inspects default and non-NAPI feature dependency trees for banned IO/DB/runtime crates, runs `syn` AST checks on `.rs` sources (catching aliased `std::{fs,net,process,env}`, `std::os::*`, `include*!` embeds, `build.rs`, `[lib] path`, `trait Controller`, `fn dispatch`, `fn/mod ws_channel`), and validates `.agents/skills/pactum/` frontmatter.
 
+### `doctor`: Diagnose toolchain & workspace health
+
+```bash
+cargo pactum doctor [--dir <path>] [--config <pactum.toml>] [--json]
+```
+
+Checks Rust MSRV (`>= 1.90.0`), `pactum.toml` validity, discovered `*-contract` / `*-logic` crates, `Cargo.lock` `uniffi` version alignment, target-specific tools (`wasm32-unknown-unknown`, `wasm-opt`, `npx`, `@ubjs/*` versions, `uniffi-bindgen-go`, `uniffi-bindgen-cs`, Node.js `>= 18`), and `.agents/skills/pactum/` spec hygiene.
+
+### `dev`: Watch contract crates & sync artifacts/bindings
+
+```bash
+cargo pactum dev [--dir <path>] [--config <pactum.toml>] [--artifacts-only] [--only <csv>] [--no-check] [--poll-ms 300] [--once]
+```
+
+Watches `src/**/*.rs`, `Cargo.toml`, and `pactum.toml` for changes, then runs `cargo pactum check`, regenerates configured `[[artifact]]` outputs, and (unless `--artifacts-only`) runs `cargo pactum bindgen --all`.
+
 ### `idl`: Extract `ContractCatalog` IDL JSON
 
 ```bash
-cargo pactum idl [-p <crate>] [--features <csv>] [--out contract.idl.json]
+cargo pactum idl [-p <crate>] [--features <csv>] [--out contract.idl.json] [--no-cache]
 ```
 
-Extracts the full `ContractCatalog` JSON directly from a contract crate without requiring a custom binary.
+Extracts the full `ContractCatalog` JSON directly from a contract crate using a deterministic cached runner under `target/pactum-idl-runner/runners/` (pass `--no-cache` or `PACTUM_IDL_NO_CACHE=1` to bypass).
 
 ### `diff`: Detect breaking vs non-breaking changes
 
@@ -109,9 +125,26 @@ lang = "wasm"
 dir = "examples/todos/frontend-react"
 release = true
 
+[[artifact]]
+kind = "typescript-client" # idl | json-schema | openapi | agent-tools | typescript | typescript-client
+crate = "contacts-contract"
+out = "frontend/src/api.generated.ts"
+types-import = "./types"
+
 [check]
 # Optional overrides
 crates = ["todos-contract", "kanban-logic"]
 extra_banned_io_crates = ["surf"]
 allow_io_crates = []
+```
+
+## GitHub Action (PR Contract Governance)
+
+Run `cargo pactum check` and `cargo pactum diff --against` on pull requests with automatic PR summary comments using `.github/actions/pactum-check`:
+
+```yaml
+- uses: kevinrodriguez-io/pactum/.github/actions/pactum-check@main
+  with:
+    base-ref: main
+    crate: contacts-contract
 ```
