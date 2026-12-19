@@ -46,7 +46,7 @@ pactum::contract! {
 
 ## Rust (Axum + `pactum-axum`)
 
-Add the opt-in `pactum-axum` crate to your Axum host (never to `*-contract` or `*-logic` crates) for compile-time typed routes (`ops::*`), automatic JSON/MessagePack content negotiation, validated extractors (`OpInput`, `Pactum`, `PactumScoped`, `PactumAsync`, `PactumPath`, `PactumQuery`, `PactumHeaders`), and automatic `400`/`413`/`422`/`503` `PactumError` responses:
+Add the opt-in `pactum-axum` crate to your Axum host (never to `*-contract` or `*-logic` crates) for compile-time typed routes (`ops::*`), strict `Content-Type` enforcement (`415` on `text/plain`/missing), RFC 9110 JSON/MessagePack content negotiation, validated extractors (`OpInput`, `OpInputScoped`, `OpInputAsync`, `Pactum`, `PactumScoped`, `PactumAsync`, `PactumPath`, `PactumQuery`, `PactumHeaders`), per-route response frame limits (`pactum_route_with_max_frame_bytes`), and automatic `400`/`413`/`415`/`422`/`503` `PactumError` responses:
 
 ```rust
 use axum::{extract::State, Router};

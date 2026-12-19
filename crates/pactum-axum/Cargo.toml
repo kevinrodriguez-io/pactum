@@ -19,7 +19,7 @@ msgpack = ["pactum-core/msgpack"]
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["json", "matched-path", "original-uri", "query"] }
 pactum-annotations = { workspace = true }
-pactum-core = { workspace = true, features = ["json", "msgpack"] }
+pactum-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

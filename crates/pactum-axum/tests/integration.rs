@@ -369,3 +369,453 @@ async fn error_status_mapping_covers_400_413_422_and_503() {
         .unwrap();
     assert_eq!(res_503.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
+
+// --- Post-merge review regression tests ---
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+pub struct Health {
+    pub ok: bool,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgPostParams {
+    #[norm(trim, lowercase)]
+    #[check(slug)]
+    pub org_id: String,
+    #[check(number(min = 1))]
+    pub post_id: i64,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(rename_all = "camelCase")]
+pub struct RepeatedQuery {
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub ids: Option<Vec<i64>>,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+pub struct MultiHeaders {
+    #[serde(rename = "X-Tag", default)]
+    pub tags: Vec<String>,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
+pub struct FloatHeader {
+    #[serde(rename = "X-Ratio")]
+    pub ratio: f64,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+pub struct FlattenedHeaders {
+    #[serde(flatten)]
+    pub inner: InnerFlatHeader,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+pub struct InnerFlatHeader {
+    #[serde(rename = "x-trace-id")]
+    pub trace_id: String,
+}
+
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(rename_all = "camelCase")]
+pub struct EchoSummary {
+    pub org_id: String,
+    pub post_id: i64,
+    pub tags: Vec<String>,
+    pub ids: Vec<i64>,
+    pub header_tags: Vec<String>,
+}
+
+// Submodule referencing `super::Health` and an op whose PascalCase name equals the model name (`Health`).
+mod shadow_and_scope {
+    use pactum::contract;
+
+    contract! {
+        name: "shadow_demo",
+        operations: [
+            health() -> super::Health @ GET "/health" = 200,
+            org_post() -> super::EchoSummary
+                @ GET "/orgs/{org_id}/posts/{post_id}" = 200
+                params super::OrgPostParams
+                query super::RepeatedQuery
+                headers super::MultiHeaders,
+        ],
+        models: [super::Health, super::OrgPostParams, super::RepeatedQuery, super::MultiHeaders, super::EchoSummary],
+    }
+}
+
+#[tokio::test]
+async fn ops_module_does_not_shadow_models_and_works_in_submodules_and_fn_scopes() {
+    // Also prove contract! works inside a function scope (same scope as rustdoc doctests).
+    #[export]
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+    pub struct LocalPing {
+        pub pong: bool,
+    }
+    contract! {
+        name: "local_fn_demo",
+        operations: [
+            local_ping() -> LocalPing @ GET "/ping" = 200,
+        ],
+        models: [LocalPing],
+    }
+
+    let app = Router::new()
+        .pactum_route::<shadow_and_scope::ops::Health, _, _>(|| async {
+            Ok::<Health, PactumError>(Health { ok: true })
+        })
+        .pactum_route::<ops::LocalPing, _, _>(|| async {
+            Ok::<LocalPing, PactumError>(LocalPing { pong: true })
+        });
+
+    let res = app
+        .clone()
+        .oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let h: Health = serde_json::from_slice(&to_bytes(res.into_body(), 1024).await.unwrap()).unwrap();
+    assert!(h.ok);
+
+    let res_ping = app
+        .oneshot(Request::builder().uri("/ping").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res_ping.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn strict_content_type_rejects_text_plain_xml_and_missing_with_415() {
+    let app = Router::new().pactum_route::<ops::CreateAccount, _, _>(create_account_handler);
+
+    for bad_ct in [None, Some("text/plain"), Some("application/xml")] {
+        let mut builder = Request::builder()
+            .method("POST")
+            .uri("/api/accounts/my-team?limit=5")
+            .header("X-Api-Key", "secret-key");
+        if let Some(ct) = bad_ct {
+            builder = builder.header(CONTENT_TYPE, ct);
+        }
+        let req = builder
+            .body(Body::from(
+                r#"{"email":"alice@example.com","displayName":"Alice"}"#,
+            ))
+            .unwrap();
+        let res = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        let body: serde_json::Value =
+            serde_json::from_slice(&to_bytes(res.into_body(), 4096).await.unwrap()).unwrap();
+        assert_eq!(body["code"], "UNSUPPORTED_MEDIA_TYPE");
+    }
+}
+
+#[tokio::test]
+async fn repeated_query_camelcase_path_and_multi_value_headers_work_end_to_end() {
+    let app = Router::new().pactum_route::<shadow_and_scope::ops::OrgPost, _, _>(
+        |input: OpInput<shadow_and_scope::ops::OrgPost>| async move {
+            Ok::<EchoSummary, PactumError>(EchoSummary {
+                org_id: input.params.org_id,
+                post_id: input.params.post_id,
+                tags: input.query.tags,
+                ids: input.query.ids.unwrap_or_default(),
+                header_tags: input.headers.tags,
+            })
+        },
+    );
+
+    let req = Request::builder()
+        .method("GET")
+        .uri("/orgs/Acme-Corp/posts/42?tags=rust&tags=axum&ids=1&ids=2")
+        .header("X-Tag", "alpha")
+        .header("X-Tag", "beta")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let out: EchoSummary =
+        serde_json::from_slice(&to_bytes(res.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(out.org_id, "acme-corp");
+    assert_eq!(out.post_id, 42);
+    assert_eq!(out.tags, vec!["rust", "axum"]);
+    assert_eq!(out.ids, vec![1, 2]);
+    assert_eq!(out.header_tags, vec!["alpha", "beta"]);
+}
+
+#[tokio::test]
+async fn missing_path_params_maps_to_500_and_headers_edge_cases_are_safe() {
+    use axum::extract::FromRequestParts;
+    use axum::http::HeaderValue;
+    use axum::routing::get;
+    use pactum_axum::{PactumHeaders, PactumPath};
+
+    // Calling PactumPath without router UrlParams triggers RawPathParamsRejection::MissingPathParams -> 500.
+    let (mut parts, _body) = Request::builder()
+        .uri("/no-params")
+        .body(Body::empty())
+        .unwrap()
+        .into_parts();
+    let err = PactumPath::<AccountParams>::from_request_parts(&mut parts, &())
+        .await
+        .unwrap_err();
+    assert_eq!(err.status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    let app = Router::new()
+        .route(
+            "/flat-headers",
+            get(|PactumHeaders(h): PactumHeaders<FlattenedHeaders>| async move {
+                h.inner.trace_id
+            }),
+        )
+        .route(
+            "/float-header",
+            get(|PactumHeaders(h): PactumHeaders<FloatHeader>| async move {
+                format!("{}", h.ratio)
+            }),
+        );
+
+    // Unrelated non-ASCII header must not abort #[serde(flatten)] header extraction.
+    let res_flat = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/flat-headers")
+                .header("x-trace-id", "trace-123")
+                .header("x-binary-unrelated", HeaderValue::from_bytes(&[0x80, 0xff]).unwrap())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_flat.status(), StatusCode::OK);
+    assert_eq!(
+        to_bytes(res_flat.into_body(), 1024).await.unwrap().as_ref(),
+        b"trace-123"
+    );
+
+    // Non-finite floats in headers must be rejected with 400.
+    for bad_float in ["NaN", "inf", "-inf"] {
+        let res_nan = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/float-header")
+                    .header("X-Ratio", bad_float)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res_nan.status(), StatusCode::BAD_REQUEST);
+    }
+}
+
+#[tokio::test]
+async fn op_input_scoped_and_async_enforce_server_and_resolver_rules() {
+    use pactum_axum::{OpInputAsync, OpInputScoped};
+
+    let scoped_app = Router::new().pactum_route::<ops::CreateAccount, _, _>(
+        |input: OpInputScoped<Server, ops::CreateAccount>| async move {
+            Ok::<AccountView, PactumError>(AccountView {
+                slug: input.params.slug,
+                email: input.body.email,
+                limit: input.query.limit,
+                key_len: input.headers.api_key.len(),
+            })
+        },
+    );
+
+    // "Al" passes shared min=2, fails server(string(min=3)).
+    let res_scoped = scoped_app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/accounts/my-team?limit=5")
+                .header(CONTENT_TYPE, CONTENT_TYPE_JSON)
+                .header("X-Api-Key", "secret-key")
+                .body(Body::from(
+                    r#"{"email":"alice@example.com","displayName":"Al"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_scoped.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let async_app = Router::new()
+        .pactum_route::<ops::CreateAccount, _, _>(
+            |input: OpInputAsync<TestStore, Server, ops::CreateAccount>| async move {
+                Ok::<AccountView, PactumError>(AccountView {
+                    slug: input.params.slug,
+                    email: input.body.email,
+                    limit: input.query.limit,
+                    key_len: input.headers.api_key.len(),
+                })
+            },
+        )
+        .with_state(TestStore {
+            taken: Arc::new(vec!["taken@example.com".into()]),
+            fail_host: false,
+        });
+
+    let res_taken = async_app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/accounts/my-team?limit=5")
+                .header(CONTENT_TYPE, CONTENT_TYPE_JSON)
+                .header("X-Api-Key", "secret-key")
+                .body(Body::from(
+                    r#"{"email":"taken@example.com","displayName":"Alice"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_taken.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let err: serde_json::Value =
+        serde_json::from_slice(&to_bytes(res_taken.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(err["issues"][0]["code"], "EMAIL_TAKEN");
+}
+
+#[tokio::test]
+async fn custom_rejection_headers_204_bodyless_arity_5_and_cached_openapi() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use axum::extract::FromRequestParts;
+    use axum::http::header::WWW_AUTHENTICATE;
+    use axum::http::request::Parts;
+    use axum::response::{IntoResponse, Response};
+    use axum::routing::get;
+    use pactum_axum::{PactumHeaders, PactumPath, PactumQuery};
+
+    struct BearerRequired;
+    impl<S: Send + Sync> FromRequestParts<S> for BearerRequired {
+        type Rejection = Response;
+        async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+            Err((
+                StatusCode::UNAUTHORIZED,
+                [(WWW_AUTHENTICATE, "Bearer realm=\"api\"")],
+                "missing bearer token",
+            )
+                .into_response())
+        }
+    }
+
+    static OPENAPI_CALLS: AtomicUsize = AtomicUsize::new(0);
+    fn counting_openapi() -> Result<String, Error> {
+        OPENAPI_CALLS.fetch_add(1, Ordering::SeqCst);
+        contract_openapi_json()
+    }
+    fn failing_openapi() -> Result<String, Error> {
+        Err(Error::Codec {
+            reason: "secret internal schema detail".into(),
+        })
+    }
+
+    let app = Router::new()
+        .pactum_route::<shadow_and_scope::ops::Health, _, _>(|_auth: BearerRequired| async {
+            Ok::<Health, PactumError>(Health { ok: true })
+        })
+        .pactum_route_with_max_frame_bytes::<shadow_and_scope::ops::OrgPost, _, _>(
+            1024 * 64,
+            |_s1: State<String>,
+             _s2: State<String>,
+             PactumPath(p): PactumPath<OrgPostParams>,
+             PactumQuery(q): PactumQuery<RepeatedQuery>,
+             PactumHeaders(h): PactumHeaders<MultiHeaders>| async move {
+                Ok::<EchoSummary, PactumError>(EchoSummary {
+                    org_id: p.org_id,
+                    post_id: p.post_id,
+                    tags: q.tags,
+                    ids: q.ids.unwrap_or_default(),
+                    header_tags: h.tags,
+                })
+            },
+        )
+        .route(
+            "/raw-204",
+            get(|| async { PactumResponse::with_status(StatusCode::NO_CONTENT, ()) }),
+        )
+        .pactum_openapi("/openapi-cached.json", counting_openapi)
+        .pactum_openapi("/openapi-broken.json", failing_openapi)
+        .with_state("state".to_string());
+
+    // Non-PactumError extractor rejection preserves WWW-Authenticate header verbatim.
+    let res_auth = app
+        .clone()
+        .oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res_auth.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        res_auth.headers().get(WWW_AUTHENTICATE).unwrap(),
+        "Bearer realm=\"api\""
+    );
+
+    // 5-extractor handler arity compiles and runs.
+    let res_5 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/orgs/acme/posts/7?tags=one")
+                .header("X-Tag", "h1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_5.status(), StatusCode::OK);
+
+    // Direct PactumResponse 204 has empty body and NO Content-Type header.
+    let res_204 = app
+        .clone()
+        .oneshot(Request::builder().uri("/raw-204").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res_204.status(), StatusCode::NO_CONTENT);
+    assert!(res_204.headers().get(CONTENT_TYPE).is_none());
+    assert!(to_bytes(res_204.into_body(), 1024).await.unwrap().is_empty());
+
+    // OpenAPI renderer is cached across repeated GETs.
+    for _ in 0..3 {
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/openapi-cached.json")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+    assert_eq!(OPENAPI_CALLS.load(Ordering::SeqCst), 1);
+
+    // Failing OpenAPI renderer returns generic 500 without leaking raw internal error details.
+    let res_broken = app
+        .oneshot(
+            Request::builder()
+                .uri("/openapi-broken.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_broken.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let broken_text =
+        String::from_utf8(to_bytes(res_broken.into_body(), 4096).await.unwrap().to_vec()).unwrap();
+    assert!(!broken_text.contains("secret internal schema detail"));
+}

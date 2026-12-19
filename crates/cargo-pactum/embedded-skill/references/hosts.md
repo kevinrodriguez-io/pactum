@@ -48,7 +48,7 @@ mux.HandleFunc(contract.RouteOf(contract.EndpointCreateBookmark).Pattern, server
 
 ### Rust (Axum + `pactum-axum`)
 
-Add the separate `pactum-axum` crate to your Axum host crate (never to `*-contract` or `*-logic` crates; `cargo pactum check` bans it there) for compile-time typed operation routing (`ops::*`), automatic JSON/MessagePack negotiation, and `400`/`413`/`422`/`503` `PactumError` responses:
+Add the separate `pactum-axum` crate to your Axum host crate (never to `*-contract` or `*-logic` crates; `cargo pactum check` bans it there) for compile-time typed operation routing (`ops::*`), strict `Content-Type` enforcement (`415`), RFC 9110 JSON/MessagePack negotiation, validated extractors (`OpInput`, `OpInputScoped`, `OpInputAsync`), per-route response frame limits (`pactum_route_with_max_frame_bytes`), and `400`/`413`/`415`/`422`/`503` `PactumError` responses:
 
 ```rust
 use axum::{extract::State, Router};

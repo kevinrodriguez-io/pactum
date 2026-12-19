@@ -2,10 +2,14 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use pactum_annotations::{FieldIssue, Normalize, Validate, ValidationContext};
-use pactum_core::{encode, Error, Format, DEFAULT_MAX_FRAME_BYTES};
+#[cfg(feature = "msgpack")]
+use pactum_core::{encode, DEFAULT_MAX_FRAME_BYTES};
+use pactum_core::{Error, Format};
 use serde::Serialize;
 
-use crate::format::{content_type_for, CONTENT_TYPE_JSON};
+#[cfg(feature = "msgpack")]
+use crate::format::content_type_for;
+use crate::format::CONTENT_TYPE_JSON;
 
 #[derive(Serialize)]
 struct ErrorWireBody<'a> {
@@ -87,6 +91,16 @@ impl PactumError {
         Self::with_status(StatusCode::CONFLICT, "CONFLICT", reason)
     }
 
+    /// Construct a `415 Unsupported Media Type` error.
+    #[must_use]
+    pub fn unsupported_media_type(reason: impl Into<String>) -> Self {
+        Self::with_status(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "UNSUPPORTED_MEDIA_TYPE",
+            reason,
+        )
+    }
+
     /// Construct a `500 Internal Server Error`.
     #[must_use]
     pub fn internal(reason: impl Into<String>) -> Self {
@@ -162,9 +176,10 @@ impl IntoResponse for PactumError {
             reason: &self.reason,
             issues: &self.issues,
         };
-        let encoded = match self.format {
-            #[cfg(feature = "msgpack")]
-            Format::Binary => encode(
+
+        #[cfg(feature = "msgpack")]
+        if self.format == Format::Binary {
+            if let Ok(bytes) = encode(
                 ErrorWireBody {
                     code: &self.code,
                     reason: &self.reason,
@@ -172,18 +187,14 @@ impl IntoResponse for PactumError {
                 },
                 Format::Binary,
                 DEFAULT_MAX_FRAME_BYTES,
-            )
-            .ok(),
-            _ => None,
-        };
-
-        if let Some(bytes) = encoded {
-            return (
-                self.status,
-                [(CONTENT_TYPE, content_type_for(Format::Binary))],
-                bytes,
-            )
-                .into_response();
+            ) {
+                return (
+                    self.status,
+                    [(CONTENT_TYPE, content_type_for(Format::Binary))],
+                    bytes,
+                )
+                    .into_response();
+            }
         }
 
         let bytes = serde_json::to_vec(&body).unwrap_or_else(|_| {
