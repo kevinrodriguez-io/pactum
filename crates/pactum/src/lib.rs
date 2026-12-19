@@ -58,8 +58,9 @@ pub use pactum_core::{
     render_owned_segments, render_segments, validate_model, validate_model_async,
     validate_model_async_in, validate_model_async_in_with, validate_model_async_with,
     validate_model_scoped, validate_model_scoped_with, validate_model_with, ClientEnvelope,
-    ContractCatalog, Error, Format, OperationSpec, PactumError, PathSegment, PathSegmentMeta,
-    PathStyle, RouteMeta, ServerEnvelope, WireFormat, DEFAULT_PEEK_MAX_BYTES,
+    ContractCatalog, Error, Format, Operation, OperationSpec, PactumError, PathSegment,
+    PathSegmentMeta, PathStyle, RouteMeta, ServerEnvelope, WireFormat, DEFAULT_MAX_FRAME_BYTES,
+    DEFAULT_PEEK_MAX_BYTES,
 };
 
 pub use pactum_macros::{

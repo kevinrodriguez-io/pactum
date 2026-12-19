@@ -25,7 +25,7 @@ pub mod peek;
 #[cfg(feature = "json")]
 pub mod typescript;
 
-pub use catalog::{ContractCatalog, OperationSpec, RouteMeta};
+pub use catalog::{ContractCatalog, Operation, OperationSpec, RouteMeta, DEFAULT_MAX_FRAME_BYTES};
 pub use codec::{
     decode, decode_async, decode_async_in, decode_async_in_with, decode_async_with,
     decode_scoped, decode_scoped_with, decode_with, encode, encode_scoped, encode_scoped_with,

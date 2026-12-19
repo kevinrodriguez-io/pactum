@@ -11,6 +11,7 @@ use syn::{bracketed, parenthesized, Attribute, Expr, Ident, LitInt, LitStr, Path
 struct ContractInput {
     name: LitStr,
     version: Option<Expr>,
+    ops_mod: Option<Ident>,
     commands: Vec<Path>,
     events: Vec<Path>,
     operations: Vec<OpDef>,
@@ -42,6 +43,7 @@ impl Parse for ContractInput {
     fn parse(input: ParseStream<'_>) -> Result<Self> {
         let mut name: Option<LitStr> = None;
         let mut version: Option<Expr> = None;
+        let mut ops_mod: Option<Ident> = None;
         let mut commands = Vec::new();
         let mut events = Vec::new();
         let mut operations = Vec::new();
@@ -68,6 +70,15 @@ impl Parse for ContractInput {
                         ));
                     }
                     version = Some(input.parse()?);
+                }
+                "ops_mod" => {
+                    if ops_mod.is_some() {
+                        return Err(syn::Error::new(
+                            key.span(),
+                            "duplicate `ops_mod` field in contract!",
+                        ));
+                    }
+                    ops_mod = Some(input.parse()?);
                 }
                 "commands" => {
                     let content;
@@ -112,6 +123,7 @@ impl Parse for ContractInput {
         Ok(Self {
             name,
             version,
+            ops_mod,
             commands,
             events,
             operations,
@@ -708,6 +720,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
     let mut all_refs = Vec::new();
     let mut route_arms = Vec::new();
     let mut napi_match_arms = Vec::new();
+    let mut op_marker_defs = Vec::new();
 
     for op in &spec.operations {
         if let (Some(m), Some(p)) = (&op.method, &op.path) {
@@ -771,8 +784,67 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 #(#cfgs)*
                 #(#aliases)|* => super::Endpoint::#variant_ident
             });
+
+            let body_ty = match &op.body {
+                Some(b) => quote! { #b },
+                None => quote! { () },
+            };
+            let params_ty = match &op.path_params {
+                Some(p) => quote! { #p },
+                None => quote! { () },
+            };
+            let query_ty = match &op.query {
+                Some(q) => quote! { #q },
+                None => quote! { () },
+            };
+            let headers_ty = match &op.headers {
+                Some(h) => quote! { #h },
+                None => quote! { () },
+            };
+            let response_ty = match &op.response {
+                OpResponse::Model(r) => quote! { #r },
+                OpResponse::Unit => quote! { () },
+            };
+            let doc_attr = op.doc.as_deref().map(|d| quote! { #[doc = #d] });
+            op_marker_defs.push(quote! {
+                #(#cfgs)*
+                #doc_attr
+                #[derive(
+                    ::core::fmt::Debug,
+                    ::core::clone::Clone,
+                    ::core::marker::Copy,
+                    ::core::default::Default,
+                    ::core::cmp::PartialEq,
+                    ::core::cmp::Eq,
+                )]
+                pub struct #variant_ident;
+
+                #(#cfgs)*
+                impl ::pactum::Operation for #variant_ident {
+                    type Body = #body_ty;
+                    type Params = #params_ty;
+                    type Query = #query_ty;
+                    type Headers = #headers_ty;
+                    type Response = #response_ty;
+                    const ROUTE: ::pactum::RouteMeta = super::Endpoint::#variant_ident.route();
+                }
+            });
         }
     }
+
+    let ops_mod_ident = spec.ops_mod.unwrap_or_else(|| format_ident!("ops"));
+    let ops_mod_tokens = if op_marker_defs.is_empty() {
+        quote! {}
+    } else {
+        quote! {
+            #[allow(unused_imports)]
+            pub mod #ops_mod_ident {
+                use super::*;
+
+                #(#op_marker_defs)*
+            }
+        }
+    };
 
     let endpoint_tokens = if variant_defs.is_empty() {
         quote! {}
@@ -1089,6 +1161,8 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
     Ok(quote! {
         #endpoint_tokens
 
+        #ops_mod_tokens
+
         #[must_use]
         pub fn contract_operations() -> ::std::vec::Vec<::pactum::OperationSpec> {
             let mut __ops = ::std::vec::Vec::new();
@@ -1254,7 +1328,21 @@ mod tests {
         assert!(out.contains("ItemQuery"), "missing ItemQuery model registration");
         assert!(out.contains("AuthHeaders"), "missing AuthHeaders model registration");
         assert!(out.contains("EmptyParams"), "missing EmptyParams model registration");
+        assert!(out.contains("pub mod ops"), "missing ops module");
+        assert!(out.contains("impl :: pactum :: Operation for GetItem"), "missing Operation impl");
+        assert!(out.contains("type Response = ()"), "missing unit response type");
         assert!(!out.contains("\"health\" | \"Health\" | \"health\""), "duplicate napi arm: {out}");
+
+        let custom_ops = expand(quote! {
+            name: "shop",
+            ops_mod: endpoints,
+            operations: [
+                health() -> ItemView @ GET "/health" = 200,
+            ],
+        })
+        .expect("custom ops_mod should expand")
+        .to_string();
+        assert!(custom_ops.contains("pub mod endpoints"), "got: {custom_ops}");
 
         let bad_err_code = expand_err(quote! {
             name: "shop",

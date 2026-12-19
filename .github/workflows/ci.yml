@@ -36,7 +36,7 @@ jobs:
       - name: Rustdoc
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc -p pactum -p pactum-core -p pactum-annotations -p pactum-syntax -p pactum-macros -p pactum-annotations-macros --no-deps
+        run: cargo doc -p pactum -p pactum-core -p pactum-annotations -p pactum-syntax -p pactum-macros -p pactum-annotations-macros -p pactum-axum --no-deps
 
   feature-isolation-wasm:
     name: Feature isolation & WASM

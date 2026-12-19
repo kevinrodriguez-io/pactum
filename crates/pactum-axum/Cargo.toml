@@ -1,0 +1,32 @@
+[package]
+name = "pactum-axum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+description = "Opt-in Axum 0.8 host adapter for pactum contracts: compile-time typed routes, JSON/MessagePack negotiation, and validated extractors"
+keywords = ["pactum", "axum", "contract", "validation", "msgpack"]
+categories = ["web-programming::http-server"]
+
+[features]
+default = ["json", "msgpack"]
+json = ["pactum-core/json"]
+msgpack = ["pactum-core/msgpack"]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["json", "matched-path", "original-uri", "query"] }
+pactum-annotations = { workspace = true }
+pactum-core = { workspace = true, features = ["json", "msgpack"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+pactum = { workspace = true }
+tokio = { version = "1", features = ["macros", "rt"] }
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

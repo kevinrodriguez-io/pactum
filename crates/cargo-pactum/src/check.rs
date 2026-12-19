@@ -31,6 +31,7 @@ const BANNED_IO_CRATES: &[&str] = &[
     "rocket",
     "salvo",
     "tower-http",
+    "pactum-axum",
 ];
 
 const BANNED_STD_MODULES: &[&str] = &["fs", "net", "process", "env"];

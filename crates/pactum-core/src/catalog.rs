@@ -43,6 +43,33 @@ pub struct OperationSpec {
     pub deprecated: bool,
 }
 
+/// Default maximum frame size (512 KiB) used by `Operation::MAX_FRAME_BYTES`.
+pub const DEFAULT_MAX_FRAME_BYTES: usize = 512 * 1024;
+
+/// Zero-IO, compile-time type descriptor for an HTTP operation declared in `pactum::contract!`.
+///
+/// Separate host adapter crates (such as `pactum-axum`) bind handlers against this trait so
+/// HTTP method, path, body, path params, query, headers, response type, and status code are
+/// enforced at compile time while keeping contract crates completely IO-free.
+pub trait Operation {
+    /// Request body model type, or `()` when the operation takes no body.
+    type Body;
+    /// Path parameters model type, or `()` when no `params` clause is declared.
+    type Params;
+    /// Query parameters model type, or `()` when no `query` clause is declared.
+    type Query;
+    /// Request headers model type, or `()` when no `headers` clause is declared.
+    type Headers;
+    /// Success response model type, or `()` for unit / `204 No Content` responses.
+    type Response;
+
+    /// Compile-time route metadata (`method`, `path`, `status`, `segments`, etc.).
+    const ROUTE: RouteMeta;
+
+    /// Maximum encoded/decoded frame size in bytes (defaults to 512 KiB).
+    const MAX_FRAME_BYTES: usize = DEFAULT_MAX_FRAME_BYTES;
+}
+
 /// Compile-time HTTP route metadata emitted for `operations` with `@ METHOD "/path"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct RouteMeta {

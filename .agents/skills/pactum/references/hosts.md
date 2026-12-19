@@ -46,18 +46,24 @@ mux.HandleFunc(contract.RouteOf(contract.EndpointCreateBookmark).Pattern, server
 // r.ColonPath -> "/files/*filepath"
 ```
 
-### Rust (Axum)
+### Rust (Axum + `pactum-axum`)
+
+Add the separate `pactum-axum` crate to your Axum host crate (never to `*-contract` or `*-logic` crates; `cargo pactum check` bans it there) for compile-time typed operation routing (`ops::*`), automatic JSON/MessagePack negotiation, and `400`/`413`/`422`/`503` `PactumError` responses:
 
 ```rust
-let router = Router::new()
-    .route(Endpoint::ListContacts.path(), get(list_contacts))
-    .route(Endpoint::CreateContact.path(), post(create_contact))
-    .route(Endpoint::DeleteContact.path(), delete(delete_contact))
-    .route("/openapi.json", get(openapi_spec));
+use axum::{extract::State, Router};
+use contacts_contract::{contract_openapi_json, ops, ContactView};
+use pactum_axum::{OpInput, PactumError, PactumRouterExt};
 
-// Struct destructuring also works in Rust:
-let pactum::RouteMeta { path, colon_path, status, .. } = Endpoint::CreateContact.route();
+let router = Router::new()
+    .pactum_route::<ops::ListContacts, _, _>(list_contacts)
+    .pactum_route::<ops::CreateContact, _, _>(create_contact)
+    .pactum_route::<ops::DeleteContact, _, _>(delete_contact)
+    .pactum_openapi("/openapi.json", contract_openapi_json)
+    .with_state(app);
 ```
+
+For manual Axum or non-Axum Rust routers, `Endpoint::*.path()` and `Endpoint::*.route()` remain available directly.
 
 ### C# (ASP.NET Core + UniFFI)
 
