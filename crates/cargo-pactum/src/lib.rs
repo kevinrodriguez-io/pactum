@@ -8,7 +8,9 @@ mod add;
 mod bindgen;
 mod check;
 mod config;
+mod dev;
 mod diff;
+mod doctor;
 mod idl;
 mod init;
 mod skill;
@@ -38,6 +40,10 @@ pub(crate) enum Command {
     Skill(skill::SkillArgs),
     /// Verify contract/logic crates are IO-free and validate skill metadata
     Check(check::CheckArgs),
+    /// Diagnose Rust, target toolchains, UniFFI alignment, and pactum.toml health
+    Doctor(doctor::DoctorArgs),
+    /// Watch contract/logic crates and incrementally sync check, artifacts, and bindings
+    Dev(dev::DevArgs),
     /// Extract ContractCatalog IDL JSON directly from a contract crate
     Idl(idl::IdlArgs),
     /// Diff two contract IDL JSON catalogs and report breaking/non-breaking changes
@@ -118,6 +124,8 @@ pub fn cli_main() -> ExitCode {
         Command::Bindgen(args) => bindgen::run_bindgen_args(args),
         Command::Skill(args) => skill::run_skill_args(args),
         Command::Check(args) => check::run_check_args(args),
+        Command::Doctor(args) => doctor::run_doctor_args(args),
+        Command::Dev(args) => dev::run_dev_args(args),
         Command::Idl(args) => idl::run_idl_args(args),
         Command::Diff(args) => diff::run_diff_args(args),
         Command::Schema(args) => diff::run_schema_args(args),

@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "sync-skill": "node scripts/sync-skill.mjs",
+    "build:wasm": "node scripts/build-demo-wasm.mjs",
+    "test:wasm": "node scripts/test-demo-wasm.mjs",
     "predev": "node scripts/sync-skill.mjs",
     "prebuild": "node scripts/sync-skill.mjs",
     "dev": "next dev",

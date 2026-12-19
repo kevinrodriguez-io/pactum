@@ -4,7 +4,20 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PactumConfig {
     pub targets: Vec<TargetConfig>,
+    pub artifacts: Vec<ArtifactConfig>,
     pub check: CheckConfig,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ArtifactConfig {
+    pub kind: String,
+    pub crate_name: Option<String>,
+    pub dir: Option<PathBuf>,
+    pub features: Vec<String>,
+    pub out: PathBuf,
+    pub types_import: Option<String>,
+    pub runtime_import: Option<String>,
+    pub routes: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -87,6 +100,20 @@ fn read_bool(table: &dyn toml_edit::TableLike, keys: &[&str]) -> Result<bool, St
     Ok(false)
 }
 
+fn canonical_artifact_kind(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "idl" => Some("idl"),
+        "json-schema" | "json_schema" => Some("json-schema"),
+        "openapi" => Some("openapi"),
+        "agent-tools" | "agent_tools" => Some("agent-tools"),
+        "typescript" | "ts" => Some("typescript"),
+        "typescript-client" | "typescript_client" | "ts-client" | "ts_client" => {
+            Some("typescript-client")
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
     let doc = raw
         .parse::<toml_edit::DocumentMut>()
@@ -95,8 +122,10 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
     let mut cfg = PactumConfig::default();
 
     for (k, _) in doc.iter() {
-        if !matches!(k, "check" | "target") {
-            return Err(format!("unknown top-level key `{k}` in pactum.toml (expected `[check]` or `[[target]]`)"));
+        if !matches!(k, "check" | "target" | "artifact") {
+            return Err(format!(
+                "unknown top-level key `{k}` in pactum.toml (expected `[check]`, `[[target]]`, or `[[artifact]]`)"
+            ));
         }
     }
 
@@ -176,6 +205,58 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
         }
     }
 
+    if let Some(artifacts_item) = doc.get("artifact") {
+        let arr = artifacts_item
+            .as_array_of_tables()
+            .ok_or("`[[artifact]]` must be an array of tables")?;
+        for (idx, tbl) in arr.iter().enumerate() {
+            for (k, _) in tbl.iter() {
+                if !matches!(
+                    k,
+                    "kind"
+                        | "crate"
+                        | "crate_name"
+                        | "crate-name"
+                        | "dir"
+                        | "features"
+                        | "out"
+                        | "types_import"
+                        | "types-import"
+                        | "runtime_import"
+                        | "runtime-import"
+                        | "routes"
+                ) {
+                    return Err(format!("unknown key `{k}` in `[[artifact]]` entry #{idx}"));
+                }
+            }
+            let raw_kind = read_opt_str(tbl, &["kind"])?
+                .ok_or_else(|| format!("`[[artifact]]` entry #{idx} is missing required `kind`"))?;
+            let kind = canonical_artifact_kind(&raw_kind).ok_or_else(|| {
+                format!(
+                    "`[[artifact]]` entry #{idx} has unsupported kind `{raw_kind}` (expected idl, json-schema, openapi, agent-tools, typescript, or typescript-client)"
+                )
+            })?;
+            let out_str = read_opt_str(tbl, &["out"])?
+                .ok_or_else(|| format!("`[[artifact]]` entry #{idx} is missing required `out`"))?;
+            let crate_name = read_opt_str(tbl, &["crate", "crate_name", "crate-name"])?;
+            let dir = read_opt_str(tbl, &["dir"])?.map(PathBuf::from);
+            let features = read_str_list(tbl, &["features"])?;
+            let types_import = read_opt_str(tbl, &["types_import", "types-import"])?;
+            let runtime_import = read_opt_str(tbl, &["runtime_import", "runtime-import"])?;
+            let routes = read_opt_str(tbl, &["routes"])?.map(PathBuf::from);
+            cfg.artifacts.push(ArtifactConfig {
+                kind: kind.to_string(),
+                crate_name,
+                dir,
+                features,
+                out: PathBuf::from(out_str),
+                types_import,
+                runtime_import,
+                routes,
+            });
+        }
+    }
+
     Ok(cfg)
 }
 
@@ -241,5 +322,50 @@ mod tests {
 
         let tgt = parse_pactum_config("[[target]]\nlang = \"go\"\nbogus = 1\n").unwrap_err();
         assert!(tgt.contains("unknown key `bogus`"), "got: {tgt}");
+    }
+
+    #[test]
+    fn parses_and_validates_artifact_entries() {
+        let raw = r#"
+            [[artifact]]
+            kind = "ts-client"
+            crate = "contacts-contract"
+            out = "frontend/src/api.generated.ts"
+            types-import = "./types"
+            runtime-import = "pactum-client"
+
+            [[artifact]]
+            kind = "openapi"
+            crate = "contacts-contract"
+            out = "docs/openapi.json"
+            routes = "docs/routes.json"
+        "#;
+        let cfg = parse_pactum_config(raw).unwrap();
+        assert_eq!(cfg.artifacts.len(), 2);
+        assert_eq!(cfg.artifacts[0].kind, "typescript-client");
+        assert_eq!(
+            cfg.artifacts[0].types_import.as_deref(),
+            Some("./types")
+        );
+        assert_eq!(cfg.artifacts[1].kind, "openapi");
+        assert_eq!(
+            cfg.artifacts[1].routes,
+            Some(PathBuf::from("docs/routes.json"))
+        );
+
+        let missing_kind = parse_pactum_config("[[artifact]]\nout = \"a.json\"\n").unwrap_err();
+        assert!(missing_kind.contains("missing required `kind`"), "got: {missing_kind}");
+
+        let missing_out = parse_pactum_config("[[artifact]]\nkind = \"idl\"\n").unwrap_err();
+        assert!(missing_out.contains("missing required `out`"), "got: {missing_out}");
+
+        let bad_kind =
+            parse_pactum_config("[[artifact]]\nkind = \"xml\"\nout = \"a.xml\"\n").unwrap_err();
+        assert!(bad_kind.contains("unsupported kind `xml`"), "got: {bad_kind}");
+
+        let unknown_key =
+            parse_pactum_config("[[artifact]]\nkind = \"idl\"\nout = \"a.json\"\nfoo = 1\n")
+                .unwrap_err();
+        assert!(unknown_key.contains("unknown key `foo`"), "got: {unknown_key}");
     }
 }

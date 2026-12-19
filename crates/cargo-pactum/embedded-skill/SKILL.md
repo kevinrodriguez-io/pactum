@@ -141,6 +141,8 @@ contract! {
 ## Fast sanity checks
 
 - `cargo pactum check` discovers globbed workspace crates (honoring `exclude` and optional `pactum.toml` `[check]` overrides), checks default + non-NAPI feature dependency trees for banned IO/DB/runtime crates, and AST-checks `.rs` sources (banning `std::{fs,net,process,env}`, `std::os::*` IO handles, `include*!` file embeds, `trait Controller`, `fn dispatch`, `fn/mod ws_channel` while ignoring `#[cfg(test)]`, comments, strings, and unrelated domain names).
+- `cargo pactum doctor [--json]` diagnoses Rust MSRV, `pactum.toml` health, `Cargo.lock` `uniffi` version alignment, and required target toolchains (`wasm32-unknown-unknown`, `wasm-opt`, `uniffi-bindgen-go`/`-cs`, Node).
+- `cargo pactum dev [--artifacts-only] [--once]` watches contract/logic crates and incrementally re-runs `check`, `[[artifact]]` schema/client outputs, and `[[target]]` bindgens.
 - Every `#[serde(rename_all = "camelCase")]` field reports wire keys (`clientId`) in `FieldIssue.field` and `FieldSchema.name`.
 - `cargo pactum idl [-p <crate>]` extracts ContractCatalog IDL JSON directly without a hand-written binary.
 - `cargo pactum diff old.idl.json new.idl.json` (or `--against <git-ref>`) catches breaking contract changes in CI.

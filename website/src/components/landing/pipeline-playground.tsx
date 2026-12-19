@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-
-type ScopeMode = "client" | "server";
+import { CopyButton } from "@/components/copy-button";
+import {
+  loadPlaygroundWasm,
+  type ContractArtifacts,
+  type PipelineEvalResult,
+  type PlaygroundWasmEngine,
+  type ScopeMode,
+} from "@/lib/playground-wasm";
 
 interface DraftInput {
   hostHandle: string;
@@ -13,13 +19,14 @@ interface DraftInput {
   endAtMs: string;
 }
 
-interface FieldIssue {
-  field: string;
-  code: string;
-  reason: string;
-}
+type ArtifactTabId = "openapi" | "typescriptClient" | "jsonSchema" | "agentTools";
 
-const TAKEN_EMAILS = new Set(["taken@acme.dev", "admin@pactum.dev"]);
+const ARTIFACT_TABS: { id: ArtifactTabId; label: string; filename: string }[] = [
+  { id: "openapi", label: "OpenAPI 3.1", filename: "openapi.json" },
+  { id: "typescriptClient", label: "TypeScript Client", filename: "client.generated.ts" },
+  { id: "jsonSchema", label: "JSON Schema", filename: "schema.json" },
+  { id: "agentTools", label: "Agent Tools", filename: "agent-tools.json" },
+];
 
 const PRESETS: { id: string; label: string; scope: ScopeMode; input: DraftInput }[] = [
   {
@@ -72,132 +79,113 @@ const PRESETS: { id: string; label: string; scope: ScopeMode; input: DraftInput 
   },
 ];
 
-function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+function parseSafeInt(raw: string): number {
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
 
-function isPhone(value: string): boolean {
-  return /^\+[1-9]\d{6,14}$/.test(value);
-}
-
-function runPipeline(input: DraftInput, scope: ScopeMode) {
-  // Phase 1: Normalize
-  const hostHandle = input.hostHandle.trim().toLowerCase();
-  const reachAt = input.reachAt.trim();
-  const tags = input.tagsRaw
+function parseTags(raw: string): string[] {
+  return raw
     .split(",")
-    .map((t) => t.trim().toLowerCase())
+    .map((t) => t.trim())
     .filter((t) => t.length > 0);
-  const startAtMs = Number(input.startAtMs);
-  const endAtMs = Number(input.endAtMs);
-
-  const normalized = {
-    hostHandle,
-    reachAt,
-    tags,
-    startAtMs: Number.isFinite(startAtMs) ? startAtMs : 0,
-    endAtMs: Number.isFinite(endAtMs) ? endAtMs : 0,
-  };
-
-  // Phase 2: Validate
-  const issues: FieldIssue[] = [];
-
-  if (hostHandle.length < 2 || hostHandle.length > 32) {
-    issues.push({
-      field: "hostHandle",
-      code: "STRING_LENGTH",
-      reason: "length must be between 2 and 32 characters",
-    });
-  } else if (!/^[a-z0-9_-]+$/.test(hostHandle)) {
-    issues.push({
-      field: "hostHandle",
-      code: "CHARSET",
-      reason: "must contain only characters from a-z0-9_-",
-    });
-  }
-
-  let reachValid = true;
-  if (!isEmail(reachAt) && !isPhone(reachAt)) {
-    reachValid = false;
-    issues.push({
-      field: "reachAt",
-      code: "ANY_FAILED",
-      reason: "must be a valid email address or E.164 phone number",
-    });
-  }
-
-  if (tags.length > 5) {
-    issues.push({
-      field: "tags",
-      code: "LIST_MAX",
-      reason: "at most 5 tags are allowed",
-    });
-  }
-
-  const seen = new Set<string>();
-  tags.forEach((tag, idx) => {
-    if (seen.has(tag)) {
-      issues.push({
-        field: `tags[${idx}]`,
-        code: "LIST_UNIQUE",
-        reason: `duplicate tag "${tag}"`,
-      });
-    }
-    seen.add(tag);
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tag) || tag.length > 24) {
-      issues.push({
-        field: `tags[${idx}]`,
-        code: "SLUG",
-        reason: "must be a lowercase slug (1..=24 chars)",
-      });
-    }
-  });
-
-  // Cross-field #[constraint]
-  if (!(normalized.endAtMs > normalized.startAtMs)) {
-    issues.push({
-      field: "endAtMs",
-      code: "INVALID_WINDOW",
-      reason: "end time must be after start time",
-    });
-  }
-
-  // Host-resolved async server check (skipped if sync check failed on reachAt)
-  if (scope === "server" && reachValid && TAKEN_EMAILS.has(reachAt.toLowerCase())) {
-    issues.push({
-      field: "reachAt",
-      code: "EMAIL_TAKEN",
-      reason: "an account with this email already exists",
-    });
-  }
-
-  const jsonString = JSON.stringify(normalized, null, 2);
-  const jsonBytes = new TextEncoder().encode(JSON.stringify(normalized)).length;
-  const msgpackApproxBytes = Math.max(24, Math.round(jsonBytes * 0.78));
-
-  return { normalized, issues, jsonString, jsonBytes, msgpackApproxBytes };
 }
 
 export function PipelinePlayground() {
   const [scope, setScope] = useState<ScopeMode>("client");
   const [input, setInput] = useState<DraftInput>(PRESETS[1].input);
+  const [engine, setEngine] = useState<PlaygroundWasmEngine | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [artifacts, setArtifacts] = useState<ContractArtifacts | null>(null);
+  const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("openapi");
+  const [showHex, setShowHex] = useState(false);
 
-  const result = useMemo(() => runPipeline(input, scope), [input, scope]);
-  const isOk = result.issues.length === 0;
+  useEffect(() => {
+    let active = true;
+    loadPlaygroundWasm()
+      .then((loaded) => {
+        if (!active) return;
+        setEngine(loaded);
+        setArtifacts(loaded.renderArtifacts());
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadError(err instanceof Error ? err.message : "Failed to load Rust WASM");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const evaluated = useMemo<{
+    result: PipelineEvalResult | null;
+    elapsedMs: number | null;
+  }>(() => {
+    if (!engine) {
+      return { result: null, elapsedMs: null };
+    }
+    const start = performance.now();
+    const result = engine.evalPipeline({
+      scope,
+      hostHandle: input.hostHandle,
+      reachAt: input.reachAt,
+      tags: parseTags(input.tagsRaw),
+      startAtMs: parseSafeInt(input.startAtMs),
+      endAtMs: parseSafeInt(input.endAtMs),
+    });
+    const elapsedMs = performance.now() - start;
+    return { result, elapsedMs };
+  }, [engine, input, scope]);
+
+  const result = evaluated.result;
+  const isOk = result?.ok ?? false;
+  const gzipKb = engine ? (engine.meta.gzipBytes / 1024).toFixed(1) : null;
+  const savingsPct =
+    result?.jsonBytes && result?.msgpackBytes
+      ? Math.max(0, Math.round(((result.jsonBytes - result.msgpackBytes) / result.jsonBytes) * 100))
+      : null;
+
+  const activeArtifactContent = artifacts ? artifacts[artifactTab] : "";
+  const activeArtifactMeta =
+    ARTIFACT_TABS.find((t) => t.id === artifactTab) ?? ARTIFACT_TABS[0];
 
   return (
     <section className="border-b border-[var(--border)] bg-[var(--well)]/45">
       <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 lg:py-24">
         <div className="mb-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[11px] text-[var(--ink-secondary)]">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  engine
+                    ? "bg-[var(--success)]"
+                    : loadError
+                      ? "bg-[var(--danger)]"
+                      : "bg-[var(--accent)]"
+                }`}
+              />
+              {engine ? (
+                <span className="[font-variant-numeric:tabular-nums]">
+                  Real Rust WASM · {gzipKb} KiB gz
+                  {evaluated.elapsedMs !== null
+                    ? ` · ${evaluated.elapsedMs.toFixed(2)} ms`
+                    : ""}
+                </span>
+              ) : loadError ? (
+                <span>WASM load error</span>
+              ) : (
+                <span>Loading Rust WASM…</span>
+              )}
+            </div>
+
             <h2 className="text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-[var(--ink)] [text-wrap:balance] sm:text-[2.1rem]">
-              Two-phase Normalize → Validate, live in the browser.
+              Two-phase Normalize → Validate, live in Rust WASM.
             </h2>
             <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)] [text-wrap:pretty]">
               Every <code className="font-mono text-[13.5px]">encode_*</code> and{" "}
               <code className="font-mono text-[13.5px]">decode_*</code> runs
-              normalization first, then field rules, collection checks,
-              cross-field constraints, and optional server-scoped async resolvers.
+              compiled Rust normalization first, then field rules, collection
+              checks, cross-field constraints, and host-resolved async callbacks.
             </p>
           </div>
 
@@ -375,7 +363,13 @@ export function PipelinePlayground() {
                 </span>
               </div>
               <pre className="flex-1 overflow-x-auto p-4 font-mono text-[12px] leading-[1.65] text-[var(--ink-secondary)] [font-variant-numeric:tabular-nums]">
-                <code>{result.jsonString}</code>
+                <code>
+                  {result?.normalized
+                    ? JSON.stringify(result.normalized, null, 2)
+                    : loadError
+                      ? `// ${loadError}`
+                      : "// Initializing pactum WASM module…"}
+                </code>
               </pre>
             </div>
 
@@ -384,27 +378,37 @@ export function PipelinePlayground() {
                 <span className="font-mono text-[12px] font-medium text-[var(--ink)]">
                   2. Wire Result
                 </span>
-                <span
-                  className={`rounded-[5px] px-2 py-0.5 font-mono text-[11px] font-medium [font-variant-numeric:tabular-nums] ${
-                    isOk
-                      ? "bg-[var(--success-soft)] text-[var(--success)]"
-                      : "bg-[var(--danger-soft)] text-[var(--danger)]"
-                  }`}
-                >
-                  {isOk
-                    ? "201 OK · Valid"
-                    : `422 Invalid · ${result.issues.length} ${
-                        result.issues.length === 1 ? "issue" : "issues"
-                      }`}
-                </span>
+                {result ? (
+                  <span
+                    className={`rounded-[5px] px-2 py-0.5 font-mono text-[11px] font-medium [font-variant-numeric:tabular-nums] ${
+                      isOk
+                        ? "bg-[var(--success-soft)] text-[var(--success)]"
+                        : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                    }`}
+                  >
+                    {isOk
+                      ? "201 OK · Valid"
+                      : `422 Invalid · ${result.issues.length} ${
+                          result.issues.length === 1 ? "issue" : "issues"
+                        }`}
+                  </span>
+                ) : (
+                  <span className="rounded-[5px] bg-[var(--well)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted)]">
+                    WASM
+                  </span>
+                )}
               </div>
 
               <div className="flex-1 overflow-x-auto p-4 font-mono text-[12px] leading-[1.65] [font-variant-numeric:tabular-nums]">
-                {isOk ? (
+                {!result ? (
+                  <p className="font-sans text-[12.5px] text-[var(--muted)]">
+                    {loadError ?? "Loading compiled Rust contract…"}
+                  </p>
+                ) : isOk ? (
                   <div className="space-y-3">
                     <div className="rounded-[9px] border border-[var(--border)] bg-[var(--well)] p-3">
                       <div className="text-[11px] text-[var(--muted)]">
-                        Ready for Format::Json or Format::Binary
+                        Encoded live by Rust Format::Json &amp; Format::Binary
                       </div>
                       <div className="mt-2 flex items-center justify-between text-[12.5px] text-[var(--ink)]">
                         <span>JSON payload</span>
@@ -413,14 +417,31 @@ export function PipelinePlayground() {
                       <div className="mt-1 flex items-center justify-between text-[12.5px] text-[var(--ink)]">
                         <span>MessagePack (named)</span>
                         <span className="text-[var(--success)]">
-                          ~{result.msgpackApproxBytes} B
+                          {result.msgpackBytes} B
+                          {savingsPct !== null ? ` (-${savingsPct}%)` : ""}
                         </span>
                       </div>
+                      {result.msgpackHex && (
+                        <div className="mt-2.5 border-t border-[var(--border)] pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowHex((v) => !v)}
+                            className="text-[11px] font-medium text-[var(--accent)] hover:underline"
+                          >
+                            {showHex ? "Hide" : "Inspect"} MessagePack hex bytes
+                          </button>
+                          {showHex && (
+                            <pre className="mt-1.5 max-h-24 overflow-y-auto whitespace-pre-wrap break-all text-[10.5px] leading-relaxed text-[var(--muted)]">
+                              {result.msgpackHex}
+                            </pre>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <p className="font-sans text-[12.5px] leading-relaxed text-[var(--muted)]">
                       {scope === "server"
-                        ? "Server async resolver passed (email_available == true). Try typing taken@acme.dev to trigger EMAIL_TAKEN."
-                        : "Client scope passed. Switch to Server async to simulate host-resolved DB uniqueness checks."}
+                        ? "Server async resolver passed via JS host callback (reach_available == true). Try typing taken@acme.dev to trigger EMAIL_TAKEN."
+                        : "Client scope passed in Rust WASM. Switch to Server async to invoke the host-resolved DB uniqueness callback."}
                     </p>
                   </div>
                 ) : (
@@ -428,12 +449,12 @@ export function PipelinePlayground() {
                     <code>
                       {JSON.stringify(
                         {
-                          code: "INVALID",
-                          reason: "validation failed",
+                          code: result.code ?? "INVALID",
+                          reason: result.reason ?? "validation failed",
                           issues: result.issues,
                         },
                         null,
-                        2
+                        2,
                       )}
                     </code>
                   </pre>
@@ -441,6 +462,49 @@ export function PipelinePlayground() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Live Contract Artifacts rendered directly by Rust WASM */}
+        <div className="mt-6 overflow-hidden rounded-[14px] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--well)] px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Generated contract artifacts">
+              {ARTIFACT_TABS.map((tab) => {
+                const active = artifactTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    onClick={() => setArtifactTab(tab.id)}
+                    className={`tactile rounded-[7px] px-2.5 py-1 font-mono text-[11.5px] font-medium transition-colors ${
+                      active
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                        : "text-[var(--muted)] hover:text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="hidden font-mono text-[11px] text-[var(--muted)] sm:inline">
+                {activeArtifactMeta.filename} · rendered live by Rust WASM
+              </span>
+              {activeArtifactContent && (
+                <CopyButton text={activeArtifactContent} compact />
+              )}
+            </div>
+          </div>
+          <pre className="max-h-72 overflow-auto p-4 font-mono text-[12px] leading-[1.6] text-[var(--ink-secondary)]">
+            <code>
+              {activeArtifactContent ||
+                (loadError
+                  ? `// ${loadError}`
+                  : "// Waiting for Rust WASM contract_openapi_json() / contract_typescript_client()…")}
+            </code>
+          </pre>
         </div>
       </div>
     </section>

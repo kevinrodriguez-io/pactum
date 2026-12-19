@@ -28,7 +28,7 @@ default-members = [
     "crates/pactum",
     "crates/cargo-pactum",
 ]
-exclude = ["uniffi-bindgen"]
+exclude = ["uniffi-bindgen", "website/demo-contract"]
 
 [workspace.package]
 version = "0.7.0"

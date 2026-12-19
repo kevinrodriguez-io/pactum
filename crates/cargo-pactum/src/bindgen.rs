@@ -617,7 +617,7 @@ fn run_external_bindgen(
     ))
 }
 
-fn which_in_path(bin: &str) -> bool {
+pub(crate) fn which_in_path(bin: &str) -> bool {
     let Some(paths) = env::var_os("PATH") else {
         return false;
     };
