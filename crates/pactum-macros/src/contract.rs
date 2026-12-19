@@ -720,7 +720,10 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
     let mut all_refs = Vec::new();
     let mut route_arms = Vec::new();
     let mut napi_match_arms = Vec::new();
-    let mut op_marker_defs = Vec::new();
+    let mut op_struct_defs = Vec::new();
+    let mut op_impl_defs = Vec::new();
+    let mut seen_op_pascals = HashSet::new();
+    let ops_mod_ident = spec.ops_mod.unwrap_or_else(|| format_ident!("ops"));
 
     for op in &spec.operations {
         if let (Some(m), Some(p)) = (&op.method, &op.path) {
@@ -735,6 +738,20 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 return Err(syn::Error::new(
                     op.name.span(),
                     format!("operation name `{op_name}` must contain at least one alphanumeric character"),
+                ));
+            }
+            if op_pascal == "Self" {
+                return Err(syn::Error::new(
+                    op.name.span(),
+                    format!("operation name `{op_name}` produces reserved Rust identifier `Self`"),
+                ));
+            }
+            if cfgs.is_empty() && !seen_op_pascals.insert(op_pascal.clone()) {
+                return Err(syn::Error::new(
+                    op.name.span(),
+                    format!(
+                        "operation `{op_name}` collides with another operation's PascalCase type name `{op_pascal}`"
+                    ),
                 ));
             }
             let op_camel = op_name.to_lower_camel_case();
@@ -806,9 +823,11 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 OpResponse::Unit => quote! { () },
             };
             let doc_attr = op.doc.as_deref().map(|d| quote! { #[doc = #d] });
-            op_marker_defs.push(quote! {
+            let deprecated_attr = op.deprecated.then(|| quote! { #[deprecated] });
+            op_struct_defs.push(quote! {
                 #(#cfgs)*
                 #doc_attr
+                #deprecated_attr
                 #[derive(
                     ::core::fmt::Debug,
                     ::core::clone::Clone,
@@ -818,31 +837,32 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     ::core::cmp::Eq,
                 )]
                 pub struct #variant_ident;
-
+            });
+            op_impl_defs.push(quote! {
+                #[allow(unexpected_cfgs, deprecated)]
                 #(#cfgs)*
-                impl ::pactum::Operation for #variant_ident {
+                impl ::pactum::Operation for #ops_mod_ident::#variant_ident {
                     type Body = #body_ty;
                     type Params = #params_ty;
                     type Query = #query_ty;
                     type Headers = #headers_ty;
                     type Response = #response_ty;
-                    const ROUTE: ::pactum::RouteMeta = super::Endpoint::#variant_ident.route();
+                    const ROUTE: ::pactum::RouteMeta = Endpoint::#variant_ident.route();
                 }
             });
         }
     }
 
-    let ops_mod_ident = spec.ops_mod.unwrap_or_else(|| format_ident!("ops"));
-    let ops_mod_tokens = if op_marker_defs.is_empty() {
+    let ops_mod_tokens = if op_struct_defs.is_empty() {
         quote! {}
     } else {
         quote! {
-            #[allow(unused_imports)]
+            #[allow(unexpected_cfgs)]
             pub mod #ops_mod_ident {
-                use super::*;
-
-                #(#op_marker_defs)*
+                #(#op_struct_defs)*
             }
+
+            #(#op_impl_defs)*
         }
     };
 
@@ -1329,7 +1349,14 @@ mod tests {
         assert!(out.contains("AuthHeaders"), "missing AuthHeaders model registration");
         assert!(out.contains("EmptyParams"), "missing EmptyParams model registration");
         assert!(out.contains("pub mod ops"), "missing ops module");
-        assert!(out.contains("impl :: pactum :: Operation for GetItem"), "missing Operation impl");
+        assert!(
+            out.contains("impl :: pactum :: Operation for ops :: GetItem"),
+            "missing Operation impl"
+        );
+        assert!(
+            !out.contains("pub mod ops { use super :: *"),
+            "ops module must not glob-import super"
+        );
         assert!(out.contains("type Response = ()"), "missing unit response type");
         assert!(!out.contains("\"health\" | \"Health\" | \"health\""), "duplicate napi arm: {out}");
 
@@ -1343,6 +1370,33 @@ mod tests {
         .expect("custom ops_mod should expand")
         .to_string();
         assert!(custom_ops.contains("pub mod endpoints"), "got: {custom_ops}");
+        assert!(
+            custom_ops.contains("impl :: pactum :: Operation for endpoints :: Health"),
+            "got: {custom_ops}"
+        );
+
+        let pascal_clash = expand_err(quote! {
+            name: "shop",
+            operations: [
+                get_item() -> ItemView @ GET "/a" = 200,
+                getItem() -> ItemView @ GET "/b" = 200,
+            ],
+        });
+        assert!(
+            pascal_clash.contains("collides with another operation's PascalCase type name"),
+            "got: {pascal_clash}"
+        );
+
+        let reserved_self = expand_err(quote! {
+            name: "shop",
+            operations: [
+                self_() -> ItemView @ GET "/self" = 200,
+            ],
+        });
+        assert!(
+            reserved_self.contains("reserved Rust identifier `Self`"),
+            "got: {reserved_self}"
+        );
 
         let bad_err_code = expand_err(quote! {
             name: "shop",

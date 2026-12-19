@@ -87,7 +87,7 @@ if [[ -n "$from_crate" ]]; then
 fi
 
 if [[ "$dry_run" == "true" ]]; then
-  echo "== Dry-run: verifying packaged file manifests for all 7 crates =="
+  echo "== Dry-run: verifying packaged file manifests for all ${#CRATES[@]} crates =="
   for ((i = start_idx; i < ${#CRATES[@]}; i++)); do
     pkg="${CRATES[$i]}"
     echo "-> cargo package --list -p $pkg"
