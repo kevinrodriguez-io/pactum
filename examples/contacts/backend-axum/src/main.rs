@@ -1,20 +1,15 @@
-//! Axum host for contacts. Uses the typed `Endpoint` enum exported by `contacts_contract`.
+//! Axum host for contacts using `pactum-axum` compile-time typed routes and extractors.
 
 use std::sync::{Arc, Mutex};
 
-use axum::body::Bytes;
 use axum::extract::{Path, State};
-use axum::http::{header, StatusCode};
-use axum::response::IntoResponse;
-use axum::routing::{delete, get, post};
 use axum::Router;
 use contacts_contract::{
-    contract_openapi_json, decode_create_contact_body, encode_contact_list_view,
-    encode_contact_view, encode_ok_view, ContactListView, ContactView, Endpoint, ErrorView, OkView,
+    contract_openapi_json, ops, ContactListView, ContactView, OkView,
 };
+use pactum_axum::{OpInput, PactumError, PactumRouterExt};
 use rusqlite::Connection;
 use tower_http::cors::CorsLayer;
-use pactum::Format;
 
 #[derive(Clone)]
 struct App {
@@ -42,12 +37,13 @@ async fn main() {
     };
 
     let router = Router::new()
-        .route(Endpoint::ListContacts.path(), get(list_contacts))
-        .route(Endpoint::CreateContact.path(), post(create_contact))
-        .route(Endpoint::DeleteContact.path(), delete(delete_contact))
-        .route("/openapi.json", get(openapi_spec))
+        .pactum_route::<ops::ListContacts, _, _>(list_contacts)
+        .pactum_route::<ops::CreateContact, _, _>(create_contact)
+        .pactum_route::<ops::DeleteContact, _, _>(delete_contact)
+        .pactum_openapi("/openapi.json", contract_openapi_json)
         .layer(CorsLayer::permissive())
         .with_state(app);
+
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
         .await
         .expect("bind");
@@ -55,12 +51,7 @@ async fn main() {
     axum::serve(listener, router).await.expect("serve");
 }
 
-async fn openapi_spec() -> impl IntoResponse {
-    let spec = contract_openapi_json().expect("openapi");
-    ([(header::CONTENT_TYPE, "application/json")], spec)
-}
-
-async fn list_contacts(State(app): State<App>) -> impl IntoResponse {
+async fn list_contacts(State(app): State<App>) -> Result<ContactListView, PactumError> {
     let db = app.db.lock().expect("db");
     let mut stmt = db
         .prepare("SELECT id, handle, full_name, reach_at, tags FROM contacts ORDER BY id")
@@ -81,33 +72,13 @@ async fn list_contacts(State(app): State<App>) -> impl IntoResponse {
         .collect::<Result<Vec<_>, _>>()
         .expect("rows");
 
-    let bytes = encode_contact_list_view(ContactListView { contacts }, Format::Json)
-        .expect("encode");
-    (
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "application/json")],
-        bytes,
-    )
+    Ok(ContactListView { contacts })
 }
 
-async fn create_contact(State(app): State<App>, body: Bytes) -> impl IntoResponse {
-    let input = match decode_create_contact_body(&body, Format::Json) {
-        Ok(v) => v,
-        Err(err) => {
-            let payload = serde_json::to_vec(&ErrorView {
-                code: err.code().to_string(),
-                reason: err.reason().to_string(),
-                issues: err.issues().to_vec(),
-            })
-            .expect("json");
-            return (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                [(header::CONTENT_TYPE, "application/json")],
-                payload,
-            );
-        }
-    };
-
+async fn create_contact(
+    State(app): State<App>,
+    OpInput { body: input, .. }: OpInput<ops::CreateContact>,
+) -> Result<ContactView, PactumError> {
     let tags_json = serde_json::to_string(&input.tags).unwrap_or_else(|_| "[]".into());
     let db = app.db.lock().expect("db");
     db.execute(
@@ -122,30 +93,22 @@ async fn create_contact(State(app): State<App>, body: Bytes) -> impl IntoRespons
     .expect("insert");
     let id = db.last_insert_rowid();
 
-    let view = ContactView {
+    Ok(ContactView {
         id,
         handle: input.handle,
         full_name: input.full_name,
         reach_at: input.reach_at,
         tags: input.tags,
-    };
-    let bytes = encode_contact_view(view, Format::Json).expect("encode");
-    (
-        StatusCode::CREATED,
-        [(header::CONTENT_TYPE, "application/json")],
-        bytes,
-    )
+    })
 }
 
-async fn delete_contact(State(app): State<App>, Path(id): Path<i64>) -> impl IntoResponse {
+async fn delete_contact(
+    State(app): State<App>,
+    Path(id): Path<i64>,
+) -> Result<OkView, PactumError> {
     let db = app.db.lock().expect("db");
     let deleted = db
         .execute("DELETE FROM contacts WHERE id = ?1", [id])
         .expect("delete");
-    let bytes = encode_ok_view(OkView { ok: deleted > 0 }, Format::Json).expect("encode");
-    (
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "application/json")],
-        bytes,
-    )
+    Ok(OkView { ok: deleted > 0 })
 }

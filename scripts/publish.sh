@@ -13,6 +13,7 @@ CRATES=(
   "pactum-core"
   "pactum-macros"
   "pactum"
+  "pactum-axum"
   "cargo-pactum"
 )
 

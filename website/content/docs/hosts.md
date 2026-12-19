@@ -44,18 +44,32 @@ pactum::contract! {
 - `segments` (`Static` | `Param` | `Wildcard`) AST escape hatch for custom routers.
 - `format_path(Endpoint, args)`: percent-encoded, path-traversal-safe URL formatter.
 
-## Rust (Axum)
+## Rust (Axum + `pactum-axum`)
+
+Add the opt-in `pactum-axum` crate to your Axum host (never to `*-contract` or `*-logic` crates) for compile-time typed routes (`ops::*`), automatic JSON/MessagePack content negotiation, validated extractors (`OpInput`, `Pactum`, `PactumScoped`, `PactumAsync`, `PactumPath`, `PactumQuery`, `PactumHeaders`), and automatic `400`/`413`/`422`/`503` `PactumError` responses:
 
 ```rust
-let router = Router::new()
-    .route(Endpoint::ListContacts.path(), get(list_contacts))
-    .route(Endpoint::CreateContact.path(), post(create_contact))
-    .route(Endpoint::DeleteContact.path(), delete(delete_contact))
-    .route("/openapi.json", get(openapi_spec));
+use axum::{extract::State, Router};
+use contacts_contract::{contract_openapi_json, ops, ContactView};
+use pactum_axum::{OpInput, PactumError, PactumRouterExt};
 
-// Struct destructuring works in Rust too:
-let pactum::RouteMeta { path, colon_path, status, .. } = Endpoint::CreateContact.route();
+let router = Router::new()
+    .pactum_route::<ops::ListContacts, _, _>(list_contacts)
+    .pactum_route::<ops::CreateContact, _, _>(create_contact)
+    .pactum_route::<ops::DeleteContact, _, _>(delete_contact)
+    .pactum_openapi("/openapi.json", contract_openapi_json)
+    .with_state(app);
+
+async fn create_contact(
+    State(app): State<App>,
+    OpInput { body: input, .. }: OpInput<ops::CreateContact>,
+) -> Result<ContactView, PactumError> {
+    // Method, path, body type, response type, and 201 status are enforced at compile time.
+    Ok(app.insert_contact(input)?)
+}
 ```
+
+You can also bind routes manually with `Endpoint::*.path()` and `Endpoint::*.route()` when using another Rust web framework.
 
 ## Python (FastAPI & Flask)
 

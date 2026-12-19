@@ -555,18 +555,18 @@ mux.HandleFunc(contract.RouteOf(contract.EndpointCreateBookmark).Pattern, server
 // Colon-style frameworks (Gin/Echo) use .ColonPath; Hono/Fastify use PactumPathStyle.COLON_WILDCARD
 ```
 
-**Rust (Axum):**
+**Rust (Axum + opt-in `pactum-axum` host adapter):**
 
 ```rust
 let router = Router::new()
-    .route(Endpoint::ListContacts.path(), get(list_contacts))
-    .route(Endpoint::CreateContact.path(), post(create_contact))
-    .route(Endpoint::DeleteContact.path(), delete(delete_contact))
-    .route("/openapi.json", get(openapi_spec));
-
-// Struct destructuring works in Rust too:
-let pactum::RouteMeta { path, colon_path, status, .. } = Endpoint::CreateContact.route();
+    .pactum_route::<ops::ListContacts, _, _>(list_contacts)
+    .pactum_route::<ops::CreateContact, _, _>(create_contact)
+    .pactum_route::<ops::DeleteContact, _, _>(delete_contact)
+    .pactum_openapi("/openapi.json", contract_openapi_json)
+    .with_state(app);
 ```
+
+*(Or bind manually with `Endpoint::CreateContact.path()` and `Endpoint::CreateContact.route()` for any other Rust framework.)*
 
 **TypeScript (WASM2 destructuring + traversal-safe URLs) & Kotlin:**
 
@@ -640,7 +640,8 @@ cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out <
 
 | Crate | Role |
 |---|---|
-| `crates/pactum` | Single-import facade (`Model`, `Error`, `Format`, `setup_uniffi!`, `setup_napi!`) |
+| `crates/pactum` | Single-import facade (`Model`, `Error`, `Format`, `Operation`, `setup_uniffi!`, `setup_napi!`) |
+| `crates/pactum-axum` | Opt-in Axum 0.8 host adapter (compile-time typed `pactum_route`, `OpInput`, JSON/MsgPack negotiation, `PactumError`) |
 | `crates/pactum-syntax` | Shared `syn`/`quote` expansion engine for `Model`, `#[pactum_rule]`, `define_rule!`, and `scope(...)` parsing |
 | `crates/pactum-annotations` | Normalizers, composable checks, `define_rule!` support traits, `CivilDate`, `ValidationContext`, and schemas |
 | `crates/pactum-annotations-macros` | `#[derive(Model)]`, `#[pactum_rule]`, `define_rule!` |

@@ -343,6 +343,7 @@ dependencies = [
  "axum",
  "contacts-contract",
  "pactum",
+ "pactum-axum",
  "rusqlite",
  "serde_json",
  "tokio",
@@ -985,6 +986,20 @@ dependencies = [
  "pactum-syntax",
  "proc-macro2",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "pactum-axum"
+version = "0.7.0"
+dependencies = [
+ "axum",
+ "pactum",
+ "pactum-annotations",
+ "pactum-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
 ]
 
 [[package]]
