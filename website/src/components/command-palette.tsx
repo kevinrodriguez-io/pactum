@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import type { SearchRecord } from "@/lib/docs";
+import { trackEvent } from "@/lib/analytics";
 import {
   ArrowRightIcon,
   CloseIcon,
@@ -30,6 +31,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const lastNoResultsQueryRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -37,6 +39,8 @@ export function CommandPalette({
       setActiveIndex(0);
       setNotice(null);
       window.setTimeout(() => inputRef.current?.focus(), 10);
+    } else {
+      lastNoResultsQueryRef.current = null;
     }
   }, [open]);
 
@@ -59,7 +63,30 @@ export function CommandPalette({
     setActiveIndex(0);
   }, [query]);
 
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!open || trimmed.length < 2 || filtered.length > 0) return;
+    if (lastNoResultsQueryRef.current === trimmed) return;
+
+    const timer = window.setTimeout(() => {
+      lastNoResultsQueryRef.current = trimmed;
+      trackEvent("search_used", {
+        action: "no_results",
+        query: trimmed,
+      });
+    }, 700);
+
+    return () => window.clearTimeout(timer);
+  }, [open, query, filtered.length]);
+
   function activateRecord(record: SearchRecord) {
+    const trimmed = query.trim();
+    trackEvent("search_used", {
+      action: "select_result",
+      result_href: record.href,
+      result_group: record.group,
+      ...(trimmed ? { query: trimmed } : {}),
+    });
     onClose();
     if (
       record.href.endsWith(".txt") ||
@@ -210,24 +237,32 @@ export function CommandPalette({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    trackEvent("search_used", {
+                      action: "quick_action",
+                      trigger: "copy_skill_cli",
+                    });
                     copyQuick(
                       "npx skills add kevinrodriguez-io/pactum",
                       "Copied skill install command"
-                    )
-                  }
+                    );
+                  }}
                   className="tactile rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink)]"
                 >
                   Copy skill CLI
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    trackEvent("search_used", {
+                      action: "quick_action",
+                      trigger: "copy_llms_txt",
+                    });
                     copyQuick(
                       `${window.location.origin}/llms.txt`,
                       "Copied /llms.txt URL"
-                    )
-                  }
+                    );
+                  }}
                   className="tactile rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink)]"
                 >
                   Copy /llms.txt
@@ -235,6 +270,10 @@ export function CommandPalette({
                 <button
                   type="button"
                   onClick={() => {
+                    trackEvent("search_used", {
+                      action: "quick_action",
+                      trigger: "toggle_theme",
+                    });
                     onToggleTheme();
                     setNotice("Toggled color theme");
                     window.setTimeout(() => setNotice(null), 1200);

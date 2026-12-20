@@ -10,6 +10,7 @@ import {
   TARGET_RUNTIMES,
 } from "@/lib/site";
 import { JsonLd } from "@/components/json-ld";
+import { SectionViewTracker } from "@/components/analytics/section-view-tracker";
 import { HeroSection } from "@/components/landing/hero-section";
 import {
   PolyglotWorkbench,
@@ -342,18 +343,32 @@ export default async function HomePage() {
       <JsonLd data={softwareJsonLd} />
       <JsonLd data={websiteJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <HeroSection />
-      <PolyglotWorkbench
-        rustFilename="bookings-contract/src/lib.rs"
-        rustCode={RUST_SOURCE}
-        rustHtml={rustHtml}
-        tabs={tabs}
-      />
-      <PipelinePlayground />
-      <ArchitectureSection />
-      <AgentReadySection />
-      <CompatibilityMatrix />
-      <UseCasesSection />
+      <SectionViewTracker page="home" section="hero">
+        <HeroSection />
+      </SectionViewTracker>
+      <SectionViewTracker page="home" section="polyglot_workbench">
+        <PolyglotWorkbench
+          rustFilename="bookings-contract/src/lib.rs"
+          rustCode={RUST_SOURCE}
+          rustHtml={rustHtml}
+          tabs={tabs}
+        />
+      </SectionViewTracker>
+      <SectionViewTracker page="home" section="pipeline_playground">
+        <PipelinePlayground />
+      </SectionViewTracker>
+      <SectionViewTracker page="home" section="architecture">
+        <ArchitectureSection />
+      </SectionViewTracker>
+      <SectionViewTracker page="home" section="agent_ready">
+        <AgentReadySection />
+      </SectionViewTracker>
+      <SectionViewTracker page="home" section="compatibility_matrix">
+        <CompatibilityMatrix />
+      </SectionViewTracker>
+      <SectionViewTracker page="home" section="faq">
+        <UseCasesSection />
+      </SectionViewTracker>
     </main>
   );
 }

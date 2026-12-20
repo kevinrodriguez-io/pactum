@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics";
 import { ArrowUpRightIcon, ChevronRightIcon } from "@/components/icons";
 import { CopyButton } from "@/components/copy-button";
 
@@ -19,7 +20,17 @@ export function DocActions({
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
       <div className="flex items-center gap-1.5 font-mono text-[12px] text-[var(--muted)]">
-        <Link href="/docs" className="hover:text-[var(--ink)]">
+        <Link
+          href="/docs"
+          onClick={() =>
+            trackEvent("navigation_clicked", {
+              source: "docs_breadcrumb",
+              label: "Docs",
+              destination: "/docs",
+            })
+          }
+          className="hover:text-[var(--ink)]"
+        >
           Docs
         </Link>
         <ChevronRightIcon size={12} />
@@ -31,9 +42,18 @@ export function DocActions({
           text={rawMarkdown}
           label="Copy Markdown"
           copiedLabel="Copied .md"
+          analyticsSource="doc_markdown"
         />
         <a
           href={rawMdHref}
+          onClick={() =>
+            trackEvent("external_link_clicked", {
+              source: "doc_actions",
+              label: "View .md",
+              destination: rawMdHref,
+              category: "raw_markdown",
+            })
+          }
           className="tactile inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-[11.5px] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
         >
           <span>View .md</span>

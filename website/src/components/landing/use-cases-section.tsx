@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import { TrackedLink } from "@/components/analytics/tracked-link";
 import { ArrowRightIcon } from "@/components/icons";
 
 export interface FaqEntry {
@@ -71,13 +71,15 @@ export function UseCasesSection() {
                 Direct answers on how pactum fits alongside Protobuf, OpenAPI,
                 tRPC, Zod, UniFFI, and NAPI-RS.
               </p>
-              <Link
+              <TrackedLink
                 href="/docs/why-pactum"
+                analyticsSource="use_cases_cta"
+                analyticsLabel="Read full comparison"
                 className="tactile mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--surface)] px-4 text-[13.5px] font-medium text-[var(--ink)] shadow-[var(--shadow-card)] hover:bg-[var(--well)]"
               >
                 <span>Read full comparison</span>
                 <ArrowRightIcon size={14} />
-              </Link>
+              </TrackedLink>
             </div>
           </div>
 
@@ -89,13 +91,15 @@ export function UseCasesSection() {
                 </dt>
                 <dd className="mt-2.5 text-[14.5px] leading-[1.68] text-[var(--ink-secondary)] [text-wrap:pretty]">
                   <p>{item.answer}</p>
-                  <Link
+                  <TrackedLink
                     href={item.docHref}
+                    analyticsSource="faq_doc_link"
+                    analyticsLabel={item.docLabel}
                     className="mt-2.5 inline-flex items-center gap-1 font-mono text-[12px] text-[var(--accent)] hover:text-[var(--accent-hover)]"
                   >
                     <span>{item.docLabel}</span>
                     <ArrowRightIcon size={12} />
-                  </Link>
+                  </TrackedLink>
                 </dd>
               </div>
             ))}

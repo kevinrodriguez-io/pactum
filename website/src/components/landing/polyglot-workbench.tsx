@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { trackEvent } from "@/lib/analytics";
 import { CopyButton } from "@/components/copy-button";
 
 export interface WorkbenchTab {
@@ -61,7 +62,12 @@ export function PolyglotWorkbench({
                   Source of Truth
                 </span>
               </div>
-              <CopyButton text={rustCode} compact label="Copy Rust contract" />
+              <CopyButton
+                text={rustCode}
+                compact
+                label="Copy Rust contract"
+                analyticsSource="workbench_rust"
+              />
             </div>
             <div
               className="flex-1 overflow-x-auto px-4 py-4"
@@ -90,7 +96,16 @@ export function PolyglotWorkbench({
                       role="tab"
                       type="button"
                       aria-selected={active}
-                      onClick={() => setActiveId(tab.id)}
+                      onClick={() => {
+                        if (tab.id !== activeTab.id) {
+                          trackEvent("inspector_tab_viewed", {
+                            component: "polyglot_workbench",
+                            tab_id: tab.id,
+                            tab_label: tab.label,
+                          });
+                        }
+                        setActiveId(tab.id);
+                      }}
                       className={`tactile relative shrink-0 rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium ${
                         active
                           ? "text-[var(--ink)]"
@@ -124,6 +139,7 @@ export function PolyglotWorkbench({
                 text={activeTab.code}
                 compact
                 label={`Copy ${activeTab.label} snippet`}
+                analyticsSource="workbench_target"
               />
             </div>
 

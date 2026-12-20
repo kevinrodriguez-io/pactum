@@ -1,5 +1,4 @@
 import React from "react";
-import Link from "next/link";
 import {
   buildDocRawMarkdown,
   getDocNeighbors,
@@ -7,6 +6,8 @@ import {
 } from "@/lib/docs";
 import { renderMarkdown } from "@/lib/markdown";
 import { SITE_NAME, SITE_URL, SITE_VERSION } from "@/lib/site";
+import { DocReadTracker } from "@/components/analytics/doc-read-tracker";
+import { TrackedLink } from "@/components/analytics/tracked-link";
 import { JsonLd } from "@/components/json-ld";
 import { DocActions } from "./doc-actions";
 import { DocsToc } from "./docs-toc";
@@ -73,6 +74,11 @@ export async function DocArticle({ doc }: { doc: DocPage }) {
 
   return (
     <div className="flex min-w-0 flex-1 justify-between gap-8">
+      <DocReadTracker
+        slug={doc.slug.join("/") || "index"}
+        section={doc.section}
+        title={doc.title}
+      />
       <JsonLd data={techArticleJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <article className="min-w-0 flex-1 max-w-[740px] px-4 py-8 sm:px-8 lg:px-10">
@@ -98,8 +104,10 @@ export async function DocArticle({ doc }: { doc: DocPage }) {
           className="mt-14 grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-7 sm:grid-cols-2"
         >
           {prev ? (
-            <Link
+            <TrackedLink
               href={prev.href}
+              analyticsSource="docs_pagination_prev"
+              analyticsLabel={prev.title}
               className="tactile group rounded-[12px] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] hover:bg-[var(--well)]/70"
             >
               <div className="font-mono text-[11px] text-[var(--muted)]">
@@ -108,14 +116,16 @@ export async function DocArticle({ doc }: { doc: DocPage }) {
               <div className="mt-1 text-[14px] font-semibold text-[var(--ink)] group-hover:text-[var(--accent)]">
                 {prev.title}
               </div>
-            </Link>
+            </TrackedLink>
           ) : (
             <div />
           )}
 
           {next ? (
-            <Link
+            <TrackedLink
               href={next.href}
+              analyticsSource="docs_pagination_next"
+              analyticsLabel={next.title}
               className="tactile group rounded-[12px] bg-[var(--surface)] p-4 text-right shadow-[var(--shadow-card)] hover:bg-[var(--well)]/70"
             >
               <div className="font-mono text-[11px] text-[var(--muted)]">
@@ -124,7 +134,7 @@ export async function DocArticle({ doc }: { doc: DocPage }) {
               <div className="mt-1 text-[14px] font-semibold text-[var(--ink)] group-hover:text-[var(--accent)]">
                 {next.title}
               </div>
-            </Link>
+            </TrackedLink>
           ) : (
             <div />
           )}

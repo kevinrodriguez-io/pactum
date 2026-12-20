@@ -19,7 +19,12 @@ export function CodeBlock({ code, html, lang = "text", title }: CodeBlockProps) 
         <span className="font-mono text-[11.5px] font-medium tracking-tight text-[var(--muted)]">
           {displayLabel}
         </span>
-        <CopyButton text={code} compact label={`Copy ${displayLabel} code`} />
+        <CopyButton
+          text={code}
+          compact
+          label={`Copy ${displayLabel} code`}
+          analyticsSource="doc_code_block"
+        />
       </div>
       <div
         className="overflow-x-auto px-4 py-3.5"

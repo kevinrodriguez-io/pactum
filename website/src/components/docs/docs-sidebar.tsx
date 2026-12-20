@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import type { NavGroup } from "@/lib/docs";
+import { trackEvent } from "@/lib/analytics";
 import { ArrowUpRightIcon, ChevronRightIcon, CloseIcon, MenuIcon } from "@/components/icons";
 
 interface DocsSidebarProps {
@@ -14,10 +15,12 @@ interface DocsSidebarProps {
 function SidebarContent({
   groups,
   pathname,
+  source,
   onNavigate,
 }: {
   groups: NavGroup[];
   pathname: string;
+  source: "docs_sidebar" | "docs_sidebar_mobile";
   onNavigate?: () => void;
 }) {
   return (
@@ -35,7 +38,14 @@ function SidebarContent({
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      onClick={onNavigate}
+                      onClick={() => {
+                        trackEvent("navigation_clicked", {
+                          source,
+                          label: item.title,
+                          destination: item.href,
+                        });
+                        onNavigate?.();
+                      }}
                       className={`relative flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[13.5px] transition-colors duration-150 ${
                         active
                           ? "font-medium text-[var(--ink)]"
@@ -89,6 +99,14 @@ function SidebarContent({
             <li key={ep.href}>
               <a
                 href={ep.href}
+                onClick={() =>
+                  trackEvent("external_link_clicked", {
+                    source,
+                    label: ep.label,
+                    destination: ep.href,
+                    category: "agent_endpoint",
+                  })
+                }
                 className="flex items-center justify-between rounded-[6px] px-1.5 py-1 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--accent)]"
               >
                 <span>{ep.label}</span>
@@ -116,7 +134,14 @@ export function DocsSidebar({ groups }: DocsSidebarProps) {
       <div className="border-b border-[var(--border)] bg-[var(--ground)] px-4 py-2 lg:hidden">
         <button
           type="button"
-          onClick={() => setDrawerOpen(true)}
+          onClick={() => {
+            setDrawerOpen(true);
+            trackEvent("navigation_clicked", {
+              source: "docs_sidebar_mobile_toggle",
+              label: "open",
+              destination: pathname,
+            });
+          }}
           className="tactile flex min-h-[44px] w-full items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13.5px] font-medium text-[var(--ink)]"
         >
           <span className="flex items-center gap-2">
@@ -137,7 +162,11 @@ export function DocsSidebar({ groups }: DocsSidebarProps) {
       {/* Desktop sticky sidebar */}
       <aside className="hidden w-[248px] shrink-0 border-r border-[var(--border)] lg:block">
         <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto px-3 py-7">
-          <SidebarContent groups={groups} pathname={pathname} />
+          <SidebarContent
+            groups={groups}
+            pathname={pathname}
+            source="docs_sidebar"
+          />
         </div>
       </aside>
 
@@ -182,6 +211,7 @@ export function DocsSidebar({ groups }: DocsSidebarProps) {
                 <SidebarContent
                   groups={groups}
                   pathname={pathname}
+                  source="docs_sidebar_mobile"
                   onNavigate={() => setDrawerOpen(false)}
                 />
               </div>

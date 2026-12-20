@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { SITE_VERSION } from "@/lib/site";
+import { trackEvent } from "@/lib/analytics";
 import { ArrowRightIcon, TerminalIcon } from "@/components/icons";
 import { CopyButton } from "@/components/copy-button";
 
@@ -148,6 +149,13 @@ export function HeroSection() {
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href="/docs/getting-started"
+                onClick={() =>
+                  trackEvent("navigation_clicked", {
+                    source: "hero_cta",
+                    label: "Read the Docs",
+                    destination: "/docs/getting-started",
+                  })
+                }
                 className="tactile inline-flex h-11 items-center gap-2 rounded-[10px] bg-[var(--ink)] px-5 text-[14px] font-medium text-[var(--ground)] hover:opacity-90"
               >
                 <span>Read the Docs</span>
@@ -155,6 +163,13 @@ export function HeroSection() {
               </Link>
               <Link
                 href="/docs/for-agents"
+                onClick={() =>
+                  trackEvent("navigation_clicked", {
+                    source: "hero_cta",
+                    label: "Docs for Agents",
+                    destination: "/docs/for-agents",
+                  })
+                }
                 className="tactile inline-flex h-11 items-center gap-2 rounded-[10px] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--ink)] shadow-[var(--shadow-card)] hover:bg-[var(--well)]"
               >
                 <TerminalIcon size={15} className="text-[var(--accent)]" />
@@ -162,6 +177,14 @@ export function HeroSection() {
               </Link>
               <a
                 href="/llms.txt"
+                onClick={() =>
+                  trackEvent("external_link_clicked", {
+                    source: "hero_cta",
+                    label: "/llms.txt",
+                    destination: "/llms.txt",
+                    category: "agent_endpoint",
+                  })
+                }
                 className="tactile inline-flex h-11 items-center rounded-[10px] px-3 font-mono text-[12.5px] text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 /llms.txt
@@ -184,7 +207,16 @@ export function HeroSection() {
                         role="tab"
                         type="button"
                         aria-selected={active}
-                        onClick={() => setInstallId(mode.id)}
+                        onClick={() => {
+                          if (mode.id !== installId) {
+                            trackEvent("inspector_tab_viewed", {
+                              component: "hero_install",
+                              tab_id: mode.id,
+                              tab_label: mode.label,
+                            });
+                          }
+                          setInstallId(mode.id);
+                        }}
                         className={`tactile relative rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
                           active
                             ? "text-[var(--ink)]"
@@ -222,6 +254,7 @@ export function HeroSection() {
                   text={activeInstall.command}
                   compact
                   label={`Copy ${activeInstall.label} install command`}
+                  analyticsSource="hero_install"
                 />
               </div>
 
@@ -251,7 +284,16 @@ export function HeroSection() {
                         role="tab"
                         type="button"
                         aria-selected={active}
-                        onClick={() => setPhaseId(phase.id)}
+                        onClick={() => {
+                          if (phase.id !== phaseId) {
+                            trackEvent("inspector_tab_viewed", {
+                              component: "hero_phase",
+                              tab_id: phase.id,
+                              tab_label: phase.label,
+                            });
+                          }
+                          setPhaseId(phase.id);
+                        }}
                         className={`tactile relative rounded-[6px] px-2 py-1 font-mono text-[11px] font-medium ${
                           active
                             ? "text-[var(--ink)]"

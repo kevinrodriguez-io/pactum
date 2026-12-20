@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { GITHUB_URL, SITE_VERSION } from "@/lib/site";
+import { trackEvent } from "@/lib/analytics";
 import { useUi } from "./providers";
 import {
   CloseIcon,
@@ -34,6 +35,13 @@ export function SiteHeader() {
         <div className="flex items-center gap-6">
           <Link
             href="/"
+            onClick={() =>
+              trackEvent("navigation_clicked", {
+                source: "header_logo",
+                label: "pactum",
+                destination: "/",
+              })
+            }
             className="flex items-center gap-2 text-[var(--ink)] transition-opacity duration-150 hover:opacity-85"
           >
             <PactumMark size={22} />
@@ -60,6 +68,13 @@ export function SiteHeader() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  onClick={() =>
+                    trackEvent("navigation_clicked", {
+                      source: "header_nav",
+                      label: link.label,
+                      destination: link.href,
+                    })
+                  }
                   className={`rounded-[8px] px-2.5 py-1.5 text-[13.5px] font-medium transition-colors duration-150 ${
                     active
                       ? "bg-[var(--well)] text-[var(--ink)]"
@@ -76,7 +91,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={openSearch}
+            onClick={() => openSearch("header_button")}
             className="tactile hidden h-8 items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)] sm:inline-flex"
             aria-label="Search documentation (Command K)"
           >
@@ -89,7 +104,7 @@ export function SiteHeader() {
 
           <button
             type="button"
-            onClick={openSearch}
+            onClick={() => openSearch("mobile_button")}
             className="tactile inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] text-[var(--ink-secondary)] hover:bg-[var(--well)] hover:text-[var(--ink)] sm:hidden"
             aria-label="Search documentation"
           >
@@ -98,7 +113,7 @@ export function SiteHeader() {
 
           <button
             type="button"
-            onClick={toggleTheme}
+            onClick={() => toggleTheme("header")}
             className="tactile inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] text-[var(--ink-secondary)] hover:bg-[var(--well)] hover:text-[var(--ink)] sm:min-h-[32px] sm:min-w-[32px]"
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
           >
@@ -109,6 +124,14 @@ export function SiteHeader() {
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              trackEvent("external_link_clicked", {
+                source: "header",
+                label: "GitHub",
+                destination: GITHUB_URL,
+                category: "github",
+              })
+            }
             className="tactile hidden h-8 w-8 items-center justify-center rounded-[8px] text-[var(--ink-secondary)] hover:bg-[var(--well)] hover:text-[var(--ink)] sm:inline-flex"
             aria-label="GitHub repository"
           >
@@ -117,7 +140,15 @@ export function SiteHeader() {
 
           <button
             type="button"
-            onClick={() => setMobileOpen((v) => !v)}
+            onClick={() => {
+              const next = !mobileOpen;
+              setMobileOpen(next);
+              trackEvent("navigation_clicked", {
+                source: "mobile_nav_toggle",
+                label: next ? "open" : "close",
+                destination: pathname,
+              });
+            }}
             className="tactile inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] text-[var(--ink-secondary)] hover:bg-[var(--well)] hover:text-[var(--ink)] md:hidden"
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
@@ -142,7 +173,14 @@ export function SiteHeader() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={() => {
+                    trackEvent("navigation_clicked", {
+                      source: "mobile_nav",
+                      label: link.label,
+                      destination: link.href,
+                    });
+                    setMobileOpen(false);
+                  }}
                   className="flex min-h-[44px] items-center rounded-[8px] px-3 text-[15px] font-medium text-[var(--ink)] hover:bg-[var(--well)]"
                 >
                   {link.label}
@@ -151,12 +189,28 @@ export function SiteHeader() {
               <div className="mt-2 flex items-center gap-2 border-t border-[var(--border)] pt-3 font-mono text-xs">
                 <a
                   href="/llms.txt"
+                  onClick={() =>
+                    trackEvent("external_link_clicked", {
+                      source: "mobile_nav",
+                      label: "/llms.txt",
+                      destination: "/llms.txt",
+                      category: "agent_endpoint",
+                    })
+                  }
                   className="flex min-h-[44px] items-center rounded-[8px] border border-[var(--border)] px-3 text-[var(--ink-secondary)]"
                 >
                   /llms.txt
                 </a>
                 <a
                   href="/skill.md"
+                  onClick={() =>
+                    trackEvent("external_link_clicked", {
+                      source: "mobile_nav",
+                      label: "/skill.md",
+                      destination: "/skill.md",
+                      category: "agent_endpoint",
+                    })
+                  }
                   className="flex min-h-[44px] items-center rounded-[8px] border border-[var(--border)] px-3 text-[var(--ink-secondary)]"
                 >
                   /skill.md
@@ -165,6 +219,14 @@ export function SiteHeader() {
                   href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent("external_link_clicked", {
+                      source: "mobile_nav",
+                      label: "GitHub",
+                      destination: GITHUB_URL,
+                      category: "github",
+                    })
+                  }
                   className="flex min-h-[44px] items-center rounded-[8px] border border-[var(--border)] px-3 text-[var(--ink-secondary)]"
                 >
                   GitHub

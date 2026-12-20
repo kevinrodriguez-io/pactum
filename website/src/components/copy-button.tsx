@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { trackEvent } from "@/lib/analytics";
 import { CheckIcon, CopyIcon } from "./icons";
 
 interface CopyButtonProps {
@@ -10,6 +11,7 @@ interface CopyButtonProps {
   copiedLabel?: string;
   className?: string;
   compact?: boolean;
+  analyticsSource?: string;
 }
 
 export function CopyButton({
@@ -18,12 +20,14 @@ export function CopyButton({
   copiedLabel = "Copied",
   className = "",
   compact = false,
+  analyticsSource = "copy_button",
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(text);
+      trackEvent("content_copied", { source: analyticsSource, label });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -36,6 +40,7 @@ export function CopyButton({
       textarea.select();
       document.execCommand("copy");
       document.body.removeChild(textarea);
+      trackEvent("content_copied", { source: analyticsSource, label });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     }

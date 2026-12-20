@@ -1,6 +1,9 @@
 import React from "react";
-import Link from "next/link";
 import { CRATES_URL, GITHUB_URL, NPM_URL, SITE_VERSION } from "@/lib/site";
+import {
+  TrackedAnchor,
+  TrackedLink,
+} from "./analytics/tracked-link";
 import { PactumMark } from "./icons";
 
 export function SiteFooter() {
@@ -33,34 +36,64 @@ export function SiteFooter() {
             </h3>
             <ul className="space-y-2 text-[13.5px] text-[var(--ink-secondary)]">
               <li>
-                <Link href="/docs" className="hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs"
+                  analyticsSource="footer_docs"
+                  analyticsLabel="Overview & Architecture"
+                  className="hover:text-[var(--ink)]"
+                >
                   Overview &amp; Architecture
-                </Link>
+                </TrackedLink>
               </li>
               <li>
-                <Link href="/docs/getting-started" className="hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs/getting-started"
+                  analyticsSource="footer_docs"
+                  analyticsLabel="Quick Start & Setup"
+                  className="hover:text-[var(--ink)]"
+                >
                   Quick Start &amp; Setup
-                </Link>
+                </TrackedLink>
               </li>
               <li>
-                <Link href="/docs/annotations" className="hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs/annotations"
+                  analyticsSource="footer_docs"
+                  analyticsLabel="Models, Rules & Validation"
+                  className="hover:text-[var(--ink)]"
+                >
                   Models, Rules &amp; Validation
-                </Link>
+                </TrackedLink>
               </li>
               <li>
-                <Link href="/docs/business-logic" className="hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs/business-logic"
+                  analyticsSource="footer_docs"
+                  analyticsLabel="Shared Business Logic"
+                  className="hover:text-[var(--ink)]"
+                >
                   Shared Business Logic
-                </Link>
+                </TrackedLink>
               </li>
               <li>
-                <Link href="/docs/testing" className="hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs/testing"
+                  analyticsSource="footer_docs"
+                  analyticsLabel="Testing in Rust"
+                  className="hover:text-[var(--ink)]"
+                >
                   Testing in Rust
-                </Link>
+                </TrackedLink>
               </li>
               <li>
-                <Link href="/docs/cli" className="hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs/cli"
+                  analyticsSource="footer_docs"
+                  analyticsLabel="CLI Reference"
+                  className="hover:text-[var(--ink)]"
+                >
                   CLI Reference
-                </Link>
+                </TrackedLink>
               </li>
             </ul>
           </div>
@@ -71,29 +104,58 @@ export function SiteFooter() {
             </h3>
             <ul className="space-y-2 font-mono text-[13px] text-[var(--ink-secondary)]">
               <li>
-                <Link href="/docs/for-agents" className="font-sans text-[13.5px] hover:text-[var(--ink)]">
+                <TrackedLink
+                  href="/docs/for-agents"
+                  analyticsSource="footer_agent"
+                  analyticsLabel="Agent Integration Guide"
+                  className="font-sans text-[13.5px] hover:text-[var(--ink)]"
+                >
                   Agent Integration Guide
-                </Link>
+                </TrackedLink>
               </li>
               <li>
-                <a href="/llms.txt" className="hover:text-[var(--accent)]">
+                <TrackedAnchor
+                  href="/llms.txt"
+                  analyticsSource="footer_agent"
+                  analyticsLabel="/llms.txt"
+                  analyticsCategory="agent_endpoint"
+                  className="hover:text-[var(--accent)]"
+                >
                   /llms.txt
-                </a>
+                </TrackedAnchor>
               </li>
               <li>
-                <a href="/llms-full.txt" className="hover:text-[var(--accent)]">
+                <TrackedAnchor
+                  href="/llms-full.txt"
+                  analyticsSource="footer_agent"
+                  analyticsLabel="/llms-full.txt"
+                  analyticsCategory="agent_endpoint"
+                  className="hover:text-[var(--accent)]"
+                >
                   /llms-full.txt
-                </a>
+                </TrackedAnchor>
               </li>
               <li>
-                <a href="/skill.md" className="hover:text-[var(--accent)]">
+                <TrackedAnchor
+                  href="/skill.md"
+                  analyticsSource="footer_agent"
+                  analyticsLabel="/skill.md"
+                  analyticsCategory="agent_endpoint"
+                  className="hover:text-[var(--accent)]"
+                >
                   /skill.md
-                </a>
+                </TrackedAnchor>
               </li>
               <li>
-                <a href="/llms-index.json" className="hover:text-[var(--accent)]">
+                <TrackedAnchor
+                  href="/llms-index.json"
+                  analyticsSource="footer_agent"
+                  analyticsLabel="/llms-index.json"
+                  analyticsCategory="agent_endpoint"
+                  className="hover:text-[var(--accent)]"
+                >
                   /llms-index.json
-                </a>
+                </TrackedAnchor>
               </li>
             </ul>
           </div>
@@ -104,42 +166,53 @@ export function SiteFooter() {
             </h3>
             <ul className="space-y-2 text-[13.5px] text-[var(--ink-secondary)]">
               <li>
-                <a
+                <TrackedAnchor
                   href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  analyticsSource="footer_packages"
+                  analyticsLabel="GitHub Repository"
+                  analyticsCategory="github"
                   className="hover:text-[var(--ink)]"
                 >
                   GitHub Repository
-                </a>
+                </TrackedAnchor>
               </li>
               <li>
-                <a
+                <TrackedAnchor
                   href={CRATES_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  analyticsSource="footer_packages"
+                  analyticsLabel="crates.io / pactum"
+                  analyticsCategory="crates"
                   className="hover:text-[var(--ink)]"
                 >
                   crates.io / pactum
-                </a>
+                </TrackedAnchor>
               </li>
               <li>
-                <a
+                <TrackedAnchor
                   href={NPM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  analyticsSource="footer_packages"
+                  analyticsLabel="npm / pactum-client"
+                  analyticsCategory="npm"
                   className="hover:text-[var(--ink)]"
                 >
                   npm / pactum-client
-                </a>
+                </TrackedAnchor>
               </li>
               <li>
-                <Link
+                <TrackedLink
                   href="/docs/versions-and-examples"
+                  analyticsSource="footer_packages"
+                  analyticsLabel="Pinned Versions & Examples"
                   className="hover:text-[var(--ink)]"
                 >
                   Pinned Versions &amp; Examples
-                </Link>
+                </TrackedLink>
               </li>
             </ul>
           </div>

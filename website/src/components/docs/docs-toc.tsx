@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import type { TocItem } from "@/lib/docs";
+import { trackEvent } from "@/lib/analytics";
 import { ArrowUpRightIcon } from "@/components/icons";
 
 interface DocsTocProps {
@@ -58,6 +59,13 @@ export function DocsToc({ headings, rawMdHref }: DocsTocProps) {
                   <li key={heading.id}>
                     <a
                       href={`#${heading.id}`}
+                      onClick={() =>
+                        trackEvent("navigation_clicked", {
+                          source: "docs_toc_heading",
+                          label: heading.text,
+                          destination: `#${heading.id}`,
+                        })
+                      }
                       className={`-ml-px block border-l py-0.5 transition-colors duration-150 ${
                         heading.level === 3 ? "pl-5" : "pl-3"
                       } ${
@@ -81,6 +89,14 @@ export function DocsToc({ headings, rawMdHref }: DocsTocProps) {
           </div>
           <a
             href={rawMdHref}
+            onClick={() =>
+              trackEvent("external_link_clicked", {
+                source: "docs_toc",
+                label: "View raw .md",
+                destination: rawMdHref,
+                category: "raw_markdown",
+              })
+            }
             className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)]"
           >
             <span>View raw .md</span>

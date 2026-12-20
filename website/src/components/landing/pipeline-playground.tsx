@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
+import { trackEvent } from "@/lib/analytics";
 import { CopyButton } from "@/components/copy-button";
 import {
   loadPlaygroundWasm,
@@ -99,6 +100,20 @@ export function PipelinePlayground() {
   const [artifacts, setArtifacts] = useState<ContractArtifacts | null>(null);
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("openapi");
   const [showHex, setShowHex] = useState(false);
+  const focusValueRef = useRef<string>("");
+
+  function handleFieldFocus(value: string) {
+    focusValueRef.current = value;
+  }
+
+  function handleFieldBlur(fieldName: string, value: string) {
+    if (value !== focusValueRef.current) {
+      trackEvent("playground_interacted", {
+        action: "edit_field",
+        target: fieldName,
+      });
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -197,6 +212,11 @@ export function PipelinePlayground() {
                 onClick={() => {
                   setScope(preset.scope);
                   setInput(preset.input);
+                  trackEvent("playground_interacted", {
+                    action: "preset",
+                    target: preset.id,
+                    value: preset.label,
+                  });
                 }}
                 className="tactile rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
               >
@@ -227,7 +247,16 @@ export function PipelinePlayground() {
                       role="tab"
                       type="button"
                       aria-selected={active}
-                      onClick={() => setScope(mode)}
+                      onClick={() => {
+                        if (mode !== scope) {
+                          trackEvent("playground_interacted", {
+                            action: "scope",
+                            target: "validation_scope",
+                            value: mode,
+                          });
+                        }
+                        setScope(mode);
+                      }}
                       className={`tactile relative rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium ${
                         active ? "text-[var(--ink)]" : "text-[var(--muted)]"
                       }`}
@@ -267,6 +296,8 @@ export function PipelinePlayground() {
                 <input
                   id="pg-handle"
                   value={input.hostHandle}
+                  onFocus={(e) => handleFieldFocus(e.target.value)}
+                  onBlur={(e) => handleFieldBlur("hostHandle", e.target.value)}
                   onChange={(e) =>
                     setInput((p) => ({ ...p, hostHandle: e.target.value }))
                   }
@@ -287,6 +318,8 @@ export function PipelinePlayground() {
                 <input
                   id="pg-reach"
                   value={input.reachAt}
+                  onFocus={(e) => handleFieldFocus(e.target.value)}
+                  onBlur={(e) => handleFieldBlur("reachAt", e.target.value)}
                   onChange={(e) =>
                     setInput((p) => ({ ...p, reachAt: e.target.value }))
                   }
@@ -307,6 +340,8 @@ export function PipelinePlayground() {
                 <input
                   id="pg-tags"
                   value={input.tagsRaw}
+                  onFocus={(e) => handleFieldFocus(e.target.value)}
+                  onBlur={(e) => handleFieldBlur("tags", e.target.value)}
                   onChange={(e) =>
                     setInput((p) => ({ ...p, tagsRaw: e.target.value }))
                   }
@@ -325,6 +360,8 @@ export function PipelinePlayground() {
                   <input
                     id="pg-start"
                     value={input.startAtMs}
+                    onFocus={(e) => handleFieldFocus(e.target.value)}
+                    onBlur={(e) => handleFieldBlur("startAtMs", e.target.value)}
                     onChange={(e) =>
                       setInput((p) => ({ ...p, startAtMs: e.target.value }))
                     }
@@ -341,6 +378,8 @@ export function PipelinePlayground() {
                   <input
                     id="pg-end"
                     value={input.endAtMs}
+                    onFocus={(e) => handleFieldFocus(e.target.value)}
+                    onBlur={(e) => handleFieldBlur("endAtMs", e.target.value)}
                     onChange={(e) =>
                       setInput((p) => ({ ...p, endAtMs: e.target.value }))
                     }
@@ -425,7 +464,15 @@ export function PipelinePlayground() {
                         <div className="mt-2.5 border-t border-[var(--border)] pt-2">
                           <button
                             type="button"
-                            onClick={() => setShowHex((v) => !v)}
+                            onClick={() => {
+                              const next = !showHex;
+                              setShowHex(next);
+                              trackEvent("playground_interacted", {
+                                action: "toggle_hex",
+                                target: "msgpack_hex",
+                                value: next ? "open" : "close",
+                              });
+                            }}
                             className="text-[11px] font-medium text-[var(--accent)] hover:underline"
                           >
                             {showHex ? "Hide" : "Inspect"} MessagePack hex bytes
@@ -476,7 +523,16 @@ export function PipelinePlayground() {
                     role="tab"
                     type="button"
                     aria-selected={active}
-                    onClick={() => setArtifactTab(tab.id)}
+                    onClick={() => {
+                      if (tab.id !== artifactTab) {
+                        trackEvent("inspector_tab_viewed", {
+                          component: "playground_artifact",
+                          tab_id: tab.id,
+                          tab_label: tab.label,
+                        });
+                      }
+                      setArtifactTab(tab.id);
+                    }}
                     className={`tactile rounded-[7px] px-2.5 py-1 font-mono text-[11.5px] font-medium transition-colors ${
                       active
                         ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
@@ -493,7 +549,12 @@ export function PipelinePlayground() {
                 {activeArtifactMeta.filename} · rendered live by Rust WASM
               </span>
               {activeArtifactContent && (
-                <CopyButton text={activeArtifactContent} compact />
+                <CopyButton
+                  text={activeArtifactContent}
+                  compact
+                  label={`Copy ${activeArtifactMeta.label}`}
+                  analyticsSource="playground_artifact"
+                />
               )}
             </div>
           </div>

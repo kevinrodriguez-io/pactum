@@ -1,6 +1,10 @@
 import React from "react";
-import Link from "next/link";
 import { GITHUB_URL } from "@/lib/site";
+import { SectionViewTracker } from "@/components/analytics/section-view-tracker";
+import {
+  TrackedAnchor,
+  TrackedLink,
+} from "@/components/analytics/tracked-link";
 import { ArrowUpRightIcon } from "@/components/icons";
 
 type SupportState = "native" | "partial" | "none";
@@ -223,7 +227,7 @@ export function CompatibilityMatrix() {
         </div>
 
         {/* Six end-to-end runnable examples */}
-        <div className="mt-16">
+        <SectionViewTracker page="home" section="examples_list" className="mt-16">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h3 className="text-[1.25rem] font-semibold tracking-[-0.025em] text-[var(--ink)]">
@@ -233,22 +237,27 @@ export function CompatibilityMatrix() {
                 Verified continuously by <code className="font-mono text-[12.5px]">scripts/verify-examples.sh</code>.
               </p>
             </div>
-            <Link
+            <TrackedLink
               href="/docs/versions-and-examples"
+              analyticsSource="compatibility_cta"
+              analyticsLabel="Versions & crates"
               className="font-mono text-[12.5px] text-[var(--accent)] hover:text-[var(--accent-hover)]"
             >
               Versions &amp; crates →
-            </Link>
+            </TrackedLink>
           </div>
 
           <div className="overflow-hidden rounded-[14px] bg-[var(--surface)] shadow-[var(--shadow-card)]">
             <ul className="divide-y divide-[var(--border)]">
               {EXAMPLES.map((ex) => (
                 <li key={ex.name}>
-                  <a
+                  <TrackedAnchor
                     href={`${GITHUB_URL}/tree/main/examples/${ex.name}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    analyticsSource="examples_list"
+                    analyticsLabel={ex.name}
+                    analyticsCategory="example"
                     className="grid grid-cols-1 items-center gap-2 px-4 py-3.5 transition-colors duration-150 hover:bg-[var(--well)]/60 sm:grid-cols-12 sm:gap-4"
                   >
                     <span className="font-mono text-[13.5px] font-semibold text-[var(--ink)] sm:col-span-2">
@@ -264,12 +273,12 @@ export function CompatibilityMatrix() {
                       <span>{ex.clients}</span>
                       <ArrowUpRightIcon size={14} className="shrink-0" />
                     </span>
-                  </a>
+                  </TrackedAnchor>
                 </li>
               ))}
             </ul>
           </div>
-        </div>
+        </SectionViewTracker>
       </div>
     </section>
   );

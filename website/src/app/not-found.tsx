@@ -1,5 +1,8 @@
 import React from "react";
-import Link from "next/link";
+import {
+  TrackedAnchor,
+  TrackedLink,
+} from "@/components/analytics/tracked-link";
 import { ArrowRightIcon } from "@/components/icons";
 
 export default function NotFound() {
@@ -14,28 +17,35 @@ export default function NotFound() {
       <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
         The documentation page or endpoint you requested does not exist. Start
         from the docs overview or inspect{" "}
-        <a
+        <TrackedAnchor
           href="/llms.txt"
+          analyticsSource="not_found"
+          analyticsLabel="/llms.txt"
+          analyticsCategory="agent_endpoint"
           className="font-mono text-[13.5px] text-[var(--ink)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--accent)]"
         >
           /llms.txt
-        </a>{" "}
+        </TrackedAnchor>{" "}
         for the full route index.
       </p>
       <div className="mt-7 flex items-center gap-3">
-        <Link
+        <TrackedLink
           href="/docs"
+          analyticsSource="not_found"
+          analyticsLabel="Docs Overview"
           className="tactile inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--ink)] px-4 text-sm font-medium text-[var(--ground)]"
         >
           <span>Docs Overview</span>
           <ArrowRightIcon size={14} />
-        </Link>
-        <Link
+        </TrackedLink>
+        <TrackedLink
           href="/"
+          analyticsSource="not_found"
+          analyticsLabel="Home"
           className="tactile inline-flex h-10 items-center rounded-[10px] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] shadow-[var(--shadow-card)]"
         >
           Home
-        </Link>
+        </TrackedLink>
       </div>
     </main>
   );
