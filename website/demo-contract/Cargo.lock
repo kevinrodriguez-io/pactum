@@ -54,7 +54,6 @@ dependencies = [
  "pactum-core",
  "pactum-macros",
  "serde",
- "serde_json",
 ]
 
 [[package]]

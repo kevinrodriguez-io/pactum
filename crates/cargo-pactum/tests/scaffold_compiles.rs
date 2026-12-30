@@ -144,5 +144,18 @@ fn scaffolded_workspace_with_added_items_compiles_and_passes_check() {
         String::from_utf8_lossy(&cargo_out.stderr),
     );
 
+    let boltffi_out = Command::new("cargo")
+        .args(["test", "-p", "shop-contract", "--features", "boltffi", "--offline"])
+        .current_dir(&temp_root)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .output()
+        .expect("run cargo test --features boltffi on scaffolded contract");
+    assert!(
+        boltffi_out.status.success(),
+        "scaffolded contract `cargo test -p shop-contract --features boltffi --offline` failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&boltffi_out.stdout),
+        String::from_utf8_lossy(&boltffi_out.stderr),
+    );
+
     run_cli(repo_root, &["check", "--dir", dir_arg]);
 }

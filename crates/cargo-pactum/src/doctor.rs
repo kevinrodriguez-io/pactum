@@ -461,14 +461,19 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
     }
 
     // 6. Agent skill validation
-    let skill_dir = dir.join(".agents/skills/pactum");
-    if skill_dir.exists() {
-        match validate_skill_dir(&skill_dir) {
-            Ok(()) => checks.push(DoctorCheck::pass(
-                "skill",
-                format!("valid Agent Skills spec at {}", skill_dir.display()),
-            )),
-            Err(err) => checks.push(DoctorCheck::fail("skill", err, None)),
+    for (label, rel) in [
+        ("skill", ".agents/skills/pactum"),
+        ("skill:migrate", ".agents/skills/pactum-migrate-boltffi"),
+    ] {
+        let skill_dir = dir.join(rel);
+        if skill_dir.exists() {
+            match validate_skill_dir(&skill_dir) {
+                Ok(()) => checks.push(DoctorCheck::pass(
+                    label,
+                    format!("valid Agent Skills spec at {}", skill_dir.display()),
+                )),
+                Err(err) => checks.push(DoctorCheck::fail(label, err, None)),
+            }
         }
     }
 

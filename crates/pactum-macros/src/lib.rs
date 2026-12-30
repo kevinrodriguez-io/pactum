@@ -113,13 +113,6 @@ pub fn describe(attr: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
-/// Alias kept for derive-style docs; prefer `#[pactum::export]`.
-#[proc_macro_derive(PactumExport)]
-pub fn derive_pactum_export(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    export::expand_derive(&input).into()
-}
-
 /// Declare a contract registry (`contract_catalog`, `contract_idl_json`, `contract_json_schema`, `contract_openapi_json`, etc.).
 #[proc_macro]
 pub fn contract(input: TokenStream) -> TokenStream {

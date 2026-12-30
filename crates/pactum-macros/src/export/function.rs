@@ -320,18 +320,12 @@ pub(crate) fn split_pactum_result(ty: &Type) -> Option<Type> {
     };
     let segs = &err_path.path.segments;
     let is_pactum_err = match segs.len() {
-        1 => matches!(
-            segs[0].ident.to_string().as_str(),
-            "Error" | "PactumError" | "WireError"
-        ),
+        1 => matches!(segs[0].ident.to_string().as_str(), "Error" | "PactumError"),
         _ => {
             segs.first().is_some_and(|first| first.ident == "pactum")
-                && segs.last().is_some_and(|last| {
-                    matches!(
-                        last.ident.to_string().as_str(),
-                        "Error" | "PactumError" | "WireError"
-                    )
-                })
+                && segs
+                    .last()
+                    .is_some_and(|last| matches!(last.ident.to_string().as_str(), "Error" | "PactumError"))
         }
     };
     if is_pactum_err {

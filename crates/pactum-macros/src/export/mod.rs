@@ -1,11 +1,10 @@
-use heck::ToSnakeCase;
 use pactum_syntax::scope::parse_scope_config;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
-use syn::{DeriveInput, Error, Ident, Item, Meta, Path, Result, TypeParamBound};
+use syn::{Error, Ident, Item, Meta, Path, Result, TypeParamBound};
 
 mod function;
 mod model;
@@ -137,48 +136,6 @@ pub fn expand(attr: TokenStream, item: Item) -> Result<TokenStream> {
             other,
             "#[pactum::export] only supports structs, enums, traits, and functions",
         )),
-    }
-}
-
-pub fn expand_derive(input: &DeriveInput) -> TokenStream {
-    let vis = &input.vis;
-    let name = &input.ident;
-    let snake = name.unraw().to_string().to_snake_case();
-    let decode_fn = format_ident!("decode_{snake}");
-    let encode_fn = format_ident!("encode_{snake}");
-    let decode_with_fn = format_ident!("decode_{snake}_with");
-    let encode_with_fn = format_ident!("encode_{snake}_with");
-    let max = DEFAULT_MAX_FRAME_BYTES;
-    quote! {
-        #vis fn #decode_fn(
-            bytes: &[u8],
-            format: ::pactum::Format,
-        ) -> ::core::result::Result<#name, ::pactum::Error> {
-            ::pactum::decode::<#name>(bytes, format, #max)
-        }
-
-        #vis fn #encode_fn(
-            value: #name,
-            format: ::pactum::Format,
-        ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
-            ::pactum::encode(value, format, #max)
-        }
-
-        #vis fn #decode_with_fn(
-            bytes: &[u8],
-            format: ::pactum::Format,
-            ctx: &::pactum::ValidationContext,
-        ) -> ::core::result::Result<#name, ::pactum::Error> {
-            ::pactum::decode_with::<#name>(bytes, format, #max, ctx)
-        }
-
-        #vis fn #encode_with_fn(
-            value: #name,
-            format: ::pactum::Format,
-            ctx: &::pactum::ValidationContext,
-        ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
-            ::pactum::encode_with(value, format, #max, ctx)
-        }
     }
 }
 

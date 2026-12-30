@@ -262,20 +262,7 @@ fn add_operation(
 
     if let Some(params_ty) = extras.params.as_deref() {
         if !type_exists(&src, params_ty) {
-            let placeholders: Vec<(String, String)> = parsed_segs
-                .iter()
-                .filter_map(|seg| match seg {
-                    pactum_core::PathSegment::Static(_) => None,
-                    pactum_core::PathSegment::Param(n) | pactum_core::PathSegment::Wildcard(n) => {
-                        Some((n.clone(), n.to_snake_case()))
-                    }
-                })
-                .fold(Vec::new(), |mut acc, (raw, snake)| {
-                    if !acc.iter().any(|(_, existing)| existing == &snake) {
-                        acc.push((raw, snake));
-                    }
-                    acc
-                });
+            let placeholders = extract_path_placeholders(&parsed_segs);
             let snippet = render_params_struct(params_ty, &placeholders);
             src = insert_before_contract(&src, &snippet)?;
         }
@@ -433,32 +420,22 @@ fn add_logic(crate_dir: &Path, name: &str) -> Result<(), String> {
         .map_err(|e| format!("failed to write {}: {e}", logic_rs.display()))
 }
 
-/// `(raw, snake_case)` names from `{name}` / `{*name}` / `{name:path}` / `:name` / `*name` path segments.
-#[cfg_attr(not(test), allow(dead_code))]
-fn path_placeholders(path: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    for seg in path.split('/') {
-        let name = if let Some(inner) = seg.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-            inner
-                .trim_start_matches('*')
-                .trim_end_matches("...")
-                .trim_end_matches(":path")
-        } else if let Some(n) = seg.strip_prefix(':') {
-            n
-        } else if let Some(n) = seg.strip_prefix('*') {
-            n
-        } else {
-            continue;
-        };
-        if name.is_empty() {
-            continue;
-        }
-        let snake = name.to_snake_case();
-        if !out.iter().any(|(_, existing)| *existing == snake) {
-            out.push((name.to_string(), snake));
-        }
-    }
-    out
+/// Extract `(raw, snake_case)` parameter names from parsed route segments, deduplicated by snake_case name.
+fn extract_path_placeholders(segments: &[pactum_core::PathSegment]) -> Vec<(String, String)> {
+    segments
+        .iter()
+        .filter_map(|seg| match seg {
+            pactum_core::PathSegment::Static(_) => None,
+            pactum_core::PathSegment::Param(n) | pactum_core::PathSegment::Wildcard(n) => {
+                Some((n.clone(), n.to_snake_case()))
+            }
+        })
+        .fold(Vec::new(), |mut acc, (raw, snake)| {
+            if !acc.iter().any(|(_, existing)| existing == &snake) {
+                acc.push((raw, snake));
+            }
+            acc
+        })
 }
 
 /// Path-parameter structs keep the placeholder wire names (no `rename_all`).
@@ -623,8 +600,39 @@ fn find_command_enum(src: &str) -> Option<String> {
         .map(|s| s.rsplit("::").next().unwrap_or(s).to_string())
 }
 
+fn is_boltffi_copy_primitive(ty: &str) -> bool {
+    matches!(
+        ty.trim(),
+        "bool"
+            | "char"
+            | "i8"
+            | "i16"
+            | "i32"
+            | "i64"
+            | "isize"
+            | "u8"
+            | "u16"
+            | "u32"
+            | "u64"
+            | "usize"
+            | "f32"
+            | "f64"
+    )
+}
+
+fn is_float_primitive(ty: &str) -> bool {
+    matches!(ty.trim(), "f32" | "f64")
+}
+
 fn render_struct(name: &str, fields: Option<&str>) -> String {
     let parsed_fields = parse_field_list(fields);
+    let derive_copy = !parsed_fields.is_empty()
+        && parsed_fields
+            .iter()
+            .all(|(_, fty)| is_boltffi_copy_primitive(fty));
+    let has_float = parsed_fields
+        .iter()
+        .any(|(_, fty)| is_float_primitive(fty));
     let body = if parsed_fields.is_empty() {
         "    #[norm(trim)]\n    #[check(string(min = 1, max = 120))]\n    pub value: String,\n"
             .to_string()
@@ -635,9 +643,19 @@ fn render_struct(name: &str, fields: Option<&str>) -> String {
             .collect::<Vec<_>>()
             .join("")
     };
+    let mut derives = vec!["Debug", "Clone"];
+    if derive_copy {
+        derives.push("Copy");
+    }
+    derives.push("PartialEq");
+    if !has_float {
+        derives.push("Eq");
+    }
+    derives.extend(["Serialize", "Deserialize", "Model"]);
+    let derive_list = derives.join(", ");
     format!(
         "#[export]\n\
-         #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]\n\
+         #[derive({derive_list})]\n\
          #[serde(rename_all = \"camelCase\")]\n\
          pub struct {name} {{\n\
          {body}}}\n\n"
@@ -926,18 +944,32 @@ mod tests {
 
     #[test]
     fn path_placeholders_cover_brace_colon_wildcards_and_dedupe() {
+        let segs = pactum_core::parse_path_template("/a/{orgId}/b/:item_id/{*rest}").unwrap();
         assert_eq!(
-            path_placeholders("/a/{orgId}/b/:item_id/{*rest}/{org_id}"),
+            extract_path_placeholders(&segs),
             vec![
                 ("orgId".to_string(), "org_id".to_string()),
                 ("item_id".to_string(), "item_id".to_string()),
                 ("rest".to_string(), "rest".to_string()),
             ]
         );
-        let rendered = render_params_struct("P", &path_placeholders("/x/{orgId}/{id}"));
+        let param_segs = pactum_core::parse_path_template("/x/{orgId}/{id}").unwrap();
+        let rendered = render_params_struct("P", &extract_path_placeholders(&param_segs));
         assert!(rendered.contains("#[serde(rename = \"orgId\")]\n    pub org_id: String"));
         assert!(rendered.contains("pub id: String"));
         assert!(!rendered.contains("rename_all"));
+    }
+
+    #[test]
+    fn render_struct_derives_copy_for_primitive_only_boltffi_structs() {
+        let ack = render_struct("OkAck", Some("ok:bool"));
+        assert!(ack.contains("#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]"), "got:\n{ack}");
+
+        let metric = render_struct("Quote", Some("id:i64,price:f64"));
+        assert!(metric.contains("#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Model)]"), "got:\n{metric}");
+
+        let item = render_struct("Item", Some("id:String,qty:u32"));
+        assert!(item.contains("#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]"), "got:\n{item}");
     }
 
     #[test]

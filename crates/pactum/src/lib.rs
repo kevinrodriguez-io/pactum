@@ -26,9 +26,6 @@ pub use pactum_annotations as __annotations;
 pub use pactum_annotations::__async_trait;
 #[doc(hidden)]
 pub use serde as __serde;
-#[cfg(feature = "json")]
-#[doc(hidden)]
-pub use serde_json as __serde_json;
 
 pub use pactum_annotations::{
     alphanumeric, ascii, bool_is_true, check_charset, check_email, check_hex, check_hostname,
@@ -64,8 +61,7 @@ pub use pactum_core::{
 };
 
 pub use pactum_macros::{
-    async_trait, contract, define_rule, describe, export, pactum_rule, Model, PactumExport,
-    PactumModel,
+    async_trait, contract, define_rule, describe, export, pactum_rule, Model, PactumModel,
 };
 
 /// Scaffold BoltFFI once in a contract crate and register shared host FFI types.
