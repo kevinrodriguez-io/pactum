@@ -1,61 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 296" fill="none">
-  <rect width="920" height="296" rx="16" fill="#0D1117"/>
-  <rect x="1" y="1" width="918" height="294" rx="15" stroke="#263244" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 316" fill="none">
+  <rect width="980" height="316" rx="16" fill="#0D1117"/>
+  <rect x="1" y="1" width="978" height="314" rx="15" stroke="#263244" stroke-width="1.5"/>
 
   <!-- Column 1: Rust Core -->
-  <rect x="24" y="22" width="290" height="252" rx="12" fill="#161B22" stroke="#EA580C" stroke-width="1.5"/>
-  <text x="42" y="48" fill="#FB923C" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">1. RUST CORE (ZERO IO)</text>
+  <rect x="24" y="22" width="328" height="272" rx="12" fill="#161B22" stroke="#EA580C" stroke-width="1.5"/>
+  <text x="42" y="48" fill="#FB923C" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">1. RUST CORE (ZERO IO)</text>
 
-  <rect x="40" y="64" width="258" height="60" rx="8" fill="#0D1117" stroke="#30363D"/>
-  <text x="54" y="86" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Models &amp; Validation</text>
-  <text x="54" y="108" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">define_rule! · #[norm] · #[check] · #[constraint]</text>
+  <rect x="40" y="62" width="296" height="68" rx="8" fill="#0D1117" stroke="#30363D"/>
+  <text x="54" y="84" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Models &amp; Validation</text>
+  <text x="54" y="103" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">define_rule! · #[norm] · #[check]</text>
+  <text x="54" y="119" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">#[constraint] · #[reply] · Model</text>
 
-  <rect x="40" y="132" width="258" height="60" rx="8" fill="#0D1117" stroke="#30363D"/>
-  <text x="54" y="154" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Shared Business Logic</text>
-  <text x="54" y="176" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">*-logic · #[pactum::export] fn · #[boltffi::export]</text>
+  <rect x="40" y="138" width="296" height="68" rx="8" fill="#0D1117" stroke="#30363D"/>
+  <text x="54" y="160" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Shared Business Logic</text>
+  <text x="54" y="179" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">*-logic · #[pactum::export]</text>
+  <text x="54" y="195" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">#[boltffi::export] · validate_model</text>
 
-  <rect x="40" y="200" width="258" height="60" rx="8" fill="#0D1117" stroke="#30363D"/>
-  <text x="54" y="222" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Codecs, Routes &amp; Schemas</text>
-  <text x="54" y="244" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">MsgPack · JSON · Endpoint · OpenAPI 3.1</text>
+  <rect x="40" y="214" width="296" height="68" rx="8" fill="#0D1117" stroke="#30363D"/>
+  <text x="54" y="236" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Codecs, Routes &amp; Schemas</text>
+  <text x="54" y="255" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">MsgPack · JSON · Endpoint</text>
+  <text x="54" y="271" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">IDL · JSON Schema · OpenAPI 3.1</text>
 
   <!-- Connector arrow 1 -->
-  <path d="M316 148 H342" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
-  <polygon points="342,142 352,148 342,154" fill="#38BDF8"/>
+  <path d="M356 158 H380" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="380,152 390,158 380,164" fill="#38BDF8"/>
 
   <!-- Column 2: Server Hosts -->
-  <rect x="354" y="22" width="246" height="252" rx="12" fill="#161B22" stroke="#0284C7" stroke-width="1.5"/>
-  <text x="372" y="48" fill="#38BDF8" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">2. SERVER HOSTS</text>
-  <text x="372" y="68" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="11.5">Routing · Auth · Persistence</text>
-  <g font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#E2E8F0">
-    <rect x="370" y="82" width="214" height="30" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="382" y="101">Rust: Axum</text>
-    <rect x="370" y="118" width="214" height="30" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="382" y="137">C#: ASP.NET Core (BoltFFI)</text>
-    <rect x="370" y="154" width="214" height="30" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="382" y="173">Python: FastAPI (BoltFFI)</text>
-    <rect x="370" y="190" width="214" height="30" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="382" y="209">Java: JVM (BoltFFI)</text>
-    <rect x="370" y="226" width="214" height="30" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="382" y="245">Node.js: BoltFFI WASM</text>
+  <rect x="394" y="22" width="256" height="272" rx="12" fill="#161B22" stroke="#0284C7" stroke-width="1.5"/>
+  <text x="412" y="48" fill="#38BDF8" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">2. SERVER HOSTS</text>
+  <text x="412" y="68" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5">Routing · Auth · Persistence</text>
+  <g font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#E2E8F0">
+    <rect x="410" y="84" width="224" height="32" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="424" y="104.5">Rust: Axum</text>
+    <rect x="410" y="124" width="224" height="32" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="424" y="144.5">C#: ASP.NET Core (BoltFFI)</text>
+    <rect x="410" y="164" width="224" height="32" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="424" y="184.5">Python: FastAPI (BoltFFI)</text>
+    <rect x="410" y="204" width="224" height="32" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="424" y="224.5">Java: JVM (BoltFFI)</text>
+    <rect x="410" y="244" width="224" height="32" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="424" y="264.5">Node.js: BoltFFI WASM</text>
   </g>
 
   <!-- Connector arrow 2 -->
-  <path d="M602 148 H628" stroke="#34D399" stroke-width="2.5" stroke-linecap="round"/>
-  <polygon points="628,142 638,148 628,154" fill="#34D399"/>
+  <path d="M654 158 H678" stroke="#34D399" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="678,152 688,158 678,164" fill="#34D399"/>
 
   <!-- Column 3: Clients -->
-  <rect x="640" y="22" width="256" height="252" rx="12" fill="#161B22" stroke="#059669" stroke-width="1.5"/>
-  <text x="658" y="48" fill="#34D399" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">3. CLIENTS</text>
-  <text x="658" y="68" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="11.5">Shared logic · State &amp; checks · HTTP/WS</text>
-  <g font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#E2E8F0">
-    <rect x="656" y="84" width="224" height="36" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="668" y="107">React / TS (BoltFFI WASM)</text>
-    <rect x="656" y="128" width="224" height="36" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="668" y="151">Swift: iOS / macOS (BoltFFI)</text>
-    <rect x="656" y="172" width="224" height="36" rx="6" fill="#0D1117" stroke="#30363D"/>
-    <text x="668" y="195">Kotlin: Android / JVM (BoltFFI)</text>
+  <rect x="692" y="22" width="264" height="272" rx="12" fill="#161B22" stroke="#059669" stroke-width="1.5"/>
+  <text x="710" y="48" fill="#34D399" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">3. CLIENTS</text>
+  <text x="710" y="68" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5">Shared logic · Checks · HTTP / WS</text>
+  <g font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">
+    <rect x="708" y="84" width="232" height="38" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="722" y="107.5">React / TS (BoltFFI WASM)</text>
+    <rect x="708" y="130" width="232" height="38" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="722" y="153.5">Swift: iOS / macOS (BoltFFI)</text>
+    <rect x="708" y="176" width="232" height="38" rx="6" fill="#0D1117" stroke="#30363D"/>
+    <text x="722" y="199.5">Kotlin: Android / JVM (BoltFFI)</text>
   </g>
-  <rect x="656" y="216" width="224" height="44" rx="6" fill="#1F1A12" stroke="#F59E0B" stroke-dasharray="4 3"/>
-  <text x="668" y="234" fill="#FBBF24" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">Zero-WASM: OpenAPI 3.1</text>
-  <text x="668" y="250" fill="#FCD34D" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">Schemas &amp; routes only (server rules)</text>
+  <rect x="708" y="224" width="232" height="52" rx="6" fill="#1F1A12" stroke="#F59E0B" stroke-dasharray="4 3"/>
+  <text x="722" y="245" fill="#FBBF24" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700">Zero-WASM: OpenAPI 3.1</text>
+  <text x="722" y="263" fill="#FCD34D" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5">pactum-client · Schemas &amp; routes</text>
 </svg>
