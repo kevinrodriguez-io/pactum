@@ -819,18 +819,25 @@ mod tests {
 
     #[test]
     fn resolves_python_executable_paths_against_base_dir() {
-        let base = Path::new("/workspace/examples/todos");
+        let base = env::temp_dir()
+            .join("workspace")
+            .join("examples")
+            .join("todos");
+        let abs_py = env::temp_dir().join("python3");
+        let abs_py_str = abs_py.to_string_lossy().to_string();
         assert_eq!(
-            resolve_executable_path(base, "python3").unwrap(),
+            resolve_executable_path(&base, "python3").unwrap(),
             "python3"
         );
         assert_eq!(
-            resolve_executable_path(base, "/usr/bin/python3").unwrap(),
-            "/usr/bin/python3"
+            resolve_executable_path(&base, &abs_py_str).unwrap(),
+            abs_py_str
         );
         assert_eq!(
-            resolve_executable_path(base, "backend/.venv/bin/python").unwrap(),
-            "/workspace/examples/todos/backend/.venv/bin/python"
+            resolve_executable_path(&base, "backend/.venv/bin/python").unwrap(),
+            base.join("backend/.venv/bin/python")
+                .to_string_lossy()
+                .to_string()
         );
     }
 
