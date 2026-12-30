@@ -10,7 +10,7 @@ fi
 
 echo "== cargo test =="
 cargo test --workspace --quiet
-cargo test -p todos-contract --features server,client --quiet
+cargo test -p todos-contract --features boltffi,server,client --quiet
 
 echo "== cargo clippy =="
 cargo clippy --workspace --all-targets -- -D warnings
@@ -36,19 +36,14 @@ fi
 echo "== cargo-pactum check =="
 cargo run -p cargo-pactum -- check
 
-echo "== build host native artifacts for python & node =="
-cargo build -p todos-contract --features uniffi,server --quiet
-cp target/debug/libtodos_contract.dylib examples/todos/backend-python/generated/libtodos_contract.dylib 2>/dev/null || \
-  cp target/debug/libtodos_contract.so examples/todos/backend-python/generated/libtodos_contract.so
-
-cargo build -p peer-chat-node --quiet
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  cp target/debug/libpeer_chat_node.dylib examples/peer-chat/bindings-node/peer-chat-node.darwin-arm64.node 2>/dev/null || true
+echo "== todos python (FastAPI TestClient via BoltFFI C-extension) =="
+if ls examples/todos/backend-python/generated/wheelhouse/todos_contract-*.whl >/dev/null 2>&1; then
+  examples/todos/backend-python/.venv/bin/pip install --quiet --force-reinstall --no-deps --no-index \
+    examples/todos/backend-python/generated/wheelhouse/todos_contract-*.whl
 fi
-
-echo "== todos python (FastAPI TestClient) =="
 (cd examples/todos/backend-python && .venv/bin/python - <<'PY'
-import json
+import json, os, tempfile
+os.environ["TODOS_DB"] = os.path.join(tempfile.mkdtemp(), "verify.db")
 from fastapi.testclient import TestClient
 import app
 client = TestClient(app.app)
@@ -70,12 +65,12 @@ print("todos ok")
 PY
 )
 
-echo "== typecheck node, openapi-client, ts-client, and react wasm2 frontends =="
-(cd examples/peer-chat/backend-node && npx tsc --noEmit)
+echo "== typecheck node, openapi-client, ts-client, and react WASM frontends =="
+(cd examples/peer-chat/backend-node && ./node_modules/.bin/tsc --noEmit)
 ./examples/todos/frontend-react/node_modules/.bin/tsc -p examples/contacts/client-openapi/tsconfig.json --noEmit
 ./examples/todos/frontend-react/node_modules/.bin/tsc -p examples/contacts/client-ts/tsconfig.json --noEmit
 for app in todos bookmarks group-chat kanban; do
-  (cd "examples/$app/frontend-react" && npx tsc --noEmit)
+  (cd "examples/$app/frontend-react" && ./node_modules/.bin/tsc --noEmit)
 done
 
 if command -v dotnet >/dev/null 2>&1; then
@@ -88,7 +83,7 @@ if [[ "$offline_only" == "true" ]]; then
   exit 0
 fi
 
-echo "== peer-chat node (live WS) =="
+echo "== peer-chat node (live WS via BoltFFI WASM) =="
 (cd examples/peer-chat/backend-node && npm test)
 
 echo "== group-chat axum (live HTTP) =="
@@ -105,28 +100,6 @@ curl -sf -X POST http://127.0.0.1:3193/api/groups -H 'content-type: application/
 kill "$pid" || true
 wait "$pid" || true
 echo "group-chat ok"
-
-echo "== bookmarks go (live HTTP) =="
-cargo build -p bookmarks-contract --features uniffi --quiet
-(cd examples/bookmarks/backend-go && go build -o /tmp/bookmarks .)
-rm -f /tmp/pactum-bookmarks.sqlite
-SQLITE_PATH=/tmp/pactum-bookmarks.sqlite PORT=3194 /tmp/bookmarks >/tmp/pactum-bookmarks.log 2>&1 &
-pid=$!
-code=""
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  code=$(curl -s -o /tmp/pactum-bm -w '%{http_code}' -X POST http://127.0.0.1:3194/api/bookmarks -H 'content-type: application/json' --data '{"url":"http://nope","title":"x","tags":["a"],"rating":3}' || true)
-  if [ "$code" = "422" ]; then
-    break
-  fi
-  sleep 0.2
-done
-oa_code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3194/openapi.json || true)
-kill "$pid" || true
-wait "$pid" || true
-test "$code" = "422"
-test "$oa_code" = "200"
-grep -q "INVALID_URL" /tmp/pactum-bm
-echo "bookmarks ok"
 
 echo "== contacts zero-WASM OpenAPI consumer (live HTTP) =="
 cargo build -p contacts-axum --quiet

@@ -3,8 +3,6 @@ import { createCard, deleteCard, listCards } from "./api.js";
 import { connectBoard, sendAssignCard, sendMoveCard } from "./boardSocket.js";
 import { failureText } from "./failure.js";
 import {
-  BoardEvent,
-  BoardServerFrame,
   type CardView,
   allowedNextColumns,
   validateCardDraft,
@@ -31,14 +29,14 @@ export function App() {
 
     const ws = connectBoard(
       (frame) => {
-        if (BoardServerFrame.Error.instanceOf(frame)) {
-          setError(`${frame.inner.code}: ${frame.inner.reason}`);
+        if (frame.tag === "Error") {
+          setError(`${frame.code}: ${frame.reason}`);
           return;
         }
-        if (BoardServerFrame.Event.instanceOf(frame)) {
-          const ev = frame.inner.event;
-          if (BoardEvent.CardCreated.instanceOf(ev)) {
-            const added = ev.inner.card;
+        if (frame.tag === "Event") {
+          const ev = frame.payload;
+          if (ev.tag === "CardCreated") {
+            const added = ev.card;
             setCards((prev) =>
               prev.some((c) => c.id === added.id) ? prev : [...prev, added],
             );
@@ -46,15 +44,15 @@ export function App() {
               `[WS] Created #${added.id} "${added.title}" (${added.column})`,
               ...log,
             ]);
-          } else if (BoardEvent.CardUpdated.instanceOf(ev)) {
-            const updated = ev.inner.card;
+          } else if (ev.tag === "CardUpdated") {
+            const updated = ev.card;
             setCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
             setNotifications((log) => [
               `[WS] Updated #${updated.id} -> ${updated.column} (${updated.assignee ?? "unassigned"})`,
               ...log,
             ]);
-          } else if (BoardEvent.CardDeleted.instanceOf(ev)) {
-            const deletedId = ev.inner.id;
+          } else if (ev.tag === "CardDeleted") {
+            const deletedId = ev.id;
             setCards((prev) => prev.filter((c) => c.id !== deletedId));
             setNotifications((log) => [`[WS] Deleted #${deletedId}`, ...log]);
           }
@@ -73,7 +71,7 @@ export function App() {
       const validated = validateCardDraft(
         title,
         column,
-        assignee.trim() ? assignee : undefined,
+        assignee.trim() ? assignee : null,
         doingCount,
       );
       const created = await createCard(validated);
@@ -93,7 +91,7 @@ export function App() {
   let draftHint = "";
   if (title.trim() || assignee.trim() || column === "doing") {
     try {
-      validateCardDraft(title, column, assignee.trim() ? assignee : undefined, doingCount);
+      validateCardDraft(title, column, assignee.trim() ? assignee : null, doingCount);
     } catch (err) {
       draftHint = failureText(err);
     }
@@ -121,7 +119,7 @@ export function App() {
   function handleAssign(id: bigint) {
     const raw = assignInputs[id.toString()] ?? "";
     try {
-      sendAssignCard(socketRef.current, id, raw.trim() ? raw : undefined);
+      sendAssignCard(socketRef.current, id, raw.trim() ? raw : null);
       setError("");
     } catch (err) {
       setError(failureText(err));

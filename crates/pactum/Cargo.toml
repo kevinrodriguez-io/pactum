@@ -8,7 +8,7 @@ repository.workspace = true
 homepage.workspace = true
 readme = "../../README.md"
 description = "Transport-free Rust wire contracts & shared pure business logic: annotate, validate, encode, decode"
-keywords = ["contract", "validation", "openapi", "uniffi", "msgpack"]
+keywords = ["contract", "validation", "openapi", "boltffi", "msgpack"]
 categories = ["encoding", "data-structures", "web-programming"]
 
 [features]

@@ -109,10 +109,10 @@ try {
     ],
   },
   {
-    id: "wasm2",
-    label: "Browser WASM2",
-    filename: "frontend/src/BookingForm.tsx",
-    code: `import {
+    id: "wasm",
+    label: "Browser & Node WASM",
+    filename: "frontend/src/BookingForm.tsx (BoltFFI WASM)",
+    code: `import init, {
   Endpoint,
   HostFormat,
   encodeCreateBookingBodyHost,
@@ -123,22 +123,22 @@ try {
 // Shared Rust business logic runs locally in memory:
 const slotsLeft = wipRemaining(doingCount);
 
-// Normalizes + validates BEFORE bytes leave the browser:
+// Normalizes + validates BEFORE bytes leave the browser (or Node.js):
 const bytes = encodeCreateBookingBodyHost(draft, HostFormat.Json);
 const { method, path } = routeOf(Endpoint.CreateBooking);
-await fetch(\`\${api}\${path}\`, { method, body: bytes });`,
+await fetch(\`\${api}\${path}\`, { method, body: bytes.slice() });`,
     capabilities: [
-      "Local #[norm] & #[constraint]",
-      "Local #[export] business logic",
+      "One BoltFFI package for Browser + Node.js",
+      "Local #[norm], #[constraint] & #[export] logic",
       "MessagePack & JSON",
     ],
   },
   {
     id: "python",
     label: "Python",
-    filename: "backend/app.py (FastAPI + UniFFI)",
+    filename: "backend/app.py (FastAPI + BoltFFI C-ext)",
     code: `from fastapi import FastAPI, Request, Response
-import generated.bookings_contract as contract
+import bookings_contract as contract
 
 app = FastAPI()
 r = contract.route_of(contract.Endpoint.CREATE_BOOKING)
@@ -157,9 +157,9 @@ async def create_booking(request: Request):
         status_code=r.status,
     )`,
     capabilities: [
+      "Native CPython C-extension wheel",
       "Typed route_of(Endpoint)",
-      "Async UserStore resolver support",
-      "Built-in UniFFI 0.31.2 bindgen",
+      "Async server scope resolvers",
     ],
   },
   {
@@ -187,52 +187,51 @@ let body = decode_create_booking_body(&bytes, Format::Json)?;`,
     ],
   },
   {
-    id: "go",
-    label: "Go",
-    filename: "backend/main.go (net/http + UniFFI)",
-    code: `mux := http.NewServeMux()
-route := contract.RouteOf(contract.EndpointCreateBooking)
+    id: "node",
+    label: "Node.js",
+    filename: "backend/src/server.ts (BoltFFI WASM)",
+    code: `import * as contract from "../generated/bookings_contract_node.js";
 
-// Go 1.22+ "POST /api/bookings" pattern directly from contract:
-mux.HandleFunc(route.Pattern, func(w http.ResponseWriter, r *http.Request) {
-    raw, _ := io.ReadAll(r.Body)
-    body, err := contract.DecodeCreateBookingBodyHost(raw, contract.HostFormatJson)
-    if err != nil {
-        writePactumError(w, err) // 422 with structured issues
-        return
-    }
-    ...
-})`,
+await contract.initialized;
+
+const body = contract.decodeCreateBookingBodyHost(
+  rawBytes,
+  contract.HostFormat.Json,
+);
+const slots = contract.wipRemaining(doingCount);
+const out = contract.encodeBookingViewHost(view, contract.HostFormat.Json);`,
     capabilities: [
-      "Go 1.22+ RouteOf.Pattern",
-      "ColonPath for Gin / Echo",
-      "Pinned uniffi-bindgen-go",
+      "Same WASM surface as browser (zero NAPI crate)",
+      "Typed PactumBindErrorException",
+      "Shared #[export] domain logic",
     ],
   },
   {
     id: "csharp",
     label: "C# (.NET)",
-    filename: "backend/Program.cs (ASP.NET Core)",
-    code: `var route = BookingsContractMethods.RouteOf(Endpoint.CreateBooking);
+    filename: "backend/Program.cs (ASP.NET Core + BoltFFI)",
+    code: `using Pactum.BookingsContract;
+
+var route = BookingsContract.RouteOf(Endpoint.CreateBooking);
 
 app.MapPost(route.Path, async (HttpRequest req, AppDb db) =>
 {
     using var ms = new MemoryStream();
     await req.Body.CopyToAsync(ms);
-    var body = BookingsContractMethods.DecodeCreateBookingBodyHost(
+    var body = BookingsContract.DecodeCreateBookingBodyHost(
         ms.ToArray(), HostFormat.Json
     );
     var view = db.CreateBooking(body);
     return Results.Bytes(
-        BookingsContractMethods.EncodeBookingViewHost(view, HostFormat.Json),
+        BookingsContract.EncodeBookingViewHost(view, HostFormat.Json),
         "application/json",
         statusCode: route.Status
     );
 });`,
     capabilities: [
+      "Direct P/Invoke BoltFFI bindings",
       "Typed Endpoint & RouteOf",
-      "Shared #[export] logic",
-      "PactumBindException.Invalid",
+      "PactumBindErrorException",
     ],
   },
   {
@@ -281,10 +280,10 @@ val payload = encodeCreateBookingBodyHost(draft, HostFormat.BINARY)`,
 
 const TAB_LANGS: Record<string, string> = {
   "ts-client": "ts",
-  wasm2: "tsx",
+  wasm: "tsx",
   python: "python",
   axum: "rust",
-  go: "go",
+  node: "ts",
   csharp: "csharp",
   mobile: "swift",
   "agent-tools": "json",
@@ -313,7 +312,7 @@ export default async function HomePage() {
     version: SITE_VERSION,
     programmingLanguage: [...TARGET_RUNTIMES],
     runtimePlatform:
-      "Rust, WebAssembly (WASM2), iOS/macOS (Swift), Android/JVM (Kotlin), Python, Go, .NET (C#), Node.js (NAPI-RS)",
+      "Rust, WebAssembly (Browser & Node.js via BoltFFI), iOS/macOS (Swift), Android/JVM (Kotlin, Java), Python (CPython C-extension), .NET (C#)",
     keywords: SITE_KEYWORDS.join(", "),
   };
 

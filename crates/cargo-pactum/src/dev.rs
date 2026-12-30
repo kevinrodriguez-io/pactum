@@ -244,7 +244,7 @@ pub(crate) fn run_sync_pass(args: &DevArgs) -> Result<(), String> {
                     features: Vec::new(),
                     release: false,
                     no_copy_lib: false,
-                    no_format: false,
+                    python: None,
                     all: true,
                     only: args.only.clone(),
                 })?;

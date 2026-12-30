@@ -296,27 +296,27 @@ mod tests {
     }
 
     #[test]
-    fn newtype_struct_uses_custom_newtype_instead_of_record_derive() {
+    fn newtype_struct_uses_boltffi_custom_type_instead_of_data() {
         let out = expand_ok(quote! {}, quote! { pub struct HostId(pub String); });
-        assert!(out.contains("custom_newtype"), "got: {out}");
-        assert!(!out.contains("uniffi :: Record"), "got: {out}");
+        assert!(out.contains("custom_type"), "got: {out}");
+        assert!(!out.contains("boltffi :: data"), "got: {out}");
     }
 
     #[test]
-    fn named_struct_still_derives_uniffi_record() {
+    fn named_struct_uses_boltffi_data() {
         let out = expand_ok(quote! {}, quote! { pub struct Named { pub name: String } });
-        assert!(out.contains("uniffi :: Record"), "got: {out}");
-        assert!(!out.contains("custom_newtype"), "got: {out}");
+        assert!(out.contains("boltffi :: data"), "got: {out}");
+        assert!(!out.contains("custom_type"), "got: {out}");
     }
 
     #[test]
-    fn fn_with_env_or_same_name_arg_is_hygienic() {
+    fn fn_with_same_name_arg_is_hygienic() {
         let out = expand_ok(
             quote! {},
             quote! { pub fn slug(slug: &str, env: &str) -> String { format!("{slug}-{env}") } },
         );
-        assert!(out.contains("__pactum_env"), "got: {out}");
         assert!(out.contains("super :: slug"), "got: {out}");
+        assert!(out.contains("boltffi :: export"), "got: {out}");
     }
 
     #[test]

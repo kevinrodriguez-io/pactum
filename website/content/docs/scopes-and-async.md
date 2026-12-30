@@ -6,7 +6,7 @@ order: 7
 keywords:
   - host-resolved async validation rust
   - server client scoped validation rust
-  - uniffi async foreign trait without tokio
+  - boltffi async callback trait without tokio
   - database uniqueness check rust contract
   - split isomorphic client server bindings
 ---
@@ -71,26 +71,27 @@ pub async fn can_move_to_doing(
 - **Sync before async:** All synchronous checks on a field run first. If a field already has a synchronous error, its async check is skipped unless `always = true` is set.
 - **Validation vs Infrastructure errors:**
   - Domain validation failures aggregate across fields into `Error::Invalid { code, reason, issues }` (`422 Unprocessable Entity`).
-  - Host IO, database, or network exceptions short-circuit immediately as `Error::Host { code, reason }` (`502`/`503`, mapped to `PactumBindError::Host` over UniFFI).
+  - Host IO, database, or network exceptions short-circuit immediately as `Error::Host { code, reason }` (`502`/`503`, mapped to `PactumBindError::Host` over BoltFFI).
 - **Custom scopes:** Use `scope(name, resolver = ..., feature = "...", scope_type = MyScope)` (defaults to generating `{Model}{Scope}Scope`).
 - **Async rules & constraints:** `#[pactum_rule(code = "...")]` supports `pub async fn`, and `#[constraint(async_with(fn_expr), ...)]` / `#[constraint(resolve(server::method), ...)]` support cross-field async invariants.
 
 ## 3. Host Adapters (Zero Boilerplate)
 
-- **Python FastAPI (`examples/todos`):** Subclass `contract.UserStore` with `async def email_available(self, email: str) -> bool` and call `await contract.decode_create_user_body_server_async_host(raw, FORMAT, USER_STORE)`.
+- **Python FastAPI (`examples/todos`):** Pass a duck-typed `SqliteUserStore` object (`def email_available(self, email: str) -> tuple[bool, bool | contract.PactumBindError]`) into `await contract.decode_create_user_body_server_async_host(raw, FORMAT, USER_STORE)` via BoltFFI's compiled CPython C-extension wheel.
 - **Rust Axum:** Implement `#[pactum::async_trait] impl UserStore for AppDb` and call `decode_create_user_body_server_async(&bytes, Format::Json, &db).await`.
-- **Node.js (NAPI-RS):** Pass either an ES6 `class` instance (bound `this` preserved across `await`) or a plain JS object with sync or Promise-returning methods; rejecting Promises surface cleanly as `Error::Host`.
+- **Node.js & Browser (BoltFFI WASM):** Pass a JS object implementing the callback interface (`async` or sync methods); rejecting Promises surface cleanly as `PactumBindErrorException` (`tag: "Host"`).
 
 ## 4. Split Builds for Isomorphic Targets
 
-When targeting languages that run on both client and server (Rust, TS/JS, Swift, Kotlin, Python, C#), choose between two modes:
+When targeting languages that run on both client and server (Rust, TS/JS, Swift, Kotlin, Java, Python, C#), choose between two modes:
 
 - **Mode A (Single shared binding package):** Omit `feature = "..."` on `scope(server, ...)` / `scope(client, ...)`. Client code calls `encode_*` or `validate_*_client` without stubbing server traits; server code implements server resolver traits and calls `decode_*_server_async`.
 - **Mode B (Stripped per-surface artifacts):** Gate scopes with `feature = "server"` and `feature = "client"`, then build separately:
 
 ```bash
 cargo pactum bindgen --lang python --features server --out backend/generated
+cargo pactum bindgen --lang wasm   --features client --out frontend/src/generated --release
 cargo pactum bindgen --lang kotlin --features client --out android/app/src/main/java
 ```
 
-For Browser WASM2, set `wasm2.features: [uniffi, client]` in `ubrn.config.yaml` so client `.wasm` bundles never compile server traits or schemas.
+Passing `--features client` guarantees client `.wasm` and mobile bundles never compile server traits or schemas.

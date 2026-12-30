@@ -1,6 +1,6 @@
 using System.Net.WebSockets;
 using KanbanBackend;
-using uniffi.kanban_contract;
+using Pactum.KanbanContract;
 
 var port = Environment.GetEnvironmentVariable("PORT") ?? "3106";
 var sqlitePath = Environment.GetEnvironmentVariable("SQLITE_PATH") ?? "kanban.sqlite";
@@ -15,13 +15,13 @@ var app = builder.Build();
 app.UseCors(policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
 app.UseWebSockets();
 
-var listRoute = KanbanContractMethods.RouteOf(Endpoint.ListCards);
-var createRoute = KanbanContractMethods.RouteOf(Endpoint.CreateCard);
-var deleteRoute = KanbanContractMethods.RouteOf(Endpoint.DeleteCard);
+var listRoute = KanbanContract.RouteOf(Endpoint.ListCards);
+var createRoute = KanbanContract.RouteOf(Endpoint.CreateCard);
+var deleteRoute = KanbanContract.RouteOf(Endpoint.DeleteCard);
 
 app.MapGet(listRoute.Path, (BoardDb db) =>
 {
-    var bytes = KanbanContractMethods.EncodeCardListViewHost(
+    var bytes = KanbanContract.EncodeCardListViewHost(
         new CardListView(db.ListCards()),
         HostFormat.Json
     );
@@ -37,26 +37,26 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db, BoardHub hub) 
     CreateCardBody body;
     try
     {
-        body = KanbanContractMethods.DecodeCreateCardBodyHost(raw, HostFormat.Json);
-        body = KanbanContractMethods.ValidateCardDraft(
+        body = KanbanContract.DecodeCreateCardBodyHost(raw, HostFormat.Json);
+        body = KanbanContract.ValidateCardDraft(
             body.Title,
             body.Column,
             body.Assignee,
             db.CountInColumn("doing")
         );
     }
-    catch (PactumBindException.Invalid invalid)
+    catch (PactumBindErrorException ex) when (ex.Error is PactumBindError.Invalid invalid)
     {
-        var errBytes = KanbanContractMethods.EncodeErrorViewHost(
-            new ErrorView(invalid.@code, invalid.@reason),
+        var errBytes = KanbanContract.EncodeErrorViewHost(
+            new ErrorView(invalid.Code, invalid.Reason),
             HostFormat.Json
         );
         return Results.Bytes(errBytes, "application/json", statusCode: StatusCodes.Status422UnprocessableEntity);
     }
-    catch (PactumBindException err)
+    catch (PactumBindErrorException ex)
     {
-        var errBytes = KanbanContractMethods.EncodeErrorViewHost(
-            new ErrorView("CODEC", err.Message),
+        var errBytes = KanbanContract.EncodeErrorViewHost(
+            new ErrorView("CODEC", ex.Message),
             HostFormat.Json
         );
         return Results.Bytes(errBytes, "application/json", statusCode: StatusCodes.Status422UnprocessableEntity);
@@ -65,7 +65,7 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db, BoardHub hub) 
     var card = db.CreateCard(body);
     await hub.BroadcastEventAsync(new BoardEvent.CardCreated(card));
 
-    var viewBytes = KanbanContractMethods.EncodeCardViewHost(card, HostFormat.Json);
+    var viewBytes = KanbanContract.EncodeCardViewHost(card, HostFormat.Json);
     return Results.Bytes(viewBytes, "application/json", statusCode: createRoute.Status);
 });
 
@@ -76,12 +76,12 @@ app.MapDelete(deleteRoute.Path, async (long id, BoardDb db, BoardHub hub) =>
     {
         await hub.BroadcastEventAsync(new BoardEvent.CardDeleted(id));
     }
-    var bytes = KanbanContractMethods.EncodeOkViewHost(new OkView(ok), HostFormat.Json);
+    var bytes = KanbanContract.EncodeOkViewHost(new OkView(ok), HostFormat.Json);
     return Results.Bytes(bytes, "application/json", statusCode: deleteRoute.Status);
 });
 
 app.MapGet("/openapi.json", () =>
-    Results.Content(KanbanContractMethods.ContractOpenapiJsonHost(), "application/json")
+    Results.Content(KanbanContract.ContractOpenapiJsonHost(), "application/json")
 );
 
 app.Map("/ws/board", async (HttpContext ctx, BoardDb db, BoardHub hub) =>
@@ -121,16 +121,16 @@ app.Map("/ws/board", async (HttpContext ctx, BoardDb db, BoardHub hub) =>
             BoardCommand command;
             try
             {
-                command = KanbanContractMethods.DecodeBoardCommandHost(ms.ToArray(), HostFormat.Json);
+                command = KanbanContract.DecodeBoardCommandHost(ms.ToArray(), HostFormat.Json);
             }
-            catch (PactumBindException.Invalid invalid)
+            catch (PactumBindErrorException ex) when (ex.Error is PactumBindError.Invalid invalid)
             {
-                await hub.SendErrorAsync(socket, invalid.@code, invalid.@reason, ctx.RequestAborted);
+                await hub.SendErrorAsync(socket, invalid.Code, invalid.Reason, ctx.RequestAborted);
                 continue;
             }
-            catch (PactumBindException err)
+            catch (PactumBindErrorException ex)
             {
-                await hub.SendErrorAsync(socket, "CODEC", err.Message, ctx.RequestAborted);
+                await hub.SendErrorAsync(socket, "CODEC", ex.Message, ctx.RequestAborted);
                 continue;
             }
 
@@ -146,16 +146,16 @@ app.Map("/ws/board", async (HttpContext ctx, BoardDb db, BoardHub hub) =>
                 string targetColumn;
                 try
                 {
-                    targetColumn = KanbanContractMethods.ValidateCardMove(
+                    targetColumn = KanbanContract.ValidateCardMove(
                         existing.Column,
                         move.Column,
                         existing.Assignee,
                         db.CountInColumn("doing")
                     );
                 }
-                catch (PactumBindException.Invalid invalid)
+                catch (PactumBindErrorException ex) when (ex.Error is PactumBindError.Invalid invalid)
                 {
-                    await hub.SendErrorAsync(socket, invalid.@code, invalid.@reason, ctx.RequestAborted);
+                    await hub.SendErrorAsync(socket, invalid.Code, invalid.Reason, ctx.RequestAborted);
                     continue;
                 }
                 updated = db.MoveCard(move.Id, targetColumn);

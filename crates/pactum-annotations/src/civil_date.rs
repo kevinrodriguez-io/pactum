@@ -62,8 +62,7 @@ impl<S> crate::traits::ScopedValidate<S> for CivilDate {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S> crate::traits::AsyncValidate<R, S> for CivilDate {
     async fn validate_async_with(
         &self,

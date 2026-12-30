@@ -7,14 +7,14 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import uniffi.peer_chat_contract.HostFormat
-import uniffi.peer_chat_contract.PeerCommand
-import uniffi.peer_chat_contract.PeerEvent
-import uniffi.peer_chat_contract.PeerServerFrame
-import uniffi.peer_chat_contract.PactumBindException
-import uniffi.peer_chat_contract.decodePeerEventHost
-import uniffi.peer_chat_contract.decodePeerServerFrameHost
-import uniffi.peer_chat_contract.encodePeerCommandHost
+import pactum.peer_chat_contract.HostFormat
+import pactum.peer_chat_contract.PactumBindError
+import pactum.peer_chat_contract.PeerCommand
+import pactum.peer_chat_contract.PeerEvent
+import pactum.peer_chat_contract.PeerServerFrame
+import pactum.peer_chat_contract.decodePeerEventHost
+import pactum.peer_chat_contract.decodePeerServerFrameHost
+import pactum.peer_chat_contract.encodePeerCommandHost
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -88,9 +88,9 @@ class PeerSession(
         try {
             val text = encodePeerCommandHost(command, HostFormat.JSON).toString(Charsets.UTF_8)
             if (open) socket?.send(text) else pending.addLast(text)
-        } catch (err: PactumBindException.Invalid) {
+        } catch (err: PactumBindError.Invalid) {
             onLine("${err.code}: ${err.reason}")
-        } catch (err: PactumBindException) {
+        } catch (err: PactumBindError) {
             onLine(err.message ?: "wire error")
         }
     }

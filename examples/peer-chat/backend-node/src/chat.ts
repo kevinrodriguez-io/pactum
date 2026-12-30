@@ -1,7 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { WebSocket } from "ws";
-import { contract } from "./contract.js";
-import type { PeerServerFrame } from "./contract.generated.js";
+import { contract, FORMAT, type PeerServerFrame } from "./contract.js";
 
 export type Chat = {
   db: DatabaseSync;
@@ -9,6 +8,6 @@ export type Chat = {
 };
 
 export function send(socket: WebSocket, frame: PeerServerFrame) {
-  const bytes = contract.encodePeerServerFrame(frame, "json");
+  const bytes = contract.encodePeerServerFrameHost(frame, FORMAT);
   socket.send(Buffer.from(bytes).toString("utf8"));
 }

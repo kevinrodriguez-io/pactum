@@ -105,7 +105,7 @@ pub(crate) fn effective_banned_crates(cfg: Option<&crate::config::CheckConfig>) 
     banned
 }
 
-pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
+pub(crate) fn extract_optional_features(crate_dir: &Path) -> Vec<String> {
     let Ok(raw) = fs::read_to_string(crate_dir.join("Cargo.toml")) else {
         return Vec::new();
     };
@@ -126,7 +126,7 @@ pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
                     }
                 }
             }
-            if k != "default" && k != "napi" {
+            if k != "default" {
                 out.push(k.to_string());
             }
         }
@@ -139,7 +139,6 @@ pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if is_opt
-                && dep_key != "napi"
                 && !explicit_dep_refs.contains(dep_key)
                 && !out.iter().any(|existing| existing == dep_key)
             {
@@ -216,7 +215,7 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
                 root.display()
             ));
         };
-        let feats = extract_non_napi_features(&crate_dir);
+        let feats = extract_optional_features(&crate_dir);
         if !feats.is_empty() {
             let joined = feats.join(",");
             check_cargo_tree_args(&root, pkg, &["--features", &joined], &banned_crates)?;
@@ -966,18 +965,18 @@ mod tests {
     }
 
     #[test]
-    fn extract_non_napi_features_omits_default_and_napi() {
+    fn extract_optional_features_omits_default() {
         let dir = env::temp_dir().join(format!("pactum-cli-feats-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             dir.join("Cargo.toml"),
-            "[package]\nname = \"demo-contract\"\n\n[features]\ndefault = []\nuniffi = []\nserver = []\nclient = []\nnapi = [\"tokio\"]\n",
+            "[package]\nname = \"demo-contract\"\n\n[features]\ndefault = []\nboltffi = []\nserver = []\nclient = []\n",
         )
         .unwrap();
 
-        let feats = extract_non_napi_features(&dir);
-        assert_eq!(feats, vec!["uniffi", "server", "client"]);
+        let feats = extract_optional_features(&dir);
+        assert_eq!(feats, vec!["boltffi", "server", "client"]);
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -1,4 +1,4 @@
-// Types matching OpenAPI `components.schemas` (zero WASM, zero @ubjs/wasm).
+// Types matching OpenAPI `components.schemas` (zero WASM, zero @boltffi/runtime).
 
 export interface CreateContactBody {
   handle: string;

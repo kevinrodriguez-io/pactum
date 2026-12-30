@@ -9,7 +9,7 @@ repository.workspace = true
 homepage.workspace = true
 readme = "../../README.md"
 description = "CLI for pactum contracts: init, add, bindgen, skill, check, doctor, dev, idl, diff, schema, ts, and openapi"
-keywords = ["contract", "cli", "openapi", "uniffi", "schema"]
+keywords = ["contract", "cli", "openapi", "boltffi", "schema"]
 categories = ["command-line-utilities", "development-tools::cargo-plugins"]
 
 [[bin]]
@@ -19,10 +19,6 @@ path = "src/bin/cargo-pactum.rs"
 [[bin]]
 name = "pactum"
 path = "src/bin/pactum.rs"
-
-[features]
-default = ["bindgen"]
-bindgen = ["dep:uniffi"]
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
@@ -35,7 +31,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 syn = { workspace = true, features = ["visit"] }
 toml_edit = "0.22"
-uniffi = { workspace = true, optional = true }
 
 [lints]
 workspace = true

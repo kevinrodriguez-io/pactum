@@ -69,7 +69,7 @@ When working in a `pactum` codebase, agents must uphold these eight invariants:
 2. **Never generate handlers in contract crates.** Author types, `#[norm]`/`#[check]`/`#[constraint]`, `define_rule!`, `#[pactum_rule]`, `#[reply(Type)]`, `pactum::contract!`, `#[pactum::export] pub trait`, and `#[pactum::export] pub [async] fn`. Never add `Controller`, `dispatch`, routers, or `ws_channel`.
 3. **Share business logic in Rust instead of duplicating it.** Put pricing/fee/quota calculations, state machines, permission checks, derived UI state, parsers, live draft validators (`pactum::validate_model`), and host-resolved async logic outside `pactum::contract!`.
 4. **Scope server-only / client-only checks cleanly.** Use `#[check(server(...))]`, `#[check(client(...))]`, and `#[export(scope(server, resolver = ServerDb, feature = "server"))]` with `cargo pactum bindgen --features server|client`.
-5. **Pin FFI crates exactly** (`uniffi = "=0.31.2"`, `uniffi-runtime-wasm = "=0.31.0-8"`, `napi = "=3.16.3"`). Pure-Rust dependencies use SemVer ranges locked by `Cargo.lock`.
+5. **Pin BoltFFI crates and CLI exactly** (`boltffi = "=0.33.2"`, `boltffi_cli` `0.33.2`, `@boltffi/runtime@0.33.2`). Pure-Rust dependencies use SemVer ranges locked by `Cargo.lock`.
 6. **One reply type per command.** Every variant of a WebSocket command enum requires `#[reply(ReplyType)]` (verified at compile time).
 7. **Single `pactum` dependency in contracts & logic crates.** `pactum` re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `async_trait`, `describe`, `contract`, `Error`, `Format`, `validate_model`, `validate_model_scoped`, and `validate_model_async`.
 8. **Export typed `Endpoint` metadata, never router glue.** Annotate HTTP operations with `@ METHOD "/path/{id}" = status` so hosts bind routes from `Endpoint` / `route_of` instead of hardcoding URL strings.
@@ -83,7 +83,7 @@ When working in a `pactum` codebase, agents must uphold these eight invariants:
 cargo pactum schema -p bookings-contract --format agent-tools --out tools.json
 ```
 
-Or call `contract_agent_tools_json()` (plus `*_host` / `*_napi` wrappers) from Rust, Python, Node.js, Go, C#, Swift, or Kotlin.
+Or call `contract_agent_tools_json()` (plus `*_host` wrappers) from Rust, Python, Node.js, Java, C#, Swift, or Kotlin.
 
 ## 5. Copyable Prompt Snippet for Any Coding Agent
 

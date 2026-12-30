@@ -1,6 +1,6 @@
 # Shared Business Logic (`#[export] pub fn` & `*-logic` Crates)
 
-Pure business logic belongs in Rust alongside (or in a dedicated `*-logic` crate outside) the contract, never duplicated in TypeScript, Swift, Kotlin, Python, Go, or C#. Sharing it guarantees calculations, state transitions, permissions, derived view state, and validation stay identical across every surface.
+Pure business logic belongs in Rust alongside (or in a dedicated `*-logic` crate outside) the contract, never duplicated in TypeScript, Swift, Kotlin, Java, Python, or C#. Sharing it guarantees calculations, state transitions, permissions, derived view state, and validation stay identical across every surface.
 
 ## Two complementary layers
 
@@ -40,18 +40,19 @@ pub async fn can_move_to_doing(
 ```
 
 - Pure Rust `impl BoardStore for MyDb` uses `#[pactum::async_trait]`.
-- `cargo pactum check` stays green (`async-trait` is a pure proc-macro crate; `tokio_rt` lives only behind `#[cfg(feature = "napi")]` in NAPI builds).
+- `cargo pactum check` stays green (`async-trait` is a pure proc-macro crate and `boltffi` pulls zero async runtimes or IO crates).
 - Use `#[export(feature = "server")]` to strip server-only functions/traits from client builds, and `cargo pactum bindgen --features server` vs `--features client` for split artifacts.
 - Return `Error::host(code, reason)` (maps to `502`/`503`) for infrastructure failures so they stay distinct from `Error::Invalid` (`422`).
+- Note for Python hosts: BoltFFI `0.33.2` CPython callback trait methods must be synchronous (`def doing_count(self, board_id: str) -> tuple[bool, int | PactumBindError]`), even though the top-level Rust `async fn` is awaited via `asyncio`.
 
-## Choosing `#[pactum::export]` vs direct `#[uniffi::export]`
+## Choosing `#[pactum::export]` vs direct `#[boltffi::export]`
 
-`pactum::setup_uniffi!()` invokes `uniffi::setup_scaffolding!()`, so standard `#[uniffi::export]` attributes work directly in `pactum` crates too. Choose based on your targets:
+`pactum::setup_boltffi!()` invokes `::boltffi::scaffolding!()`, so standard `#[boltffi::export]` attributes work directly in `pactum` crates too. Choose based on your needs:
 
 | Option | Use when | What it handles automatically |
 |---|---|---|
-| **`#[pactum::export]`** *(recommended)* | Node.js NAPI is in scope, you want `Result<T, Error>` / `FieldIssue` bridging, ergonomic `&str` / `&[T]` / `&T` params, or zero-FFI pure-Rust builds (`feature = "uniffi"` gated) | Generates `#[cfg(feature = "uniffi")] #[uniffi::export]` + `PactumBindError` / `PactumIssue` mapping **and** `#[cfg(feature = "napi")]` (`*_napi`) wrappers |
-| **Direct `#[uniffi::export]`** (`#[cfg_attr(feature = "uniffi", ::uniffi::export)]`) | UniFFI-only stacks (Swift, Kotlin, Python, Go, C#, Browser WASM2) or when exporting stateful `uniffi::Object` / custom `uniffi::Error` types | Native UniFFI scaffolding directly; requires manual NAPI forwarders if Node.js also calls it |
+| **`#[pactum::export]`** *(recommended)* | You want `Result<T, Error>` / `FieldIssue` bridging, ergonomic `&str` / `&[T]` / `&T` params, host-resolved async traits, or zero-FFI pure-Rust builds (`feature = "boltffi"` gated) | Generates `#[cfg(feature = "boltffi")] #[::boltffi::export]` + `PactumBindError` / `PactumIssue` mapping across Swift, Kotlin, Java, C#, Python, Browser WASM, and Node.js WASM |
+| **Direct `#[boltffi::export]`** (`#[cfg_attr(feature = "boltffi", ::boltffi::export)]`) | Pure functions without `pactum::Error` or stateful BoltFFI exported structs/objects | Native BoltFFI scaffolding directly |
 
 ## Organizing shared logic
 
@@ -60,15 +61,15 @@ pub async fn can_move_to_doing(
 
 ## Supported signatures for `#[pactum::export] pub fn`
 
-| Rust parameter / return | UniFFI / WASM2 host signature | NAPI-RS (`*_napi`) |
-|---|---|---|
-| `&str` | `String` | JS `string` |
-| `&[T]` | `Vec<T>` (`Vec<T>` / array) | JS array |
-| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / `Option<T>` | JS object / primitive / `null \| undefined` |
-| `()` | `()` / `void` | `undefined` |
-| `T` (`#[export]` struct/enum or primitive) | `T` | JS object / primitive |
-| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / `Vec<PactumIssue>` | JS `{ field, code, reason }` |
-| `Result<T, Error>` (or `PactumError`) | `Result<T, PactumBindError>` (throws structured error) | Throws `Error` with JSON `Error` |
+| Rust parameter / return | BoltFFI host signature (Swift / Kotlin / Java / C# / Python / WASM TS) |
+|---|---|
+| `&str` | `String` / `string` / `str` |
+| `&[T]` | `Vec<T>` (`[T]` / `List<T>` / `T[]` / `Array<T>` / `Sequence[T]`) |
+| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / nullable (`T?` / `T \| null` / `T \| None`) |
+| `()` | `()` / `void` / `Unit` / `None` |
+| `T` (`#[export]` struct/enum or primitive) | `T` (primitive-only structs with `Copy` use zero-copy direct passing) |
+| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / list of `PactumIssue` |
+| `Result<T, Error>` (or `PactumError`) | `Result<T, PactumBindError>` (throws typed `PactumBindError` / `PactumBindErrorException`) |
 
 ```rust
 use pactum::{export, validate_model, Error};
@@ -112,4 +113,4 @@ Use `Error::invalid(code, reason)` or `Error::field_invalid(field, code, reason)
 
 ## Why OpenAPI 3.1 is the only outlier
 
-`#[export] pub fn`, `#[norm]`, and `#[constraint]` compile to native/WASM code for **Rust, Browser WASM2, Swift, Kotlin, Python, Go, C#, and Node.js NAPI**. **OpenAPI 3.1** is a static JSON/YAML specification: it cannot run calculations, state transitions, derived UI helpers, live client-side form validation, or normalizers in the browser. Zero-WASM OpenAPI consumers rely on the server's Rust `decode_*` and `#[export]` business logic functions to execute rules and return structured `422` `{ code, reason, issues }` responses.
+`#[export] pub fn`, `#[norm]`, and `#[constraint]` compile to native/WASM code for **Rust, Browser WASM, Node.js WASM, Swift, Kotlin, Java, Python, and C#**. **OpenAPI 3.1** is a static JSON/YAML specification: it cannot run calculations, state transitions, derived UI helpers, live client-side form validation, or normalizers in the browser. Zero-WASM OpenAPI consumers rely on the server's Rust `decode_*` and `#[export]` business logic functions to execute rules and return structured `422` `{ code, reason, issues }` responses.

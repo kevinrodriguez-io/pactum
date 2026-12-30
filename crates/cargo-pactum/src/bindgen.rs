@@ -2,14 +2,21 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use clap::Args;
 use serde::Deserialize;
 
 use crate::check::{discover_pactum_crates, is_contract_crate_name};
 
+pub(crate) const EXPECTED_BOLTFFI_VERSION: &str = "0.33.2";
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
 #[derive(Deserialize)]
 struct Metadata {
     target_directory: String,
+    workspace_root: String,
     packages: Vec<MetaPkg>,
 }
 
@@ -26,40 +33,38 @@ struct MetaTarget {
     kind: Vec<String>,
 }
 
-use clap::Args;
-
 #[derive(Args, Debug, Clone)]
 pub(crate) struct BindgenArgs {
-    /// Target binding language (python|kotlin|swift|wasm|node|go|cs)
+    /// Target binding language (python|kotlin|swift|java|cs|wasm|ts|node)
     #[arg(long)]
     pub lang: Option<String>,
-    /// Contract or NAPI crate package name
+    /// Contract crate package name
     #[arg(long = "crate", short = 'p')]
     pub pkg: Option<String>,
-    /// Output directory for generated bindings
+    /// Output directory for generated bindings / package
     #[arg(long)]
     pub out: Option<PathBuf>,
-    /// Separate output directory for compiled native library (defaults to `--out`)
+    /// Separate output directory for compiled native library (defaults to `--out`, used by C#)
     #[arg(long = "lib-out")]
     pub lib_out: Option<PathBuf>,
-    /// Config path (`ubrn.config.yaml` for `--lang wasm`, or `pactum.toml` for `--all`)
+    /// Config path (`boltffi.toml` for single target, or `pactum.toml` for `--all`)
     #[arg(long)]
     pub config: Option<PathBuf>,
     /// Workspace directory
     #[arg(long, default_value = ".")]
     pub dir: PathBuf,
-    /// Comma-separated Cargo features to enable
+    /// Comma-separated Cargo features to enable (in addition to `boltffi`)
     #[arg(long = "features", short = 'F', value_delimiter = ',')]
     pub features: Vec<String>,
     /// Build in release mode
     #[arg(long)]
     pub release: bool,
-    /// Skip copying compiled native library next to generated bindings
+    /// Skip building/copying native library or Python wheel (sources only)
     #[arg(long = "no-copy-lib")]
     pub no_copy_lib: bool,
-    /// Pass `--no-format` to external bindgen drivers (e.g. `uniffi-bindgen-cs`)
-    #[arg(long = "no-format")]
-    pub no_format: bool,
+    /// Optional Python interpreter path for `--lang python` wheel builds
+    #[arg(long)]
+    pub python: Option<String>,
     /// Run every `[[target]]` configured in `pactum.toml`
     #[arg(long)]
     pub all: bool,
@@ -78,7 +83,40 @@ struct SingleBindgenOpts {
     extra_features: Vec<String>,
     release: bool,
     copy_lib: bool,
-    no_format: bool,
+    python: Option<String>,
+}
+
+struct TempDirGuard(PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn canonical_bindgen_lang(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "python" | "py" => Some("python"),
+        "kotlin" | "kt" | "android" => Some("kotlin"),
+        "swift" | "ios" | "apple" => Some("swift"),
+        "java" | "jvm" => Some("java"),
+        "cs" | "csharp" | "dotnet" => Some("cs"),
+        "wasm" | "ts" | "typescript" | "node" | "nodejs" => Some("wasm"),
+        _ => None,
+    }
+}
+
+fn find_ancestor_node_modules_bins(roots: &[&Path]) -> Vec<PathBuf> {
+    let mut bins = Vec::new();
+    for root in roots {
+        for ancestor in root.ancestors() {
+            let candidate = ancestor.join("node_modules").join(".bin");
+            if candidate.is_dir() && !bins.contains(&candidate) {
+                bins.push(candidate);
+            }
+        }
+    }
+    bins
 }
 
 fn resolve_from_base(base: &Path, p: Option<&Path>) -> Option<PathBuf> {
@@ -118,7 +156,10 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
         let mut ran = 0usize;
         for t in &cfg.targets {
             if !only_filter.is_empty() {
-                let lang_match = only_filter.iter().any(|f| f == &t.lang);
+                let canonical_t = canonical_bindgen_lang(&t.lang).unwrap_or(t.lang.as_str());
+                let lang_match = only_filter.iter().any(|f| {
+                    f == &t.lang || canonical_bindgen_lang(f).is_some_and(|c| c == canonical_t)
+                });
                 let crate_match = t
                     .crate_name
                     .as_deref()
@@ -141,12 +182,12 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
                 pkg: t.crate_name.clone(),
                 out: resolve_from_base(base_dir, t.out.as_deref()),
                 lib_out: resolve_from_base(base_dir, t.lib_out.as_deref()),
-                config: t.config.clone(),
+                config: resolve_from_base(base_dir, t.config.as_deref()),
                 dir: eff_dir,
                 extra_features,
                 release: t.release || args.release,
                 copy_lib: !(t.no_copy_lib || args.no_copy_lib),
-                no_format: t.no_format || args.no_format,
+                python: args.python.clone().or_else(|| t.python.clone()),
             })?;
             ran += 1;
         }
@@ -182,7 +223,7 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
         extra_features,
         release: args.release,
         copy_lib: !args.no_copy_lib,
-        no_format: args.no_format,
+        python: args.python,
     })
 }
 
@@ -198,174 +239,315 @@ fn make_abs_dir(path: &Path) -> Result<PathBuf, String> {
     Ok(fs::canonicalize(&joined).unwrap_or(joined))
 }
 
-fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
-    let lang = opts.lang;
-    let crate_name = opts.pkg;
-    let out_dir = opts.out;
-    let lib_out_dir = opts.lib_out;
-    let config_path = opts.config;
-    let dir = opts.dir;
-    let release = opts.release;
-    let copy_lib = opts.copy_lib;
-    let no_format = opts.no_format;
-    let extra_features = opts.extra_features;
-
-    if lang == "wasm" || lang == "wasm2" {
-        return run_wasm_bindgen(&dir, config_path.as_deref(), release);
+fn ensure_boltffi_installed() -> Result<(), String> {
+    if which_in_path("boltffi") {
+        return Ok(());
     }
+    Err(format!(
+        "`boltffi` CLI is not on PATH. Install the pinned version with:\n  cargo install boltffi_cli --version {EXPECTED_BOLTFFI_VERSION}\nOr download the prebuilt binary from https://github.com/boltffi/boltffi/releases/tag/v{EXPECTED_BOLTFFI_VERSION}"
+    ))
+}
 
-    let pkg = match crate_name {
-        Some(p) => p,
-        None => resolve_default_contract(&dir, &lang)?,
+fn toml_escape_path(path: &Path) -> String {
+    path.display().to_string().replace('\\', "/")
+}
+
+use heck::ToUpperCamelCase;
+
+fn render_temp_boltffi_toml(
+    pkg: &str,
+    lib_name: &str,
+    lang: &str,
+    out: &Path,
+    release: bool,
+) -> String {
+    let out_str = toml_escape_path(out);
+    let pascal = lib_name.to_upper_camel_case();
+    let wasm_profile = if release { "release" } else { "debug" };
+    match lang {
+        "swift" => format!(
+            "[package]\n\
+             name = \"{lib_name}\"\n\
+             crate = \"{pkg}\"\n\
+             \n\
+             [targets.apple]\n\
+             enabled = true\n\
+             output = \"{out_str}\"\n\
+             \n\
+             [targets.apple.swift]\n\
+             module_name = \"{pascal}\"\n\
+             output = \"{out_str}\"\n"
+        ),
+        "kotlin" => format!(
+            "[package]\n\
+             name = \"{lib_name}\"\n\
+             crate = \"{pkg}\"\n\
+             \n\
+             [targets.android]\n\
+             enabled = true\n\
+             output = \"{out_str}\"\n\
+             \n\
+             [targets.android.kotlin]\n\
+             package = \"pactum.{lib_name}\"\n\
+             module_name = \"{pascal}\"\n\
+             output = \"{out_str}\"\n"
+        ),
+        "java" => format!(
+            "[package]\n\
+             name = \"{lib_name}\"\n\
+             crate = \"{pkg}\"\n\
+             \n\
+             [targets.java]\n\
+             package = \"pactum.{lib_name}\"\n\
+             module_name = \"{pascal}\"\n\
+             \n\
+             [targets.java.jvm]\n\
+             enabled = true\n\
+             output = \"{out_str}\"\n"
+        ),
+        "cs" => format!(
+            "[package]\n\
+             name = \"{lib_name}\"\n\
+             crate = \"{pkg}\"\n\
+             \n\
+             [targets.csharp]\n\
+             enabled = true\n\
+             namespace = \"Pactum.{pascal}\"\n\
+             module_class = \"{pascal}\"\n\
+             output = \"{out_str}\"\n"
+        ),
+        "python" => format!(
+            "[package]\n\
+             name = \"{lib_name}\"\n\
+             crate = \"{pkg}\"\n\
+             \n\
+             [targets.python]\n\
+             enabled = true\n\
+             output = \"{out_str}\"\n\
+             module_name = \"{lib_name}\"\n"
+        ),
+        "wasm" => format!(
+            "[package]\n\
+             name = \"{lib_name}\"\n\
+             crate = \"{pkg}\"\n\
+             \n\
+             [targets.wasm]\n\
+             enabled = true\n\
+             profile = \"{wasm_profile}\"\n\
+             output = \"{out_str}\"\n\
+             \n\
+             [targets.wasm.optimize]\n\
+             enabled = {release}\n\
+             level = \"z\"\n\
+             strip_debug = true\n\
+             on_missing = \"warn\"\n\
+             \n\
+             [targets.wasm.typescript]\n\
+             output = \"{out_str}\"\n\
+             module_name = \"{lib_name}\"\n\
+             \n\
+             [targets.wasm.npm]\n\
+             package_name = \"{pkg}\"\n\
+             output = \"{out_str}\"\n\
+             targets = [\"bundler\", \"web\", \"nodejs\"]\n"
+        ),
+        _ => unreachable!("canonical_bindgen_lang already validated"),
+    }
+}
+
+fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
+    let Some(lang) = canonical_bindgen_lang(&opts.lang) else {
+        return Err(format!(
+            "unsupported bindgen language `{}` (expected python, kotlin, swift, java, cs, or wasm/ts/node)",
+            opts.lang
+        ));
     };
 
-    let (target_dir, lib_name, pkg_dir) = query_package_info(&dir, &pkg)?;
+    ensure_boltffi_installed()?;
 
-    if lang == "node" || lang == "napi" {
-        return run_node_bindgen(
-            &dir,
-            &pkg,
-            &lib_name,
-            &target_dir,
-            out_dir.as_deref().unwrap_or(&pkg_dir),
-            release,
-            &extra_features,
-        );
-    }
+    let pkg = match opts.pkg {
+        Some(p) => p,
+        None => resolve_default_contract(&opts.dir)?,
+    };
 
-    let mut uniffi_features = vec!["uniffi".to_string()];
-    for f in &extra_features {
-        if f != "uniffi" {
-            uniffi_features.push(f.clone());
+    let (target_dir, workspace_root, lib_name, manifest_path) = query_package_info(&opts.dir, &pkg)?;
+
+    let mut boltffi_features = vec!["boltffi".to_string()];
+    for f in &opts.extra_features {
+        if f != "boltffi" {
+            boltffi_features.push(f.clone());
         }
     }
-    let features_arg = uniffi_features.join(",");
+    let features_arg = boltffi_features.join(",");
 
-    let mut build_cmd = Command::new("cargo");
-    build_cmd
-        .args(["build", "-p", &pkg, "--features", &features_arg])
-        .current_dir(&dir);
-    if release {
-        build_cmd.arg("--release");
-    }
-    let build_status = build_cmd
-        .status()
-        .map_err(|e| format!("failed to run cargo build: {e}"))?;
-    if !build_status.success() {
-        return Err(format!("cargo build -p {pkg} --features {features_arg} failed"));
-    }
+    let out = make_abs_dir(
+        &opts
+            .out
+            .unwrap_or_else(|| opts.dir.join("generated").join(lang)),
+    )?;
 
-    let profile_dir = target_dir.join(if release { "release" } else { "debug" });
-    let cdylib = find_cdylib(&profile_dir, &lib_name)?;
-    let out = make_abs_dir(&out_dir.unwrap_or_else(|| dir.join("generated").join(&lang)))?;
+    let (work_dir, _guard) = match opts.config {
+        Some(cfg_path) => {
+            let abs_cfg = if cfg_path.is_absolute() {
+                cfg_path
+            } else {
+                env::current_dir()
+                    .map_err(|e| format!("failed to determine current directory: {e}"))?
+                    .join(cfg_path)
+            };
+            let parent = abs_cfg
+                .parent()
+                .ok_or_else(|| format!("invalid config path {}", abs_cfg.display()))?
+                .to_path_buf();
+            (parent, None)
+        }
+        None => {
+            let id = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+            // Place the temporary `boltffi.toml` directory inside the Cargo workspace
+            // (under `target/` when inside the workspace) so `boltffi pack` commands
+            // that run `cargo metadata` from cwd can locate the workspace manifest.
+            let tmp_parent = if target_dir.starts_with(&workspace_root) {
+                target_dir.clone()
+            } else {
+                workspace_root.clone()
+            };
+            let tmp = tmp_parent.join(format!(
+                ".pactum-boltffi-{}-{}-{id}",
+                std::process::id(),
+                lib_name
+            ));
+            fs::create_dir_all(&tmp)
+                .map_err(|e| format!("failed to create temp config dir {}: {e}", tmp.display()))?;
+            let toml = render_temp_boltffi_toml(&pkg, &lib_name, lang, &out, opts.release);
+            fs::write(tmp.join("boltffi.toml"), toml)
+                .map_err(|e| format!("failed to write temporary boltffi.toml: {e}"))?;
+            (tmp.clone(), Some(TempDirGuard(tmp)))
+        }
+    };
 
-    let self_exe = env::current_exe().map_err(|e| format!("failed to locate current exe: {e}"))?;
+    let manifest_str = manifest_path
+        .to_str()
+        .ok_or("non-UTF-8 manifest path")?;
+    let out_str = out.to_str().ok_or("non-UTF-8 output path")?;
 
-    match lang.as_str() {
-        "python" | "kotlin" => {
-            let status = Command::new(&self_exe)
-                .env("PACTUM_INTERNAL_UNIFFI", "main")
-                .args([
-                    "generate",
-                    "--language",
-                    &lang,
-                    "--crate",
-                    &lib_name,
-                    "--out-dir",
-                    out.to_str().ok_or("non-UTF-8 output path")?,
-                    cdylib.to_str().ok_or("non-UTF-8 cdylib path")?,
-                ])
-                .status()
-                .map_err(|e| format!("failed to invoke built-in uniffi-bindgen: {e}"))?;
-            if !status.success() {
-                return Err(format!("uniffi-bindgen ({lang}) failed"));
+    let mut cmd = Command::new("boltffi");
+    cmd.current_dir(&work_dir).args([
+        "--cargo-arg",
+        "--manifest-path",
+        "--cargo-arg",
+        manifest_str,
+        "--cargo-arg",
+        "--features",
+        "--cargo-arg",
+        &features_arg,
+    ]);
+
+    match lang {
+        "wasm" => {
+            let bins = find_ancestor_node_modules_bins(&[&out, &opts.dir]);
+            if !bins.is_empty() {
+                let mut paths = bins;
+                if let Some(existing) = env::var_os("PATH") {
+                    paths.extend(env::split_paths(&existing));
+                }
+                if let Ok(joined) = env::join_paths(paths) {
+                    cmd.env("PATH", joined);
+                }
             }
-            if lang == "python" && copy_lib {
-                let lib_dest_dir = make_abs_dir(lib_out_dir.as_deref().unwrap_or(&out))?;
-                let dest = lib_dest_dir.join(cdylib.file_name().ok_or("missing cdylib file name")?);
-                fs::copy(&cdylib, &dest)
-                    .map_err(|e| format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display()))?;
+            cmd.args(["pack", "wasm"]);
+            if opts.release {
+                cmd.arg("--release");
+            }
+        }
+        "python" => {
+            if opts.copy_lib {
+                cmd.args(["pack", "python"]);
+                if opts.release {
+                    cmd.arg("--release");
+                }
+                if let Some(py) = opts.python.as_deref() {
+                    let py_arg = if py.contains('/') || py.contains('\\') {
+                        let p = Path::new(py);
+                        if p.is_absolute() {
+                            py.to_string()
+                        } else {
+                            env::current_dir()
+                                .map(|cwd| cwd.join(p).display().to_string())
+                                .unwrap_or_else(|_| py.to_string())
+                        }
+                    } else {
+                        py.to_string()
+                    };
+                    cmd.args(["--python", &py_arg]);
+                }
+            } else {
+                cmd.args(["generate", "python", "--output", out_str]);
             }
         }
         "swift" => {
-            let status = Command::new(&self_exe)
-                .env("PACTUM_INTERNAL_UNIFFI", "swift")
-                .args([
-                    "--swift-sources",
-                    "--headers",
-                    cdylib.to_str().ok_or("non-UTF-8 cdylib path")?,
-                    out.to_str().ok_or("non-UTF-8 output path")?,
-                ])
-                .status()
-                .map_err(|e| format!("failed to invoke built-in uniffi-bindgen-swift: {e}"))?;
-            if !status.success() {
-                return Err("uniffi-bindgen-swift failed".to_string());
-            }
+            cmd.args(["generate", "swift", "--output", out_str]);
         }
-        "go" => {
-            run_external_bindgen(
-                &dir,
-                "uniffi-bindgen-go",
-                "https://github.com/NordSecurity/uniffi-bindgen-go",
-                "v0.7.1+v0.31.0",
-                &[
-                    "--crate",
-                    &lib_name,
-                    "--out-dir",
-                    out.to_str().ok_or("non-UTF-8 output path")?,
-                    cdylib.to_str().ok_or("non-UTF-8 cdylib path")?,
-                ],
-            )?;
+        "kotlin" => {
+            cmd.args(["generate", "kotlin", "--output", out_str]);
         }
-        "cs" | "csharp" => {
-            let out_str = out.to_str().ok_or("non-UTF-8 output path")?;
-            let cdylib_str = cdylib.to_str().ok_or("non-UTF-8 cdylib path")?;
-            let mut cs_args = vec!["--library", "--crate", &lib_name];
-            if no_format {
-                cs_args.push("--no-format");
-            }
-            cs_args.extend(["--out-dir", out_str, cdylib_str]);
-            run_external_bindgen(
-                &dir,
-                "uniffi-bindgen-cs",
-                "https://github.com/NordSecurity/uniffi-bindgen-cs",
-                "v0.11.1+v0.31.0",
-                &cs_args,
-            )?;
-            if copy_lib {
-                let lib_dest_dir = make_abs_dir(lib_out_dir.as_deref().unwrap_or(&out))?;
-                let dest = lib_dest_dir.join(cdylib.file_name().ok_or("missing cdylib file name")?);
-                fs::copy(&cdylib, &dest)
-                    .map_err(|e| format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display()))?;
-            }
+        "java" => {
+            cmd.args(["generate", "java", "--output", out_str]);
         }
-        other => {
-            return Err(format!(
-                "unsupported bindgen language `{other}` (expected python, kotlin, swift, wasm, node, go, or cs)"
-            ))
+        "cs" => {
+            cmd.args(["generate", "csharp", "--output", out_str]);
         }
+        _ => unreachable!(),
     }
 
-    println!("generated {lang} bindings -> {}", out.display());
+    let status = cmd
+        .status()
+        .map_err(|e| format!("failed to invoke `boltffi`: {e}"))?;
+    if !status.success() {
+        return Err(format!("`boltffi` failed for `{pkg}` ({lang})"));
+    }
+
+    if lang == "swift" && out.join("boltffi.h").is_file() {
+        let ffi_mod = format!("{}FFI", lib_name.to_upper_camel_case());
+        let modulemap = format!("module {ffi_mod} {{\n    header \"boltffi.h\"\n    export *\n}}\n");
+        let _ = fs::write(out.join("module.modulemap"), modulemap);
+    }
+
+    if lang == "cs" && opts.copy_lib {
+        let mut build_cmd = Command::new("cargo");
+        build_cmd
+            .args([
+                "build",
+                "--manifest-path",
+                manifest_str,
+                "--features",
+                &features_arg,
+            ])
+            .current_dir(&opts.dir);
+        if opts.release {
+            build_cmd.arg("--release");
+        }
+        let build_status = build_cmd
+            .status()
+            .map_err(|e| format!("failed to run cargo build for C# cdylib: {e}"))?;
+        if !build_status.success() {
+            return Err(format!(
+                "cargo build -p {pkg} --features {features_arg} failed"
+            ));
+        }
+        let profile_dir = target_dir.join(if opts.release { "release" } else { "debug" });
+        let cdylib = find_cdylib(&profile_dir, &lib_name)?;
+        let lib_dest_dir = make_abs_dir(opts.lib_out.as_deref().unwrap_or(&out))?;
+        let dest = lib_dest_dir.join(cdylib.file_name().ok_or("missing cdylib file name")?);
+        fs::copy(&cdylib, &dest).map_err(|e| {
+            format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display())
+        })?;
+    }
+
+    println!("generated {lang} bindings (BoltFFI) -> {}", out.display());
     Ok(0)
 }
 
-fn resolve_default_contract(dir: &Path, lang: &str) -> Result<String, String> {
-    if lang == "node" || lang == "napi" {
-        let manifest = fs::read_to_string(dir.join("Cargo.toml"))
-            .map_err(|e| format!("failed to read Cargo.toml: {e}"))?;
-        if let Ok(member_dirs) = crate::check::expand_workspace_member_dirs(dir, &manifest) {
-            for member_dir in member_dirs {
-                if let Ok(c) = fs::read_to_string(member_dir.join("Cargo.toml")) {
-                    if let Some(name) = crate::check::extract_package_name(&c) {
-                        if name.ends_with("-node") {
-                            return Ok(name);
-                        }
-                    }
-                }
-            }
-        }
-    }
+fn resolve_default_contract(dir: &Path) -> Result<String, String> {
     let contracts: Vec<String> = discover_pactum_crates(dir)?
         .into_iter()
         .filter(|c| is_contract_crate_name(c))
@@ -380,7 +562,7 @@ fn resolve_default_contract(dir: &Path, lang: &str) -> Result<String, String> {
     }
 }
 
-fn query_package_info(dir: &Path, pkg: &str) -> Result<(PathBuf, String, PathBuf), String> {
+fn query_package_info(dir: &Path, pkg: &str) -> Result<(PathBuf, PathBuf, String, PathBuf), String> {
     let out = Command::new("cargo")
         .args(["metadata", "--no-deps", "--format-version", "1"])
         .current_dir(dir)
@@ -404,14 +586,11 @@ fn query_package_info(dir: &Path, pkg: &str) -> Result<(PathBuf, String, PathBuf
         .into_iter()
         .find(|t| t.kind.iter().any(|k| k == "cdylib" || k == "lib" || k == "rlib"))
         .ok_or_else(|| format!("package `{pkg}` has no library target"))?;
-    let pkg_dir = Path::new(&p.manifest_path)
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| dir.to_path_buf());
     Ok((
         PathBuf::from(meta.target_directory),
+        PathBuf::from(meta.workspace_root),
         target.name.replace('-', "_"),
-        pkg_dir,
+        PathBuf::from(p.manifest_path),
     ))
 }
 
@@ -430,190 +609,6 @@ fn find_cdylib(profile_dir: &Path, lib_name: &str) -> Result<PathBuf, String> {
     Err(format!(
         "built cdylib for `{lib_name}` not found in {}",
         profile_dir.display()
-    ))
-}
-
-fn extract_ubrn_ts_dir(yaml: &str) -> PathBuf {
-    let mut in_wasm2 = false;
-    for raw_line in yaml.lines() {
-        let no_comment = raw_line.split('#').next().unwrap_or("");
-        let trimmed = no_comment.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let indent = raw_line.len() - raw_line.trim_start_matches([' ', '\t']).len();
-        if indent == 0 {
-            in_wasm2 = trimmed == "wasm2:" || trimmed.starts_with("wasm2:");
-            continue;
-        }
-        if in_wasm2 && indent <= 4 {
-            if let Some(rest) = trimmed.strip_prefix("ts:") {
-                let cleaned = rest.trim().trim_matches('"').trim_matches('\'').trim();
-                if !cleaned.is_empty() {
-                    return PathBuf::from(cleaned);
-                }
-            }
-        }
-    }
-    PathBuf::from("src/generated")
-}
-
-fn run_wasm_bindgen(dir: &Path, config: Option<&Path>, release: bool) -> Result<i32, String> {
-    let cfg = config
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("ubrn.config.yaml"));
-    let mut cmd = Command::new("npx");
-    cmd.args(["ubrn", "build", "wasm2", "--config", cfg.to_str().ok_or("non-UTF-8 config path")?])
-        .current_dir(dir);
-    if release {
-        cmd.args(["--profile", "wasm"]);
-    }
-    let status = cmd
-        .status()
-        .map_err(|e| format!("failed to run `npx ubrn`: {e}"))?;
-    if !status.success() {
-        return Err("`npx ubrn build wasm2` failed".to_string());
-    }
-    if release && which_in_path("wasm-opt") {
-        let cfg_file = if cfg.is_absolute() {
-            cfg.clone()
-        } else {
-            dir.join(&cfg)
-        };
-        let ts_rel = fs::read_to_string(&cfg_file)
-            .map(|y| extract_ubrn_ts_dir(&y))
-            .unwrap_or_else(|_| PathBuf::from("src/generated"));
-        let gen_dir = if ts_rel.is_absolute() {
-            ts_rel
-        } else {
-            dir.join(ts_rel)
-        };
-        if let Ok(entries) = fs::read_dir(&gen_dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.extension().is_some_and(|e| e == "wasm") {
-                    let opt = path.with_extension("wasm.opt");
-                    let st = Command::new("wasm-opt")
-                        .args([
-                            "-Oz",
-                            "--enable-bulk-memory",
-                            "--enable-sign-ext",
-                            "--enable-nontrapping-float-to-int",
-                        ])
-                        .arg(&path)
-                        .arg("-o")
-                        .arg(&opt)
-                        .status();
-                    if st.is_ok_and(|s| s.success()) {
-                        let _ = fs::rename(&opt, &path);
-                    } else {
-                        let _ = fs::remove_file(&opt);
-                    }
-                }
-            }
-        }
-    }
-    println!("generated wasm2 bindings");
-    Ok(0)
-}
-
-fn node_addon_suffix(os: &str, arch: &str) -> String {
-    let node_arch = match arch {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        "x86" => "ia32",
-        other => other,
-    };
-    match os {
-        "linux" => format!("{os}-{node_arch}-gnu.node"),
-        "win32" => format!("{os}-{node_arch}-msvc.node"),
-        _ => format!("{os}-{node_arch}.node"),
-    }
-}
-
-fn run_node_bindgen(
-    dir: &Path,
-    pkg: &str,
-    lib_name: &str,
-    target_dir: &Path,
-    out_dir: &Path,
-    release: bool,
-    extra_features: &[String],
-) -> Result<i32, String> {
-    let mut cmd = Command::new("cargo");
-    cmd.args(["build", "-p", pkg]).current_dir(dir);
-    if !extra_features.is_empty() {
-        cmd.args(["--features", &extra_features.join(",")]);
-    }
-    if release {
-        cmd.arg("--release");
-    }
-    let status = cmd
-        .status()
-        .map_err(|e| format!("failed to build Node NAPI crate `{pkg}`: {e}"))?;
-    if !status.success() {
-        return Err(format!("cargo build -p {pkg} failed"));
-    }
-    let profile_dir = target_dir.join(if release { "release" } else { "debug" });
-    let cdylib = find_cdylib(&profile_dir, lib_name)?;
-    fs::create_dir_all(out_dir)
-        .map_err(|e| format!("failed to create {}: {e}", out_dir.display()))?;
-    let os = if cfg!(target_os = "macos") {
-        "darwin"
-    } else if cfg!(target_os = "windows") {
-        "win32"
-    } else {
-        "linux"
-    };
-    let suffix = node_addon_suffix(os, env::consts::ARCH);
-    let dest = out_dir.join(format!("{pkg}.{suffix}"));
-    fs::copy(&cdylib, &dest)
-        .map_err(|e| format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display()))?;
-    println!("generated Node addon -> {}", dest.display());
-    Ok(0)
-}
-
-fn run_external_bindgen(
-    dir: &Path,
-    bin: &str,
-    repo_url: &str,
-    tag: &str,
-    args: &[&str],
-) -> Result<(), String> {
-    if which_in_path(bin) {
-        let status = Command::new(bin)
-            .args(args)
-            .current_dir(dir)
-            .status()
-            .map_err(|e| format!("failed to run {bin}: {e}"))?;
-        if !status.success() {
-            return Err(format!("{bin} failed"));
-        }
-        return Ok(());
-    }
-    let manifest = dir.join("uniffi-bindgen/Cargo.toml");
-    if manifest.exists() {
-        let mut cmd = Command::new("cargo");
-        cmd.args([
-            "run",
-            "--manifest-path",
-            "uniffi-bindgen/Cargo.toml",
-            "--bin",
-            bin,
-            "--",
-        ])
-        .args(args)
-        .current_dir(dir);
-        let status = cmd
-            .status()
-            .map_err(|e| format!("failed to run workspace {bin}: {e}"))?;
-        if !status.success() {
-            return Err(format!("workspace {bin} failed"));
-        }
-        return Ok(());
-    }
-    Err(format!(
-        "`{bin}` is not on PATH. Install the pinned version with:\n  cargo install --git {repo_url} --tag {tag}"
     ))
 }
 
@@ -639,31 +634,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extracts_custom_ubrn_ts_dir_scoped_to_wasm2() {
-        assert_eq!(
-            extract_ubrn_ts_dir("rust:\n  directory: .\nwasm2:\n  ts: \"app/bindings/generated\" # out\n"),
-            PathBuf::from("app/bindings/generated")
-        );
-        assert_eq!(
-            extract_ubrn_ts_dir(
-                "bindings:\n  ts: src/rn-generated\nwasm2:\n  features:\n    - client\n  ts: src/wasm-generated\n"
-            ),
-            PathBuf::from("src/wasm-generated")
-        );
-        assert_eq!(
-            extract_ubrn_ts_dir("bindings:\n  ts: src/rn-generated\nrust:\n  directory: .\n"),
-            PathBuf::from("src/generated")
-        );
+    fn canonicalizes_supported_boltffi_languages() {
+        assert_eq!(canonical_bindgen_lang("python"), Some("python"));
+        assert_eq!(canonical_bindgen_lang("py"), Some("python"));
+        assert_eq!(canonical_bindgen_lang("kotlin"), Some("kotlin"));
+        assert_eq!(canonical_bindgen_lang("swift"), Some("swift"));
+        assert_eq!(canonical_bindgen_lang("java"), Some("java"));
+        assert_eq!(canonical_bindgen_lang("cs"), Some("cs"));
+        assert_eq!(canonical_bindgen_lang("csharp"), Some("cs"));
+        assert_eq!(canonical_bindgen_lang("wasm"), Some("wasm"));
+        assert_eq!(canonical_bindgen_lang("ts"), Some("wasm"));
+        assert_eq!(canonical_bindgen_lang("node"), Some("wasm"));
+        assert_eq!(canonical_bindgen_lang("go"), None);
+        assert_eq!(canonical_bindgen_lang("napi"), None);
     }
 
     #[test]
-    fn maps_rust_arch_to_node_process_arch_for_all_platforms() {
-        assert_eq!(node_addon_suffix("darwin", "aarch64"), "darwin-arm64.node");
-        assert_eq!(node_addon_suffix("darwin", "x86_64"), "darwin-x64.node");
-        assert_eq!(node_addon_suffix("linux", "x86_64"), "linux-x64-gnu.node");
-        assert_eq!(node_addon_suffix("linux", "aarch64"), "linux-arm64-gnu.node");
-        assert_eq!(node_addon_suffix("win32", "x86_64"), "win32-x64-msvc.node");
-        assert_eq!(node_addon_suffix("win32", "aarch64"), "win32-arm64-msvc.node");
-        assert_eq!(node_addon_suffix("win32", "x86"), "win32-ia32-msvc.node");
+    fn renders_valid_temp_boltffi_configs_for_all_targets() {
+        for lang in ["swift", "kotlin", "java", "cs", "python", "wasm"] {
+            let rendered = render_temp_boltffi_toml(
+                "todos-contract",
+                "todos_contract",
+                lang,
+                Path::new("/tmp/out"),
+                true,
+            );
+            assert!(
+                rendered.parse::<toml_edit::DocumentMut>().is_ok(),
+                "invalid TOML for {lang}:\n{rendered}"
+            );
+            assert!(rendered.contains("name = \"todos_contract\""));
+            assert!(rendered.contains("crate = \"todos-contract\""));
+        }
     }
 }

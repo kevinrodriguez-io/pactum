@@ -1,17 +1,17 @@
-import { PactumBindError } from "./generated/todos_contract";
+import { PactumBindErrorException } from "./generated/todos_contract";
 
 export function failureText(error: unknown): string {
-  if (PactumBindError.Invalid.instanceOf(error)) {
-    return `${error.inner.code}: ${error.inner.reason}`;
-  }
-  if (PactumBindError.Host.instanceOf(error)) {
-    return `${error.inner.code}: ${error.inner.reason}`;
-  }
-  if (PactumBindError.Codec.instanceOf(error)) {
-    return `CODEC: ${error.inner.reason}`;
-  }
-  if (PactumBindError.FrameTooLarge.instanceOf(error)) {
-    return `FRAME_TOO_LARGE: ${error.inner.reason}`;
+  if (error instanceof PactumBindErrorException) {
+    const value = error.value;
+    switch (value.tag) {
+      case "Invalid":
+      case "Host":
+        return `${value.code}: ${value.reason}`;
+      case "Codec":
+        return `CODEC: ${value.reason}`;
+      case "FrameTooLarge":
+        return `FRAME_TOO_LARGE: ${value.reason}`;
+    }
   }
   return error instanceof Error ? error.message : String(error);
 }

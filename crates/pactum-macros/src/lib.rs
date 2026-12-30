@@ -51,15 +51,14 @@ pub fn define_rule(input: TokenStream) -> TokenStream {
     }
 }
 
-/// Mark an async trait or `impl` block with dual-target `async_trait` (`Send` on native, `?Send` on `wasm32`).
+/// Mark an async trait or `impl` block with `async_trait` (`Send` across native and `wasm32`).
 #[proc_macro_attribute]
 pub fn async_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr2: proc_macro2::TokenStream = attr.into();
     let item2: proc_macro2::TokenStream = item.into();
     if attr2.is_empty() {
         quote! {
-            #[cfg_attr(not(target_arch = "wasm32"), ::pactum::__async_trait::async_trait)]
-            #[cfg_attr(target_arch = "wasm32", ::pactum::__async_trait::async_trait(?Send))]
+            #[::pactum::__async_trait::async_trait]
             #item2
         }
         .into()

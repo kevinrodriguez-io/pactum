@@ -11,7 +11,7 @@ keywords:
   - contract_typescript contract_idl_json
 ---
 
-Every `#[export]` model gets symmetric encode/decode helpers in Rust, UniFFI (`*_host`), and Node.js NAPI (`*_napi`), backed by `pactum-core`.
+Every `#[export]` model gets symmetric encode/decode helpers in Rust and BoltFFI (`*_host`), backed by `pactum-core`.
 
 ## Dual-Format Wire Codecs
 

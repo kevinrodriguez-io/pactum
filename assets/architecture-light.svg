@@ -12,7 +12,7 @@
 
   <rect x="40" y="132" width="258" height="60" rx="8" fill="#FFFFFF" stroke="#FDBA74"/>
   <text x="54" y="154" fill="#0F172A" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Shared Business Logic</text>
-  <text x="54" y="176" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">*-logic · #[pactum::export] fn · #[uniffi::export]</text>
+  <text x="54" y="176" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">*-logic · #[pactum::export] fn · #[boltffi::export]</text>
 
   <rect x="40" y="200" width="258" height="60" rx="8" fill="#FFFFFF" stroke="#FDBA74"/>
   <text x="54" y="222" fill="#0F172A" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">Codecs, Routes &amp; Schemas</text>
@@ -30,13 +30,13 @@
     <rect x="370" y="82" width="214" height="30" rx="6" fill="#FFFFFF" stroke="#BAE6FD"/>
     <text x="382" y="101">Rust: Axum</text>
     <rect x="370" y="118" width="214" height="30" rx="6" fill="#FFFFFF" stroke="#BAE6FD"/>
-    <text x="382" y="137">C#: ASP.NET Core (UniFFI)</text>
+    <text x="382" y="137">C#: ASP.NET Core (BoltFFI)</text>
     <rect x="370" y="154" width="214" height="30" rx="6" fill="#FFFFFF" stroke="#BAE6FD"/>
-    <text x="382" y="173">Python: FastAPI (UniFFI)</text>
+    <text x="382" y="173">Python: FastAPI (BoltFFI)</text>
     <rect x="370" y="190" width="214" height="30" rx="6" fill="#FFFFFF" stroke="#BAE6FD"/>
-    <text x="382" y="209">Go: net/http (UniFFI)</text>
+    <text x="382" y="209">Java: JVM (BoltFFI)</text>
     <rect x="370" y="226" width="214" height="30" rx="6" fill="#FFFFFF" stroke="#BAE6FD"/>
-    <text x="382" y="245">Node.js: NAPI-RS</text>
+    <text x="382" y="245">Node.js: BoltFFI WASM</text>
   </g>
 
   <!-- Connector arrow 2 -->
@@ -49,11 +49,11 @@
   <text x="658" y="68" fill="#475569" font-family="system-ui, -apple-system, sans-serif" font-size="11.5">Shared logic · State &amp; checks · HTTP/WS</text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#0F172A">
     <rect x="656" y="84" width="224" height="36" rx="6" fill="#FFFFFF" stroke="#A7F3D0"/>
-    <text x="668" y="107">React / TS (WASM2)</text>
+    <text x="668" y="107">React / TS (BoltFFI WASM)</text>
     <rect x="656" y="128" width="224" height="36" rx="6" fill="#FFFFFF" stroke="#A7F3D0"/>
-    <text x="668" y="151">Swift: iOS / macOS (UniFFI)</text>
+    <text x="668" y="151">Swift: iOS / macOS (BoltFFI)</text>
     <rect x="656" y="172" width="224" height="36" rx="6" fill="#FFFFFF" stroke="#A7F3D0"/>
-    <text x="668" y="195">Kotlin: Android / JVM (UniFFI)</text>
+    <text x="668" y="195">Kotlin: Android / JVM (BoltFFI)</text>
   </g>
   <rect x="656" y="216" width="224" height="44" rx="6" fill="#FFFBEB" stroke="#F59E0B" stroke-dasharray="4 3"/>
   <text x="668" y="234" fill="#92400E" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">Zero-WASM: OpenAPI 3.1</text>

@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use pactum::{contract, export, Model};
 
-#[cfg(feature = "uniffi")]
-pactum::setup_uniffi!();
+#[cfg(feature = "boltffi")]
+pactum::setup_boltffi!();
 
 #[export]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
@@ -71,13 +71,13 @@ pub struct GroupJoinedView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct GroupMessageAck {
     pub message_id: i64,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }

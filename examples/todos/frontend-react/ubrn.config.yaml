@@ -1,8 +1,0 @@
-rust:
-  directory: ../../..
-  manifestPath: examples/todos/contract/Cargo.toml
-wasm2:
-  features:
-    - uniffi
-    - client
-  ts: src/generated

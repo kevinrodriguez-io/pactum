@@ -120,11 +120,13 @@ final class PeerChatModel: ObservableObject {
 
     private static func formatBindError(_ error: PactumBindError) -> String {
         switch error {
-        case .Invalid(let code, let reason, _):
+        case .invalid(let code, let reason, _):
             return "\(code): \(reason)"
-        case .Codec(let reason):
+        case .host(let code, let reason):
+            return "\(code): \(reason)"
+        case .codec(let reason):
             return "CODEC: \(reason)"
-        case .FrameTooLarge(let reason, _, _):
+        case .frameTooLarge(let reason, _, _):
             return "FRAME_TOO_LARGE: \(reason)"
         }
     }

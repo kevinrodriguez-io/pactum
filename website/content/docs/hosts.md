@@ -1,18 +1,17 @@
 ---
 title: Backend Hosts & Typed Routing
-description: Bind HTTP and WebSocket routes idiomatically in Rust, Python, Go, C#, and Node.js using Endpoint, route_of, and PactumPathStyle.
+description: Bind HTTP and WebSocket routes idiomatically in Rust, Python, C#, Java, and Node.js using Endpoint, route_of, and PactumPathStyle.
 section: Hosts & Clients
 order: 10
 keywords:
   - typed route descriptors rust axum
-  - python fastapi rust uniffi integration
-  - go net/http rust uniffi bindings
-  - c# asp.net core rust uniffi
-  - node.js napi-rs direct js objects
+  - python fastapi rust boltffi c-extension
+  - c# asp.net core rust boltffi
+  - node.js boltffi wasm direct bindings
   - traversal-safe format_path route_with
 ---
 
-After decoding a request or frame, the host matches the native Rust / UniFFI / NAPI value with its own control flow, authentication, and database client. Rust never routes, dispatches, or touches IO.
+After decoding a request or frame, the host matches the native Rust / BoltFFI value with its own control flow, authentication, and database client. Rust never routes, dispatches, or touches IO.
 
 ## Typed HTTP Route Descriptors
 
@@ -71,9 +70,11 @@ async fn create_contact(
 
 You can also bind routes manually with `Endpoint::*.path()` and `Endpoint::*.route()` when using another Rust web framework.
 
-## Python (FastAPI & Flask)
+## Python (FastAPI & Flask via BoltFFI C-extension wheel)
 
 ```python
+import todos_contract as contract
+
 r = contract.route_of(contract.Endpoint.CREATE_USER)
 
 @app.api_route(r.path, methods=[r.method], status_code=r.status)
@@ -87,19 +88,12 @@ async def create_user(request: Request):
 rf = contract.route_with(contract.Endpoint.READ_FILE, contract.PactumPathStyle.BRACE_PATH)
 ```
 
-## Go (`net/http`, Gin, Echo)
-
-```go
-mux := http.NewServeMux()
-mux.HandleFunc(contract.RouteOf(contract.EndpointListBookmarks).Pattern, server.List)     // "GET /api/bookmarks"
-mux.HandleFunc(contract.RouteOf(contract.EndpointCreateBookmark).Pattern, server.Create) // "POST /api/bookmarks"
-// Colon-style frameworks (Gin/Echo) use .ColonPath; Hono/Fastify use PactumPathStyle.COLON_WILDCARD
-```
-
-## C# (ASP.NET Core + UniFFI)
+## C# (ASP.NET Core + BoltFFI)
 
 ```csharp
-var createRoute = KanbanContractMethods.RouteOf(Endpoint.CreateCard);
+using Pactum.KanbanContract;
+
+var createRoute = KanbanContract.RouteOf(Endpoint.CreateCard);
 
 app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db) =>
 {
@@ -108,35 +102,38 @@ app.MapPost(createRoute.Path, async (HttpRequest req, BoardDb db) =>
     CreateCardBody body;
     try
     {
-        body = KanbanContractMethods.DecodeCreateCardBodyHost(ms.ToArray(), HostFormat.Json);
+        body = KanbanContract.DecodeCreateCardBodyHost(ms.ToArray(), HostFormat.Json);
     }
-    catch (PactumBindException.Invalid invalid)
+    catch (PactumBindErrorException ex) when (ex.Error is PactumBindError.Invalid invalid)
     {
-        var err = KanbanContractMethods.EncodeErrorViewHost(
-            new ErrorView(invalid.@code, invalid.@reason),
+        var err = KanbanContract.EncodeErrorViewHost(
+            new ErrorView(invalid.Code, invalid.Reason),
             HostFormat.Json
         );
         return Results.Bytes(err, "application/json", statusCode: StatusCodes.Status422UnprocessableEntity);
     }
     var card = db.CreateCard(body);
     return Results.Bytes(
-        KanbanContractMethods.EncodeCardViewHost(card, HostFormat.Json),
+        KanbanContract.EncodeCardViewHost(card, HostFormat.Json),
         "application/json",
         statusCode: createRoute.Status
     );
 });
 ```
 
-## Node.js (`pactum::setup_napi!()`)
+## Node.js (BoltFFI WASM)
 
-Direct JavaScript objects without manual `JSON.parse` or `#[napi(object)]` mirror structs, paired with generated TypeScript declarations from `cargo pactum typescript`:
+Node.js servers consume the exact same BoltFFI WASM package as browser apps — zero separate native addon crate, full TypeScript discriminated unions, and typed `PactumBindErrorException` errors:
 
 ```ts
-import type { PeerCommand, PeerServerFrame } from "./contract.generated.js";
+import * as contract from "../generated/peer_chat_contract_node.js";
 
-const catalog = contract.peerCommandCatalog();
-const command: PeerCommand = contract.decodePeerCommand(payload, "json");
-const outBytes = contract.encodePeerServerFrame(frame, "json");
+await contract.initialized;
+const FORMAT = contract.HostFormat.Json;
+
+const catalog = contract.peerCommandCatalogHost();
+const command = contract.decodePeerCommandHost(payload, FORMAT);
+const outBytes = contract.encodePeerServerFrameHost(frame, FORMAT);
 ```
 
 ## WebSocket Host Loop (Rust)

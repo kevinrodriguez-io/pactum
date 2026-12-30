@@ -12,5 +12,5 @@ export async function loadBookmarks(): Promise<BookmarkView[]> {
   const { method, path } = routeOf(Endpoint.ListBookmarks);
   const response = await fetch(`${api}${path}`, { method });
   if (!response.ok) throw new Error(await response.text());
-  return decodeBookmarkListViewHost(await response.arrayBuffer(), HostFormat.Json).bookmarks;
+  return decodeBookmarkListViewHost(new Uint8Array(await response.arrayBuffer()), HostFormat.Json).bookmarks;
 }

@@ -25,7 +25,7 @@ If you haven't authenticated Cargo on this machine yet:
 
 ## 2. Publish Crates in Topological Order
 
-`pactum` consists of 7 publishable crates that must reach crates.io in dependency order:
+`pactum` consists of 8 publishable crates that must reach crates.io in dependency order:
 
 1. `pactum-syntax` *(shared `syn`/`quote` expansion engine, no internal deps)*
 2. `pactum-annotations-macros` *(depends on `pactum-syntax`)*
@@ -33,9 +33,10 @@ If you haven't authenticated Cargo on this machine yet:
 4. `pactum-core` *(depends on `pactum-annotations`)*
 5. `pactum-macros` *(depends on `pactum-syntax`)*
 6. `pactum` *(facade crate, depends on `pactum-annotations`, `pactum-core`, `pactum-macros`)*
-7. `cargo-pactum` *(CLI `cargo pactum` / `pactum`, depends on `pactum-annotations`, `pactum-core`, `uniffi`)*
+7. `pactum-axum` *(opt-in Axum 0.8 host adapter)*
+8. `cargo-pactum` *(CLI `cargo pactum` / `pactum`, depends on `pactum-annotations`, `pactum-core`, invokes `boltffi` CLI for polyglot bindgen)*
 
-When bumping versions for a new release, update `[workspace.package].version` and internal crate versions in `[workspace.dependencies]` in root `Cargo.toml` (all 7 publishable crates inherit `version.workspace = true`).
+When bumping versions for a new release, update `[workspace.package].version` and internal crate versions in `[workspace.dependencies]` in root `Cargo.toml` (all 8 publishable crates inherit `version.workspace = true`).
 
 Run the automated publish script (it waits 20s between fresh uploads so crates.io's sparse index updates, automatically skips already-published crates, and automatically waits/retries on `429 Too Many Requests` rate limits):
 
@@ -49,7 +50,7 @@ To resume explicitly from a specific crate:
 bash scripts/publish.sh --from cargo-pactum
 ```
 
-> **Note:** `uniffi-bindgen` (a standalone excluded helper crate invoked via `--manifest-path uniffi-bindgen/Cargo.toml`) and `examples/*` are internal-only and do not need to be published (the `cargo-pactum` CLI embeds UniFFI 0.31.2 directly for Python, Kotlin, and Swift).
+> **Note:** `examples/*` are internal-only and do not need to be published. Polyglot bindgen delegates to the pinned `boltffi` (`=0.33.2`) CLI.
 
 ---
 

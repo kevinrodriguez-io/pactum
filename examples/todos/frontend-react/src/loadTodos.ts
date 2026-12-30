@@ -14,5 +14,5 @@ export async function loadTodos(userId: bigint): Promise<TodoView[]> {
   const path = formatPath(Endpoint.ListTodos, [userId.toString()]);
   const response = await fetch(`${api}${path}`, { method });
   if (!response.ok) throw new Error(await response.text());
-  return decodeTodoListViewHost(await response.arrayBuffer(), HostFormat.Json).todos;
+  return decodeTodoListViewHost(new Uint8Array(await response.arrayBuffer()), HostFormat.Json).todos;
 }

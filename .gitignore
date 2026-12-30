@@ -21,6 +21,9 @@ website/out/
 __pycache__/
 **/__pycache__/
 *.py[cod]
+*.egg-info/
+*.whl
+examples/todos/backend-python/generated/build/
 .venv/
 **/.venv/
 .pytest_cache/
@@ -29,11 +32,8 @@ __pycache__/
 *.dylib
 *.so
 *.dll
-*.node
+.boltffi-pack.lock
 examples/kanban/backend-aspnet/native/
-
-# Go
-examples/bookmarks/backend-go/bookmarks
 
 # .NET / ASP.NET Core
 examples/kanban/backend-aspnet/bin/

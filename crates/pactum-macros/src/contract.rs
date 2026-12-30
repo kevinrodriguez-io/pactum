@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use heck::{ToLowerCamelCase, ToUpperCamelCase};
+use heck::ToUpperCamelCase;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::ext::IdentExt;
@@ -719,7 +719,6 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
     let mut variant_defs = Vec::new();
     let mut all_refs = Vec::new();
     let mut route_arms = Vec::new();
-    let mut napi_match_arms = Vec::new();
     let mut op_struct_defs = Vec::new();
     let mut op_impl_defs = Vec::new();
     let mut seen_op_pascals = HashSet::new();
@@ -754,7 +753,6 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     ),
                 ));
             }
-            let op_camel = op_name.to_lower_camel_case();
             let variant_ident = format_ident!("{op_pascal}");
             let m_str = m.unraw().to_string().to_ascii_uppercase();
             let pattern_str = format!("{m_str} {go_path}");
@@ -787,19 +785,6 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     colon_path: #colon_path,
                     segments: &[#(#seg_tokens),*],
                 }
-            });
-
-            // Deduplicate match patterns so single-word ops (e.g. `health` where op_name == op_camel)
-            // never emit `unreachable_patterns` compiler warnings under `feature = "napi"`.
-            let mut aliases = Vec::with_capacity(3);
-            for candidate in [&op_name, &op_pascal, &op_camel] {
-                if !aliases.contains(&candidate) {
-                    aliases.push(candidate);
-                }
-            }
-            napi_match_arms.push(quote! {
-                #(#cfgs)*
-                #(#aliases)|* => super::Endpoint::#variant_ident
             });
 
             let body_ty = match &op.body {
@@ -882,7 +867,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 ::pactum::__serde::Deserialize,
             )]
             #[serde(crate = "::pactum::__serde")]
-            #[cfg_attr(feature = "uniffi", derive(::uniffi::Enum))]
+            #[cfg_attr(feature = "boltffi", ::boltffi::data)]
             pub enum Endpoint {
                 #(#variant_defs),*
             }
@@ -956,14 +941,14 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         quote! {}
     } else {
         quote! {
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn route_of(endpoint: Endpoint) -> crate::PactumRoute {
                 crate::PactumRoute::from(endpoint.route())
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn route_with(endpoint: Endpoint, style: crate::PactumPathStyle) -> crate::PactumRoute {
                 crate::PactumRoute::from_meta_styled(
                     endpoint.route(),
@@ -971,91 +956,13 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 )
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn format_path(
                 endpoint: Endpoint,
                 args: ::std::vec::Vec<::std::string::String>,
             ) -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(endpoint.format_path(&args)?)
-            }
-        }
-    };
-
-    let endpoint_napi_tokens = if variant_defs.is_empty() || !cfg!(feature = "json") {
-        quote! {}
-    } else {
-        quote! {
-            #[cfg(feature = "napi")]
-            fn parse_napi_endpoint(endpoint: &str) -> ::napi::Result<super::Endpoint> {
-                match endpoint {
-                    #(#napi_match_arms,)*
-                    other => ::core::result::Result::Err(::napi::Error::from_reason(
-                        ::std::format!("unknown endpoint `{other}`"),
-                    )),
-                }
-            }
-
-            #[cfg(feature = "napi")]
-            fn parse_napi_path_style(style: &str) -> ::napi::Result<::pactum::PathStyle> {
-                match style {
-                    "brace" | "Brace" => ::core::result::Result::Ok(::pactum::PathStyle::Brace),
-                    "braceStar" | "BraceStar" => ::core::result::Result::Ok(::pactum::PathStyle::BraceStar),
-                    "braceDots" | "BraceDots" => ::core::result::Result::Ok(::pactum::PathStyle::BraceDots),
-                    "bracePath" | "BracePath" => ::core::result::Result::Ok(::pactum::PathStyle::BracePath),
-                    "colonStar" | "ColonStar" => ::core::result::Result::Ok(::pactum::PathStyle::ColonStar),
-                    "colonWildcard" | "ColonWildcard" => ::core::result::Result::Ok(::pactum::PathStyle::ColonWildcard),
-                    "angle" | "Angle" => ::core::result::Result::Ok(::pactum::PathStyle::Angle),
-                    other => ::core::result::Result::Err(::napi::Error::from_reason(
-                        ::std::format!("unknown path style `{other}`"),
-                    )),
-                }
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn route_of_napi(
-                env: &::napi::Env,
-                endpoint: ::std::string::String,
-            ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'_>> {
-                let ep = parse_napi_endpoint(&endpoint)?;
-                let value = ::pactum::__serde_json::to_value(ep.route())
-                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                crate::json_to_napi(env, &value)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn route_with_napi(
-                env: &::napi::Env,
-                endpoint: ::std::string::String,
-                style: ::std::string::String,
-            ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'_>> {
-                let ep = parse_napi_endpoint(&endpoint)?;
-                let st = parse_napi_path_style(&style)?;
-                let meta = ep.route();
-                let rendered = ::pactum::render_segments(meta.segments, st);
-                let pattern = ::std::format!("{} {}", meta.method, rendered);
-                let obj = ::pactum::__serde_json::json!({
-                    "name": meta.name,
-                    "method": meta.method,
-                    "path": rendered,
-                    "pattern": pattern,
-                    "status": meta.status,
-                    "colon_path": meta.colon_path,
-                    "segments": meta.segments,
-                });
-                crate::json_to_napi(env, &obj)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn format_path_napi(
-                endpoint: ::std::string::String,
-                args: ::std::vec::Vec<::std::string::String>,
-            ) -> ::napi::Result<::std::string::String> {
-                let ep = parse_napi_endpoint(&endpoint)?;
-                ep.format_path(&args).map_err(crate::pactum_err_to_napi)
             }
         }
     };
@@ -1092,86 +999,40 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
 
     let json_contract_host_exports = if cfg!(feature = "json") {
         quote! {
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_idl_json_host() -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(contract_idl_json()?)
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_json_schema_host() -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(contract_json_schema()?)
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_openapi_json_host() -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(contract_openapi_json()?)
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_agent_tools_json_host() -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(contract_agent_tools_json()?)
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_typescript_host() -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(contract_typescript()?)
             }
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_typescript_client_host() -> ::core::result::Result<::std::string::String, crate::PactumBindError> {
                 ::core::result::Result::Ok(contract_typescript_client()?)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_operations_napi(
-                env: &::napi::Env,
-            ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'_>> {
-                let value = ::pactum::__serde_json::to_value(contract_operations())
-                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                crate::json_to_napi(env, &value)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_idl_json_napi() -> ::napi::Result<::std::string::String> {
-                contract_idl_json().map_err(crate::pactum_err_to_napi)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_json_schema_napi() -> ::napi::Result<::std::string::String> {
-                contract_json_schema().map_err(crate::pactum_err_to_napi)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_openapi_json_napi() -> ::napi::Result<::std::string::String> {
-                contract_openapi_json().map_err(crate::pactum_err_to_napi)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_agent_tools_json_napi() -> ::napi::Result<::std::string::String> {
-                contract_agent_tools_json().map_err(crate::pactum_err_to_napi)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_typescript_napi() -> ::napi::Result<::std::string::String> {
-                contract_typescript().map_err(crate::pactum_err_to_napi)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn contract_typescript_client_napi() -> ::napi::Result<::std::string::String> {
-                contract_typescript_client().map_err(crate::pactum_err_to_napi)
             }
         }
     } else {
@@ -1213,8 +1074,8 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         mod __pactum_contract_exports {
             use super::*;
 
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn contract_operations_host() -> ::std::vec::Vec<crate::PactumOperationSpec> {
                 contract_operations()
                     .into_iter()
@@ -1225,8 +1086,6 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             #endpoint_host_tokens
 
             #json_contract_host_exports
-
-            #endpoint_napi_tokens
         }
         #[allow(unused_imports)]
         pub use __pactum_contract_exports::*;
@@ -1358,7 +1217,6 @@ mod tests {
             "ops module must not glob-import super"
         );
         assert!(out.contains("type Response = ()"), "missing unit response type");
-        assert!(!out.contains("\"health\" | \"Health\" | \"health\""), "duplicate napi arm: {out}");
 
         let custom_ops = expand(quote! {
             name: "shop",

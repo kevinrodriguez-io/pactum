@@ -7,16 +7,10 @@ features = ["server"]
 out = "examples/todos/backend-python/generated"
 
 [[target]]
-lang = "go"
-crate = "bookmarks-contract"
-out = "examples/bookmarks/backend-go/internal"
-
-[[target]]
 lang = "cs"
 crate = "kanban-contract"
 out = "examples/kanban/backend-aspnet/Generated"
 lib-out = "examples/kanban/backend-aspnet/native"
-no-format = true
 
 [[target]]
 lang = "swift"
@@ -39,26 +33,32 @@ crate = "group-chat-contract"
 out = "examples/group-chat/client-kotlin/generated"
 
 [[target]]
-lang = "node"
-crate = "peer-chat-node"
-out = "examples/peer-chat/bindings-node"
-
-[[target]]
 lang = "wasm"
-dir = "examples/todos/frontend-react"
+crate = "peer-chat-contract"
+out = "examples/peer-chat/backend-node/generated"
 release = true
 
 [[target]]
 lang = "wasm"
-dir = "examples/bookmarks/frontend-react"
+crate = "todos-contract"
+features = ["client"]
+out = "examples/todos/frontend-react/src/generated"
 release = true
 
 [[target]]
 lang = "wasm"
-dir = "examples/group-chat/frontend-react"
+crate = "bookmarks-contract"
+out = "examples/bookmarks/frontend-react/src/generated"
 release = true
 
 [[target]]
 lang = "wasm"
-dir = "examples/kanban/frontend-react"
+crate = "group-chat-contract"
+out = "examples/group-chat/frontend-react/src/generated"
+release = true
+
+[[target]]
+lang = "wasm"
+crate = "kanban-contract"
+out = "examples/kanban/frontend-react/src/generated"
 release = true

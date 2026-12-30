@@ -32,6 +32,7 @@ pub(crate) struct TargetConfig {
     pub release: bool,
     pub no_copy_lib: bool,
     pub no_format: bool,
+    pub python: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -175,6 +176,7 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
                         | "no-copy-lib"
                         | "no_format"
                         | "no-format"
+                        | "python"
                 ) {
                     return Err(format!("unknown key `{k}` in `[[target]]` entry #{idx}"));
                 }
@@ -190,6 +192,7 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
             let release = read_bool(tbl, &["release"])?;
             let no_copy_lib = read_bool(tbl, &["no_copy_lib", "no-copy-lib"])?;
             let no_format = read_bool(tbl, &["no_format", "no-format"])?;
+            let python = read_opt_str(tbl, &["python"])?;
             cfg.targets.push(TargetConfig {
                 lang: lang.to_ascii_lowercase(),
                 crate_name,
@@ -201,6 +204,7 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
                 release,
                 no_copy_lib,
                 no_format,
+                python,
             });
         }
     }
@@ -320,7 +324,7 @@ mod tests {
         let chk = parse_pactum_config("[check]\nallow_io = []\n").unwrap_err();
         assert!(chk.contains("unknown key `allow_io`"), "got: {chk}");
 
-        let tgt = parse_pactum_config("[[target]]\nlang = \"go\"\nbogus = 1\n").unwrap_err();
+        let tgt = parse_pactum_config("[[target]]\nlang = \"python\"\nbogus = 1\n").unwrap_err();
         assert!(tgt.contains("unknown key `bogus`"), "got: {tgt}");
     }
 

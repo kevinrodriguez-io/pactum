@@ -49,7 +49,7 @@ const CLI_STEPS = [
   },
   {
     cmd: "cargo pactum bindgen --all && cargo pactum ts --client --out src/api.ts",
-    note: "Rebuilds UniFFI/WASM2/NAPI targets and zero-WASM TypeScript client",
+    note: "Rebuilds BoltFFI targets (Swift, Kotlin, Java, C#, Python, Browser & Node WASM) and zero-WASM TypeScript client",
   },
 ];
 

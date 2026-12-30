@@ -2,8 +2,11 @@ import { DatabaseSync } from "node:sqlite";
 import express from "express";
 import { WebSocketServer } from "ws";
 import type { Chat } from "./chat.js";
+import { contract } from "./contract.js";
 import { catalog } from "./handlers/catalog.js";
 import { onCommand } from "./handlers/onCommand.js";
+
+await contract.initialized;
 
 const db = new DatabaseSync(process.env.SQLITE_PATH ?? ":memory:");
 db.exec(`

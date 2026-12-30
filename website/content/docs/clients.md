@@ -1,32 +1,36 @@
 ---
 title: Client Tracks
-description: Choose between Shared Rust Codecs & Logic (UniFFI/WASM2), Zero-WASM Typed TypeScript Client (pactum-client), or OpenAPI 3.1.
+description: Choose between Shared Rust Codecs & Logic (BoltFFI), Zero-WASM Typed TypeScript Client (pactum-client), or OpenAPI 3.1.
 section: Hosts & Clients
 order: 11
 keywords:
   - rust to typescript http websocket client
   - pactum-client npm
   - zero wasm typescript api client rust
-  - react wasm2 uniffi bindings
-  - swift ios kotlin android rust uniffi client
+  - react boltffi wasm bindings
+  - swift ios kotlin android rust boltffi client
   - openapi 3.1 client track
 ---
 
 `pactum` supports three distinct client consumption tracks so each frontend or mobile app chooses the exact trade-off between shared client-side execution and bundle weight.
 
-## Track 1: Shared Rust Codec & Logic (Swift, Kotlin, Browser WASM2)
+## Track 1: Shared Rust Codec & Logic (Swift, Kotlin, Java, Browser & Node.js WASM)
 
-Swift, Kotlin, and Browser WASM2 clients run the exact same Rust normalization, validation, and `#[export] pub fn` business logic locally in memory before bytes leave the device:
+Swift, Kotlin, Java, and Browser/Node.js WASM clients run the exact same Rust normalization, validation, and `#[export] pub fn` business logic locally in memory before bytes leave the device:
 
-1. Build a command or request body using generated native types.
+1. Build a command or request body using generated native types (in TypeScript, tagged enums use a plain `tag` discriminator and `Option<T>` maps to `T | null`).
 2. Encode and validate via `encodePeerCommandHost(...)` (or client-scoped `encodeCreateUserBodyClientHost(...)`).
 3. Send bytes using `URLSession`, `OkHttp`, or `fetch` with `routeOf(Endpoint)` / traversal-safe `formatPath(Endpoint, args)`.
-4. Decode response bytes with `decode*Host(...)`.
-5. Catch structured `PactumBindError::Invalid` (`PactumBindException.Invalid` in Kotlin/C#) to inspect `code`, `reason`, and `issues` (`field`, `code`, `reason`) directly with no JSON parsing required.
+4. Decode response bytes with `decode*Host(...)` (in JS/TS pass `new Uint8Array(await res.arrayBuffer())`).
+5. Catch structured `PactumBindError` / `PactumBindErrorException` to inspect `code`, `reason`, and `issues` (`field`, `code`, `reason`) directly with no JSON parsing required.
 
-**TypeScript (Browser WASM2):**
+**TypeScript (Browser BoltFFI WASM):**
 
 ```ts
+import init, { Endpoint, HostFormat, formatPath, routeOf } from "./generated/todos_contract";
+
+await init(await fetch(new URL("./generated/todos_contract_bg.wasm", import.meta.url)));
+
 const { method, colonPath } = routeOf(Endpoint.ListTodos);
 const path = formatPath(Endpoint.ListTodos, [userId.toString()]);
 const res = await fetch(`${api}${path}`, { method });
@@ -38,7 +42,7 @@ const res = await fetch(`${api}${path}`, { method });
 val (_, method, path, _, status) = routeOf(Endpoint.CREATE_GROUP)
 ```
 
-For split isomorphic builds, pin `uniffi = "=0.31.2"`, configure `wasm2.features: [uniffi, client]` in `ubrn.config.yaml`, and run `cargo pactum bindgen --lang <target> --features client`.
+For split isomorphic builds, pin `boltffi = "=0.33.2"` and run `cargo pactum bindgen --lang <target> --features client`.
 
 ## Track 2: Zero-WASM Typed TypeScript Client (`pactum-client`)
 

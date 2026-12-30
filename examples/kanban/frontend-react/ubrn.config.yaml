@@ -1,7 +1,0 @@
-rust:
-  directory: ../../..
-  manifestPath: examples/kanban/contract/Cargo.toml
-wasm2:
-  features:
-    - uniffi
-  ts: src/generated

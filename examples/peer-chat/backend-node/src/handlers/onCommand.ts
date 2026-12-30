@@ -1,47 +1,46 @@
 import type { RawData, WebSocket } from "ws";
 import type { Chat } from "../chat.js";
 import { send } from "../chat.js";
-import { contract } from "../contract.js";
-import { parseCommand } from "../commands.js";
+import { contract, FORMAT, formatBindError, type PeerCommand } from "../contract.js";
 import { identify } from "./identify.js";
 import { loadHistory } from "./loadHistory.js";
 import { sendMessage } from "./sendMessage.js";
 import { setTyping } from "./setTyping.js";
 
-function payload(data: RawData): Buffer {
+function payload(data: RawData): Uint8Array {
   if (Array.isArray(data)) return Buffer.concat(data);
   if (Buffer.isBuffer(data)) return data;
-  return Buffer.from(data);
+  return new Uint8Array(data);
 }
 
 export function onCommand(chat: Chat, socket: WebSocket, handle: string, data: RawData): string {
-  let command;
+  let command: PeerCommand;
   try {
-    command = parseCommand(contract.decodePeerCommand(payload(data), "json"));
+    command = contract.decodePeerCommandHost(payload(data), FORMAT);
   } catch (error) {
-    send(socket, { frame: "error", id: "decode", reason: String(error) });
+    send(socket, { tag: "Error", id: "decode", reason: formatBindError(error) });
     return handle;
   }
-  if (command.command === "identify") {
+  if (command.tag === "Identify") {
     identify(chat, socket, command.handle);
     return command.handle;
   }
   if (!handle) {
-    send(socket, { frame: "error", id: "auth", reason: "identify first" });
+    send(socket, { tag: "Error", id: "auth", reason: "identify first" });
     return handle;
   }
-  if (command.command === "sendMessage") {
+  if (command.tag === "SendMessage") {
     sendMessage(chat, socket, handle, command.toPeer, command.body, command.clientId);
     return handle;
   }
-  if (command.command === "setTyping") {
+  if (command.tag === "SetTyping") {
     setTyping(chat, socket, handle, command.toPeer, command.typing);
     return handle;
   }
-  if (command.command === "loadHistory") {
+  if (command.tag === "LoadHistory") {
     loadHistory(chat, socket, handle, command.withPeer, command.limit);
     return handle;
   }
-  send(socket, { frame: "ok", id: command.command });
+  send(socket, { tag: "Ok", id: command.tag });
   return handle;
 }

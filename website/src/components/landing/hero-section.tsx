@@ -13,7 +13,7 @@ const INSTALL_MODES = [
     id: "cli",
     label: "CLI",
     command: "cargo install cargo-pactum",
-    note: "Installs cargo pactum and pactum with built-in UniFFI 0.31.2 bindgen",
+    note: "Installs cargo pactum and pactum (pair with boltffi_cli 0.33.2 for polyglot bindgen)",
   },
   {
     id: "skill",
@@ -142,8 +142,9 @@ export function HeroSection() {
             <p className="mt-5 max-w-[46ch] text-[15.5px] leading-[1.65] text-[var(--ink-secondary)] [text-wrap:pretty] sm:text-[16px]">
               Define wire models, normalization pipelines, validation rules, typed
               routes, and pure business logic in a zero-IO Rust crate. Compile
-              identical codecs, schemas, and behavior for Rust, TypeScript, WASM,
-              Swift, Kotlin, Python, Go, C#, and Node.js.
+              identical codecs, schemas, and behavior via BoltFFI for Rust,
+              TypeScript, Browser &amp; Node.js WASM, Swift, Kotlin, Java,
+              Python, and C#.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">

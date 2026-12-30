@@ -68,21 +68,17 @@ pub use pactum_macros::{
     PactumModel,
 };
 
-/// Scaffold UniFFI once in a contract crate and pull in the `wasm2` allocator on `wasm32`.
+/// Scaffold BoltFFI once in a contract crate and register shared host FFI types.
 ///
-/// The calling crate must depend on `uniffi` (and `uniffi-runtime-wasm` for `wasm32` targets).
+/// The calling crate must depend on `boltffi`.
 #[macro_export]
-macro_rules! setup_uniffi {
+macro_rules! setup_boltffi {
     () => {
-        ::uniffi::setup_scaffolding!();
-
-        #[cfg(target_arch = "wasm32")]
-        extern crate uniffi_runtime_wasm as _;
+        ::boltffi::scaffolding!();
 
         /// Host-facing codec selector. Converts into [`pactum::Format`].
-        #[derive(
-            ::core::fmt::Debug, ::core::clone::Clone, ::core::marker::Copy, ::uniffi::Enum,
-        )]
+        #[::boltffi::data]
+        #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::marker::Copy)]
         pub enum HostFormat {
             Binary,
             Json,
@@ -97,13 +93,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// One field or cross-field invariant failure exposed over UniFFI.
+        /// One field or cross-field invariant failure exposed over BoltFFI.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Record,
         )]
         pub struct PactumIssue {
             pub field: ::std::string::String,
@@ -131,13 +127,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Discoverable invariant spec exposed over UniFFI.
+        /// Discoverable invariant spec exposed over BoltFFI.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Record,
         )]
         pub struct PactumInvariantSpec {
             pub code: ::std::string::String,
@@ -159,13 +155,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Discoverable field schema exposed over UniFFI.
+        /// Discoverable field schema exposed over BoltFFI.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Record,
         )]
         pub struct PactumFieldSchema {
             pub name: ::std::string::String,
@@ -197,13 +193,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Discoverable command entry exposed over UniFFI.
+        /// Discoverable command entry exposed over BoltFFI.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Record,
         )]
         pub struct PactumCommandSpec {
             pub name: ::std::string::String,
@@ -235,13 +231,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Discoverable HTTP-style operation with optional passive route strings exposed over UniFFI.
+        /// Discoverable HTTP-style operation with optional passive route strings exposed over BoltFFI.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Record,
         )]
         pub struct PactumOperationSpec {
             pub name: ::std::string::String,
@@ -278,13 +274,13 @@ macro_rules! setup_uniffi {
         }
 
         /// Syntax preset for rendering parameterized paths and trailing wildcards across routers.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::marker::Copy,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Enum,
         )]
         pub enum PactumPathStyle {
             Brace,
@@ -310,13 +306,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Parsed path segment AST exposed over UniFFI for custom router adapters.
+        /// Parsed path segment AST exposed over BoltFFI for custom router adapters.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Enum,
         )]
         pub enum PactumPathSegment {
             Static { value: ::std::string::String },
@@ -340,13 +336,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Typed HTTP route descriptor exposed over UniFFI for individual `@ METHOD "/path"` operations.
+        /// Typed HTTP route descriptor exposed over BoltFFI for individual `@ METHOD "/path"` operations.
+        #[::boltffi::data]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Record,
         )]
         pub struct PactumRoute {
             pub name: ::std::string::String,
@@ -397,13 +393,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        /// Rich structured error exposed across UniFFI (preserves machine code and field issues).
+        /// Rich structured error exposed across BoltFFI (preserves machine code and field issues).
+        #[::boltffi::error]
         #[derive(
             ::core::fmt::Debug,
             ::core::clone::Clone,
             ::core::cmp::PartialEq,
             ::core::cmp::Eq,
-            ::uniffi::Error,
         )]
         pub enum PactumBindError {
             FrameTooLarge {
@@ -494,330 +490,13 @@ macro_rules! setup_uniffi {
             }
         }
 
-        impl ::core::convert::From<::uniffi::UnexpectedUniFFICallbackError> for PactumBindError {
-            fn from(err: ::uniffi::UnexpectedUniFFICallbackError) -> Self {
+        impl ::core::convert::From<::boltffi::UnexpectedFfiCallbackError> for PactumBindError {
+            fn from(err: ::boltffi::UnexpectedFfiCallbackError) -> Self {
                 Self::Host {
                     code: "UNEXPECTED_HOST_ERROR".to_string(),
-                    reason: err.reason,
+                    reason: err.message().to_string(),
                 }
             }
-        }
-    };
-}
-
-/// Scaffold NAPI-RS direct JS object conversion helpers in a Node bindings crate.
-#[cfg(feature = "json")]
-#[macro_export]
-macro_rules! setup_napi {
-    () => {
-        const __PACTUM_MAX_NAPI_DEPTH: usize = 128;
-
-        pub(crate) fn parse_napi_format(name: &str) -> ::napi::Result<$crate::Format> {
-            match name {
-                "json" => ::core::result::Result::Ok($crate::Format::Json),
-                "binary" => ::core::result::Result::Ok($crate::Format::Binary),
-                other => ::core::result::Result::Err(::napi::Error::from_reason(::std::format!(
-                    "unknown format {other}"
-                ))),
-            }
-        }
-
-        pub(crate) fn pactum_err_to_napi(err: $crate::Error) -> ::napi::Error {
-            let payload = $crate::__serde_json::to_string(&err)
-                .unwrap_or_else(|_| ::std::format!("[{}] {}", err.code(), err.reason()));
-            ::napi::Error::from_reason(payload)
-        }
-
-        pub(crate) fn json_to_napi<'env>(
-            env: &'env ::napi::Env,
-            val: &$crate::__serde_json::Value,
-        ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-            json_to_napi_depth(env, val, 0)
-        }
-
-        fn json_to_napi_depth<'env>(
-            env: &'env ::napi::Env,
-            val: &$crate::__serde_json::Value,
-            depth: usize,
-        ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-            use ::napi::bindgen_prelude::{JsObjectValue as _, Null, Object, ToNapiValue};
-            if depth > __PACTUM_MAX_NAPI_DEPTH {
-                return ::core::result::Result::Err(::napi::Error::from_reason(
-                    "maximum JSON nesting depth exceeded",
-                ));
-            }
-            match val {
-                $crate::__serde_json::Value::Null => ToNapiValue::into_unknown(Null, env),
-                $crate::__serde_json::Value::Bool(b) => ToNapiValue::into_unknown(*b, env),
-                $crate::__serde_json::Value::Number(n) => {
-                    if let ::core::option::Option::Some(i) = n.as_i64() {
-                        ToNapiValue::into_unknown(i, env)
-                    } else {
-                        ToNapiValue::into_unknown(n.as_f64().unwrap_or(0.0), env)
-                    }
-                }
-                $crate::__serde_json::Value::String(s) => ToNapiValue::into_unknown(s.as_str(), env),
-                $crate::__serde_json::Value::Array(arr) => {
-                    let len = u32::try_from(arr.len()).map_err(|_| {
-                        ::napi::Error::from_reason("array length exceeds u32::MAX")
-                    })?;
-                    let mut out = env.create_array(len)?;
-                    for (idx, item) in arr.iter().enumerate() {
-                        out.set(idx as u32, json_to_napi_depth(env, item, depth + 1)?)?;
-                    }
-                    ToNapiValue::into_unknown(out, env)
-                }
-                $crate::__serde_json::Value::Object(map) => {
-                    let mut out = Object::new(env)?;
-                    for (k, v) in map {
-                        out.set_named_property(k, json_to_napi_depth(env, v, depth + 1)?)?;
-                    }
-                    ToNapiValue::into_unknown(out, env)
-                }
-            }
-        }
-
-        pub(crate) fn napi_to_json(
-            env: &::napi::Env,
-            val: ::napi::bindgen_prelude::Unknown<'_>,
-        ) -> ::napi::Result<$crate::__serde_json::Value> {
-            napi_to_json_depth(env, val, 0)
-        }
-
-        fn napi_to_json_depth(
-            env: &::napi::Env,
-            val: ::napi::bindgen_prelude::Unknown<'_>,
-            depth: usize,
-        ) -> ::napi::Result<$crate::__serde_json::Value> {
-            use ::napi::bindgen_prelude::{
-                Array, FromNapiValue, JsObjectValue as _, Object, Uint8Array, ValueType,
-            };
-            use ::napi::JsValue as _;
-            if depth > __PACTUM_MAX_NAPI_DEPTH {
-                return ::core::result::Result::Err(::napi::Error::from_reason(
-                    "maximum JS object nesting depth exceeded (cyclic or deeply nested input)",
-                ));
-            }
-            match val.get_type()? {
-                ValueType::Undefined | ValueType::Null => {
-                    ::core::result::Result::Ok($crate::__serde_json::Value::Null)
-                }
-                ValueType::Boolean => {
-                    let b: bool = unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                    ::core::result::Result::Ok($crate::__serde_json::Value::Bool(b))
-                }
-                ValueType::Number => {
-                    let f: f64 = unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                    if !f.is_finite() {
-                        return ::core::result::Result::Err(::napi::Error::from_reason(
-                            "non-finite JS number (NaN/Infinity) cannot be converted to JSON",
-                        ));
-                    }
-                    const I64_MIN_F64: f64 = -9223372036854775808.0; // -2^63 (exact)
-                    const I64_UPPER_EXCL_F64: f64 = 9223372036854775808.0; // +2^63 (exact)
-                    const U64_UPPER_EXCL_F64: f64 = 18446744073709551616.0; // +2^64 (exact)
-                    if f.fract() == 0.0 && (I64_MIN_F64..I64_UPPER_EXCL_F64).contains(&f) {
-                        ::core::result::Result::Ok($crate::__serde_json::Value::Number(
-                            (f as i64).into(),
-                        ))
-                    } else if f.fract() == 0.0 && (0.0..U64_UPPER_EXCL_F64).contains(&f) {
-                        ::core::result::Result::Ok($crate::__serde_json::Value::Number(
-                            (f as u64).into(),
-                        ))
-                    } else {
-                        let num = $crate::__serde_json::Number::from_f64(f).ok_or_else(|| {
-                            ::napi::Error::from_reason("invalid JSON number")
-                        })?;
-                        ::core::result::Result::Ok($crate::__serde_json::Value::Number(num))
-                    }
-                }
-                ValueType::String => {
-                    let s: ::std::string::String =
-                        unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                    ::core::result::Result::Ok($crate::__serde_json::Value::String(s))
-                }
-                ValueType::Object => {
-                    if val.is_array()? {
-                        let arr: Array<'_> =
-                            unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                        let len = arr.len();
-                        let mut out = ::std::vec::Vec::with_capacity(len as usize);
-                        for i in 0..len {
-                            let elem: ::napi::bindgen_prelude::Unknown<'_> = arr
-                                .get(i)?
-                                .ok_or_else(|| ::napi::Error::from_reason("missing array element"))?;
-                            out.push(napi_to_json_depth(env, elem, depth + 1)?);
-                        }
-                        ::core::result::Result::Ok($crate::__serde_json::Value::Array(out))
-                    } else if val.is_typedarray()? || val.is_buffer()? {
-                        let bytes: Uint8Array =
-                            unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                        let out = bytes
-                            .as_ref()
-                            .iter()
-                            .map(|&b| $crate::__serde_json::Value::Number(b.into()))
-                            .collect();
-                        ::core::result::Result::Ok($crate::__serde_json::Value::Array(out))
-                    } else {
-                        let obj: Object<'_> =
-                            unsafe { FromNapiValue::from_napi_value(env.raw(), val.raw())? };
-                        let keys = Object::keys(&obj)?;
-                        let mut map = $crate::__serde_json::Map::new();
-                        for k in keys {
-                            let v: ::napi::bindgen_prelude::Unknown<'_> =
-                                obj.get_named_property(&k)?;
-                            if !matches!(v.get_type()?, ValueType::Undefined) {
-                                map.insert(k, napi_to_json_depth(env, v, depth + 1)?);
-                            }
-                        }
-                        ::core::result::Result::Ok($crate::__serde_json::Value::Object(map))
-                    }
-                }
-                other => ::core::result::Result::Err(::napi::Error::from_reason(::std::format!(
-                    "unsupported JS value type: {other:?}"
-                ))),
-            }
-        }
-
-        #[allow(dead_code)]
-        pub(crate) struct PactumNapiJson(pub $crate::__serde_json::Value);
-
-        impl ::napi::bindgen_prelude::TypeName for PactumNapiJson {
-            fn type_name() -> &'static str {
-                "unknown"
-            }
-
-            fn value_type() -> ::napi::ValueType {
-                ::napi::ValueType::Unknown
-            }
-        }
-
-        impl ::napi::bindgen_prelude::ValidateNapiValue for PactumNapiJson {
-            unsafe fn validate(
-                _env: ::napi::sys::napi_env,
-                _napi_val: ::napi::sys::napi_value,
-            ) -> ::napi::Result<::napi::sys::napi_value> {
-                ::core::result::Result::Ok(::core::ptr::null_mut())
-            }
-        }
-
-        impl ::napi::bindgen_prelude::ToNapiValue for PactumNapiJson {
-            unsafe fn to_napi_value(
-                env: ::napi::sys::napi_env,
-                val: Self,
-            ) -> ::napi::Result<::napi::sys::napi_value> {
-                use ::napi::JsValue as _;
-                let env_wrapper = ::napi::Env::from_raw(env);
-                let unknown = json_to_napi(&env_wrapper, &val.0)?;
-                ::core::result::Result::Ok(unknown.raw())
-            }
-        }
-
-        impl ::napi::bindgen_prelude::FromNapiValue for PactumNapiJson {
-            unsafe fn from_napi_value(
-                env: ::napi::sys::napi_env,
-                napi_val: ::napi::sys::napi_value,
-            ) -> ::napi::Result<Self> {
-                let env_wrapper = ::napi::Env::from_raw(env);
-                let unknown = unsafe {
-                    <::napi::bindgen_prelude::Unknown<'_> as ::napi::bindgen_prelude::FromNapiValue>::from_napi_value(env, napi_val)?
-                };
-                ::core::result::Result::Ok(Self(napi_to_json(&env_wrapper, unknown)?))
-            }
-        }
-
-        #[allow(dead_code)]
-        pub(crate) struct PactumNapiArgs(pub ::std::vec::Vec<$crate::__serde_json::Value>);
-
-        impl ::napi::bindgen_prelude::JsValuesTupleIntoVec for PactumNapiArgs {
-            fn into_vec(
-                self,
-                env: ::napi::sys::napi_env,
-            ) -> ::napi::Result<::std::vec::Vec<::napi::sys::napi_value>> {
-                let mut out = ::std::vec::Vec::with_capacity(self.0.len());
-                for val in self.0 {
-                    out.push(unsafe {
-                        <PactumNapiJson as ::napi::bindgen_prelude::ToNapiValue>::to_napi_value(
-                            env,
-                            PactumNapiJson(val),
-                        )?
-                    });
-                }
-                ::core::result::Result::Ok(out)
-            }
-        }
-
-        #[allow(dead_code)]
-        pub(crate) type PactumJsMethod = ::napi::threadsafe_function::ThreadsafeFunction<
-            PactumNapiArgs,
-            ::napi::bindgen_prelude::Either<
-                ::napi::bindgen_prelude::Promise<PactumNapiJson>,
-                PactumNapiJson,
-            >,
-            PactumNapiArgs,
-            ::napi::Status,
-            false,
-        >;
-
-        #[allow(dead_code)]
-        pub(crate) fn bind_js_method(
-            env: &::napi::Env,
-            obj: &::napi::bindgen_prelude::Object<'_>,
-            camel: &str,
-            snake: &str,
-        ) -> ::napi::Result<PactumJsMethod> {
-            use ::napi::bindgen_prelude::{
-                Either, FromNapiValue, Function, JsObjectValue as _, Promise, Unknown, ValueType,
-            };
-            use ::napi::JsValue as _;
-            let raw_fn: Unknown<'_> = {
-                let candidate: Unknown<'_> = obj.get_named_property(camel)?;
-                if matches!(candidate.get_type()?, ValueType::Undefined) {
-                    obj.get_named_property(snake)?
-                } else {
-                    candidate
-                }
-            };
-            if !matches!(raw_fn.get_type()?, ValueType::Function) {
-                return ::core::result::Result::Err(::napi::Error::from_reason(::std::format!(
-                    "JS resolver object missing method `{camel}` (or `{snake}`)"
-                )));
-            }
-            let func: Function<'_, PactumNapiArgs, Either<Promise<PactumNapiJson>, PactumNapiJson>> =
-                unsafe { FromNapiValue::from_napi_value(env.raw(), raw_fn.raw())? };
-            let bound = func.bind(obj)?;
-            bound
-                .build_threadsafe_function::<PactumNapiArgs>()
-                .callee_handled::<false>()
-                .build()
-        }
-
-        #[allow(dead_code)]
-        pub(crate) async fn call_js_async_method<R: $crate::__serde::de::DeserializeOwned>(
-            method: &PactumJsMethod,
-            args: ::std::vec::Vec<$crate::__serde_json::Value>,
-        ) -> ::core::result::Result<R, $crate::Error> {
-            use ::napi::bindgen_prelude::Either;
-            let res = method
-                .call_async_catch(PactumNapiArgs(args))
-                .await
-                .map_err(napi_err_to_pactum_err)?;
-            let json_val = match res {
-                Either::A(promise) => promise.await.map_err(napi_err_to_pactum_err)?.0,
-                Either::B(val) => val.0,
-            };
-            $crate::__serde_json::from_value(json_val)
-                .map_err(|err| $crate::Error::host("JS_RESOLVER_DECODE", err.to_string()))
-        }
-
-        #[allow(dead_code)]
-        pub(crate) fn napi_err_to_pactum_err(err: ::napi::Error) -> $crate::Error {
-            if let ::core::result::Result::Ok(parsed) =
-                $crate::__serde_json::from_str::<$crate::Error>(&err.reason)
-            {
-                return parsed;
-            }
-            $crate::Error::host("JS_RESOLVER_ERROR", err.reason)
         }
     };
 }

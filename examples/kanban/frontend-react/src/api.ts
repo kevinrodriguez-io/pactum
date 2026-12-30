@@ -17,7 +17,7 @@ export async function listCards(): Promise<CardView[]> {
   const { method, path } = routeOf(Endpoint.ListCards);
   const res = await fetch(`${API}${path}`, { method });
   if (!res.ok) throw new Error(await res.text());
-  return decodeCardListViewHost(await res.arrayBuffer(), HostFormat.Json).cards;
+  return decodeCardListViewHost(new Uint8Array(await res.arrayBuffer()), HostFormat.Json).cards;
 }
 
 export async function createCard(body: CreateCardBody): Promise<CardView> {
@@ -26,10 +26,10 @@ export async function createCard(body: CreateCardBody): Promise<CardView> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { "content-type": "application/json" },
-    body: payload,
+    body: payload.slice(),
   });
   if (!res.ok) throw new Error(await res.text());
-  return decodeCardViewHost(await res.arrayBuffer(), HostFormat.Json);
+  return decodeCardViewHost(new Uint8Array(await res.arrayBuffer()), HostFormat.Json);
 }
 
 export async function deleteCard(id: bigint): Promise<boolean> {
@@ -37,5 +37,5 @@ export async function deleteCard(id: bigint): Promise<boolean> {
   const path = formatPath(Endpoint.DeleteCard, [id.toString()]);
   const res = await fetch(`${API}${path}`, { method });
   if (!res.ok) throw new Error(await res.text());
-  return decodeOkViewHost(await res.arrayBuffer(), HostFormat.Json).ok;
+  return decodeOkViewHost(new Uint8Array(await res.arrayBuffer()), HostFormat.Json).ok;
 }

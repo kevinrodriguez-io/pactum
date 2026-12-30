@@ -1,10 +1,10 @@
-# Kanban Board Example (ASP.NET Core + SQLite + React WASM2)
+# Kanban Board Example (ASP.NET Core + SQLite + React WASM)
 
 Combines **HTTP** (`GET/POST /api/cards`, `DELETE /api/cards/{id}`), **WebSocket** commands (`MoveCard`, `AssignCard`), live **WebSocket push notifications** (`CardCreated`, `CardUpdated`, `CardDeleted`), and **shared domain logic outside the contract** (`examples/kanban/logic`, `kanban-logic`) backed by a single transport-free Rust workspace.
 
 ## Shared Business Logic (`kanban-logic`)
 
-`examples/kanban/logic` lives **outside** `pactum::contract!` and defines pure, zero-IO Kanban policies reused identically by `kanban-contract`, ASP.NET Core (C# UniFFI), and React (WASM2):
+`examples/kanban/logic` lives **outside** `pactum::contract!` and defines pure, zero-IO Kanban policies reused identically by `kanban-contract`, ASP.NET Core (C# BoltFFI), and React (BoltFFI WASM):
 
 - **WIP limit (`DOING_WIP_LIMIT = 3`):** `wip_remaining(doing_count)` computes open capacity and blocks creating or moving a 4th card into `doing` (`WIP_LIMIT_REACHED`).
 - **Ownership policy:** Cards created in or moved to `doing` require an assignee (`ASSIGNEE_REQUIRED`).
@@ -18,8 +18,8 @@ bash scripts/generate-bindings.sh
 ```
 
 This generates:
-- **C# UniFFI bindings** into `examples/kanban/backend-aspnet/Generated/` (`uniffi-bindgen-cs`) and copies `libkanban_contract` into `examples/kanban/backend-aspnet/native/`.
-- **React WASM2 bindings** into `examples/kanban/frontend-react/src/generated/`.
+- **C# BoltFFI bindings** into `examples/kanban/backend-aspnet/Generated/` and copies `libkanban_contract` into `examples/kanban/backend-aspnet/native/`.
+- **React WASM bindings** into `examples/kanban/frontend-react/src/generated/`.
 
 ## Run Locally
 

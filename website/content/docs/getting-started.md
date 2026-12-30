@@ -6,7 +6,7 @@ order: 3
 keywords:
   - cargo-pactum install
   - rust contract setup
-  - scaffold uniffi wasm2 napi project
+  - scaffold boltffi wasm project
   - rust workspace contract crate
   - createbookingbody pactum example
 ---
@@ -18,19 +18,20 @@ keywords:
 | Target | Required Tooling | Notes |
 |---|---|---|
 | **Core (Rust)** | Rust `1.90+` & `cargo` | Required for all contract & logic crates |
-| **CLI & Python / Kotlin / Swift** | `cargo install cargo-pactum` | Built-in UniFFI `=0.31.2` bindgen (no separate install) |
-| **Browser / React (`WASM2`)** | `rustup target add wasm32-unknown-unknown` | Frontend needs `@ubjs/core@0.31.0-8`, `@ubjs/wasm@0.31.0-8`, devDep `uniffi-bindgen-react-native@0.31.0-8` |
-| **Node.js (`NAPI-RS`)** | Node.js `18+` | `cargo pactum init --targets node` scaffolds the addon crate |
-| **Go (`UniFFI`)** | `cargo install --git https://github.com/NordSecurity/uniffi-bindgen-go --tag v0.7.1+v0.31.0` | Pinned to match `uniffi = "=0.31.2"` |
-| **C# (`UniFFI`)** | `cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0` | Pinned to match `uniffi = "=0.31.2"` |
+| **CLI (`cargo-pactum`)** | `cargo install cargo-pactum` | Installs `cargo pactum` / `pactum` |
+| **BoltFFI CLI (`boltffi`)** | `cargo install boltffi_cli --version 0.33.2` | Single pinned bindgen CLI for Swift, Kotlin, Java, C#, Python, Browser & Node.js WASM |
+| **Browser & Node.js (`WASM`)** | `rustup target add wasm32-unknown-unknown`, Node.js `18+`, optional `wasm-opt` | One package (`bundler.js`, `web.js`, `node.js`); `package.json` needs `@boltffi/runtime@0.33.2`, `typescript`, and `@types/node` |
+| **Python (`BoltFFI`)** | Python `3.10+` with `pip` | Builds a native CPython C-extension wheel |
+| **Swift / Kotlin / Java / C#** | Target SDK (`Xcode`, `Android NDK`, `JDK`, `.NET 8+`) | Direct C ABI / JNI / P/Invoke bindings |
 | **TypeScript Client (`pactum-client`)** | `npm install pactum-client` | Zero-WASM typed HTTP & WS client via `cargo pactum ts --client` |
 | **OpenAPI 3.1** | None | Serve `contract_openapi_json()` or run `cargo pactum openapi` |
 
 ## 1. Install the CLI and Agent Skill
 
 ```bash
-# Install the CLI (exposes both `cargo pactum` and standalone `pactum`)
+# Install the CLIs
 cargo install cargo-pactum
+cargo install boltffi_cli --version 0.33.2
 
 # Install the Agent Skill for Claude Code, Cursor, Codex, Antigravity, Gemini CLI
 npx skills add kevinrodriguez-io/pactum
@@ -43,7 +44,7 @@ cargo pactum skill
 
 ### Option A: New project or existing non-Rust repo
 
-Use this when your repo has Python, Go, Node.js, ASP.NET Core, React/TS, Swift, or Kotlin apps with no `Cargo.toml` yet:
+Use this when your repo has Python, Node.js, ASP.NET Core, Java, React/TS, Swift, or Kotlin apps with no `Cargo.toml` yet:
 
 ```bash
 cargo pactum init my-app --with-logic --targets wasm
@@ -55,16 +56,15 @@ This creates a clean zero-IO workspace alongside your existing backend and clien
 my-app/
 ├── Cargo.toml                 # Workspace + [profile.release] + [profile.wasm]
 ├── pactum.toml                # [[target]] entries for `cargo pactum bindgen --all`
-├── ubrn.config.yaml           # Added when `--targets wasm` is passed
 ├── .agents/skills/pactum/     # Embedded agent skill (omit with `--no-skill`)
 ├── logic/                     # Pure FFI-free `my-app-logic` crate (`--with-logic`)
-└── contract/                  # `my-app-contract` (`cdylib` + `staticlib` + `rlib`, feature-gated `uniffi`)
+└── contract/                  # `my-app-contract` (`cdylib` + `staticlib` + `rlib`, feature-gated `boltffi`)
     ├── Cargo.toml
     ├── src/{lib.rs, logic.rs}
     └── tests/roundtrip.rs
 ```
 
-Pass `--targets wasm,node` if you also want a `bindings-node/` NAPI-RS addon crate (`pactum::setup_napi!()`). Whenever `--targets` is non-empty (`python`, `swift`, `kotlin`, `go`, `cs`, `node`, `wasm`), `init` writes a ready-to-run `pactum.toml` with one `[[target]]` per requested target.
+Whenever `--targets` is non-empty (`python`, `swift`, `kotlin`, `java`, `cs`, `wasm`), `init` writes a ready-to-run `pactum.toml` with one `[[target]]` per requested target. One BoltFFI WASM package covers both browser frontends and Node.js servers.
 
 ### Option B: Existing Rust workspace or single-crate repo
 
@@ -79,7 +79,7 @@ cargo pactum init billing --with-logic
 
 ### Option C: Existing shared Rust core
 
-Already using `rust-domain`, hand-rolled UniFFI/NAPI-RS, `wasm-bindgen`, or a `serde` DTO crate? See [Migrating Existing Rust Cores](/docs/existing-rust-cores) for incremental adoption without rewriting mobile pipelines.
+Already using `rust-domain`, hand-rolled FFI, `wasm-bindgen`, or a `serde` DTO crate? See [Migrating Existing Rust Cores](/docs/existing-rust-cores) for incremental adoption without rewriting mobile pipelines.
 
 ## 3. Manual Crate Setup (`Cargo.toml`)
 
@@ -97,7 +97,7 @@ pactum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
-**Polyglot UniFFI & Browser WASM2 contract crate** (feature-gates `uniffi` so pure-Rust tests stay fast and FFI-free):
+**Polyglot BoltFFI contract crate** (feature-gates `boltffi` so pure-Rust tests stay fast and FFI-free):
 
 ```toml
 [package]
@@ -111,19 +111,15 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [features]
 default = []
-uniffi = ["dep:uniffi"]
+boltffi = ["dep:boltffi"]
 server = [] # Optional compile-time scope gate (`--features server`)
 client = [] # Optional compile-time scope gate (`--features client`)
 
 [dependencies]
-async-trait = "0.1" # Only needed if exporting async foreign traits over uniffi =0.31.2
+async-trait = "0.1" # Only needed if exporting async callback traits
+boltffi = { version = "=0.33.2", optional = true }
 pactum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
-uniffi = { version = "=0.31.2", optional = true }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-uniffi = { version = "=0.31.2", features = ["wasm-unstable-single-threaded"] }
-uniffi-runtime-wasm = "=0.31.0-8"
 ```
 
 ## 4. Author Your First Contract (`src/lib.rs`)
@@ -132,8 +128,8 @@ uniffi-runtime-wasm = "=0.31.0-8"
 use serde::{Deserialize, Serialize};
 use pactum::{contract, define_rule, export, Model};
 
-#[cfg(feature = "uniffi")]
-pactum::setup_uniffi!();
+#[cfg(feature = "boltffi")]
+pactum::setup_boltffi!();
 
 define_rule! {
     pub rule handle: String => [
@@ -187,7 +183,7 @@ pub struct BookingView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
@@ -234,7 +230,7 @@ cargo pactum check
 
 # Generate bindings for any target (or `--all` using pactum.toml)
 cargo pactum bindgen --lang python --features server --out backend/generated
-cargo pactum bindgen --lang wasm   --dir frontend --release
+cargo pactum bindgen --lang wasm   --out frontend/src/generated --release
 cargo pactum ts -p bookings-contract --client --out frontend/src/api.generated.ts
 ```
 

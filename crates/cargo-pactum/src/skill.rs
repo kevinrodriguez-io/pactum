@@ -37,8 +37,8 @@ pub const SKILL_FILES: &[(&str, &str)] = &[
         include_str!("../embedded-skill/references/hosts.md"),
     ),
     (
-        "references/client-uniffi.md",
-        include_str!("../embedded-skill/references/client-uniffi.md"),
+        "references/client-boltffi.md",
+        include_str!("../embedded-skill/references/client-boltffi.md"),
     ),
 ];
 

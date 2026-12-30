@@ -1,0 +1,32 @@
+{
+  "name": "todos-contract",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./todos_contract.d.ts",
+      "browser": "./web.js",
+      "node": "./node.js",
+      "default": "./bundler.js"
+    }
+  },
+  "types": "./todos_contract.d.ts",
+  "files": [
+    "bundler.js",
+    "node.js",
+    "todos_contract.d.ts",
+    "todos_contract.js",
+    "todos_contract.js.map",
+    "todos_contract_bg.wasm",
+    "todos_contract_imports.d.ts",
+    "todos_contract_imports.js",
+    "todos_contract_imports.js.map",
+    "todos_contract_node.d.ts",
+    "todos_contract_node.js",
+    "todos_contract_node.js.map",
+    "web.js"
+  ],
+  "dependencies": {
+    "@boltffi/runtime": "*"
+  }
+}

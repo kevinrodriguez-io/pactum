@@ -1,4 +1,4 @@
-//! Kanban board contract (HTTP + WebSocket). Shared across ASP.NET Core and React WASM2.
+//! Kanban board contract (HTTP + WebSocket). Shared across ASP.NET Core and React WASM (BoltFFI).
 
 use serde::{Deserialize, Serialize};
 use pactum::{contract, export, Model};
@@ -8,8 +8,8 @@ pub mod logic;
 pub use kanban_logic::{assignee_handle, column_id, DOING_WIP_LIMIT};
 pub use logic::*;
 
-#[cfg(feature = "uniffi")]
-pactum::setup_uniffi!();
+#[cfg(feature = "boltffi")]
+pactum::setup_boltffi!();
 
 #[export]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
@@ -42,7 +42,7 @@ pub struct CardListView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
@@ -93,7 +93,10 @@ pub enum BoardEvent {
 #[serde(tag = "frame", rename_all = "camelCase")]
 pub enum BoardServerFrame {
     #[serde(rename_all = "camelCase")]
-    Event { event: BoardEvent },
+    Event {
+        #[serde(rename = "event")]
+        payload: BoardEvent,
+    },
     #[serde(rename_all = "camelCase")]
     Error { code: String, reason: String },
 }

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// One field (or whole-model) invariant that failed.
 ///
-/// The text field is `reason` so UniFFI Kotlin exceptions never collide with
+/// The text field is `reason` so BoltFFI Kotlin exceptions never collide with
 /// `Throwable.message`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldIssue {
@@ -134,8 +134,7 @@ impl<S> crate::traits::ScopedValidate<S> for HostError {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S> crate::traits::AsyncValidate<R, S> for HostError {
     async fn validate_async_with(
         &self,
@@ -165,8 +164,7 @@ impl<S> crate::traits::ScopedValidate<S> for FieldIssue {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S> crate::traits::AsyncValidate<R, S> for FieldIssue {
     async fn validate_async_with(
         &self,

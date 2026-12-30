@@ -104,11 +104,6 @@ fn scoped_and_async_model_fns(vis: &Visibility, name: &Ident, opts: &ExportOpts)
         let decode_host = format_ident!("{decode_fn}_host");
         let encode_host = format_ident!("{encode_fn}_host");
 
-        let validate_napi = format_ident!("{validate_fn}_napi");
-        let decode_napi = format_ident!("{decode_fn}_napi");
-        let encode_napi = format_ident!("{encode_fn}_napi");
-        let napi_mod = format_ident!("__pactum_napi_{snake}_{s_snake}");
-
         out.extend(quote! {
             #cfg
             #vis fn #validate_fn(value: #name) -> ::core::result::Result<#name, ::pactum::Error> {
@@ -159,86 +154,33 @@ fn scoped_and_async_model_fns(vis: &Visibility, name: &Ident, opts: &ExportOpts)
 
             #cfg
             #[allow(unexpected_cfgs)]
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn #validate_host(value: #name) -> ::core::result::Result<#name, crate::PactumBindError> {
                 ::core::result::Result::Ok(#validate_fn(value)?)
             }
 
             #cfg
             #[allow(unexpected_cfgs)]
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn #decode_host(
-                bytes: ::std::vec::Vec<u8>,
+                bytes: &[u8],
                 format: crate::HostFormat,
             ) -> ::core::result::Result<#name, crate::PactumBindError> {
-                ::core::result::Result::Ok(#decode_fn(&bytes, format.into())?)
+                ::core::result::Result::Ok(#decode_fn(bytes, format.into())?)
             }
 
             #cfg
             #[allow(unexpected_cfgs)]
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn #encode_host(
                 value: #name,
                 format: crate::HostFormat,
             ) -> ::core::result::Result<::std::vec::Vec<u8>, crate::PactumBindError> {
                 ::core::result::Result::Ok(#encode_fn(value, format.into())?)
             }
-
-            #cfg
-            #[allow(unexpected_cfgs)]
-            mod #napi_mod {
-                use super::*;
-
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #validate_napi<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    value: ::napi::bindgen_prelude::Unknown<'env>,
-                ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-                    let json = crate::napi_to_json(__pactum_env, value)?;
-                    let typed: #name = ::pactum::__serde_json::from_value(json)
-                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    let validated = #validate_fn(typed).map_err(crate::pactum_err_to_napi)?;
-                    let out = ::pactum::__serde_json::to_value(&validated)
-                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    crate::json_to_napi(__pactum_env, &out)
-                }
-
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #decode_napi<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    bytes: ::napi::bindgen_prelude::Uint8Array,
-                    wire_format: ::std::string::String,
-                ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-                    let fmt = crate::parse_napi_format(&wire_format)?;
-                    let decoded = #decode_fn(bytes.as_ref(), fmt).map_err(crate::pactum_err_to_napi)?;
-                    let json = ::pactum::__serde_json::to_value(&decoded)
-                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    crate::json_to_napi(__pactum_env, &json)
-                }
-
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #encode_napi<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    value: ::napi::bindgen_prelude::Unknown<'env>,
-                    wire_format: ::std::string::String,
-                ) -> ::napi::Result<::napi::bindgen_prelude::Uint8Array> {
-                    let fmt = crate::parse_napi_format(&wire_format)?;
-                    let json = crate::napi_to_json(__pactum_env, value)?;
-                    let typed: #name = ::pactum::__serde_json::from_value(json)
-                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    let bytes = #encode_fn(typed, fmt).map_err(crate::pactum_err_to_napi)?;
-                    ::core::result::Result::Ok(::napi::bindgen_prelude::Uint8Array::from(bytes))
-                }
-            }
-            #cfg
-            #[allow(unused_imports)]
-            #vis use #napi_mod::*;
         });
 
         if let Some(res_path) = &sc.resolver {
@@ -282,13 +224,8 @@ fn emit_async_model_fns(
     let validate_host = format_ident!("{validate_fn}_host");
     let decode_host = format_ident!("{decode_fn}_host");
 
-    let validate_napi = format_ident!("{validate_fn}_napi");
-    let decode_napi = format_ident!("{decode_fn}_napi");
-    let napi_mod = format_ident!("__pactum_napi_{prefix}_async");
-
-    let res_uniffi = companion_path(res_path, "pactum_uniffi");
-    let from_uniffi = companion_path(res_path, "pactum_from_uniffi");
-    let from_napi = companion_path(res_path, "pactum_from_napi");
+    let res_boltffi = companion_path(res_path, "pactum_boltffi");
+    let from_boltffi = companion_path(res_path, "pactum_from_boltffi");
 
     quote! {
         #cfg
@@ -329,83 +266,28 @@ fn emit_async_model_fns(
 
         #cfg
         #[allow(unexpected_cfgs)]
-        #[cfg(feature = "uniffi")]
-        #[::uniffi::export]
+        #[cfg(feature = "boltffi")]
+        #[::boltffi::export]
         pub async fn #validate_host(
             value: #name,
-            resolver: ::std::sync::Arc<#res_uniffi>,
+            resolver: impl #res_boltffi,
         ) -> ::core::result::Result<#name, crate::PactumBindError> {
-            let __res = #from_uniffi(resolver);
-            ::core::result::Result::Ok(#validate_fn(value, __res.as_ref()).await?)
+            let __res = #from_boltffi(resolver);
+            ::core::result::Result::Ok(#validate_fn(value, &__res).await?)
         }
 
         #cfg
         #[allow(unexpected_cfgs)]
-        #[cfg(feature = "uniffi")]
-        #[::uniffi::export]
+        #[cfg(feature = "boltffi")]
+        #[::boltffi::export]
         pub async fn #decode_host(
             bytes: ::std::vec::Vec<u8>,
             format: crate::HostFormat,
-            resolver: ::std::sync::Arc<#res_uniffi>,
+            resolver: impl #res_boltffi,
         ) -> ::core::result::Result<#name, crate::PactumBindError> {
-            let __res = #from_uniffi(resolver);
-            ::core::result::Result::Ok(#decode_fn(&bytes, format.into(), __res.as_ref()).await?)
+            let __res = #from_boltffi(resolver);
+            ::core::result::Result::Ok(#decode_fn(&bytes, format.into(), &__res).await?)
         }
-
-        #cfg
-        #[allow(unexpected_cfgs)]
-        mod #napi_mod {
-            use super::*;
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn #validate_napi<'env>(
-                __pactum_env: &'env ::napi::Env,
-                value: ::napi::bindgen_prelude::Unknown<'env>,
-                resolver: ::napi::bindgen_prelude::Unknown<'env>,
-            ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ::napi::bindgen_prelude::Unknown<'env>>> {
-                let __json = crate::napi_to_json(__pactum_env, value)?;
-                let __typed: #name = ::pactum::__serde_json::from_value(__json)
-                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                let __res = #from_napi(__pactum_env, resolver)?;
-                __pactum_env.spawn_future_with_callback(
-                    async move {
-                        let __validated = #validate_fn(__typed, __res.as_ref())
-                            .await
-                            .map_err(crate::pactum_err_to_napi)?;
-                        ::pactum::__serde_json::to_value(&__validated)
-                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                    },
-                    |__cb_env, __out| crate::json_to_napi(__cb_env, &__out),
-                )
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn #decode_napi<'env>(
-                __pactum_env: &'env ::napi::Env,
-                bytes: ::napi::bindgen_prelude::Uint8Array,
-                wire_format: ::std::string::String,
-                resolver: ::napi::bindgen_prelude::Unknown<'env>,
-            ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ::napi::bindgen_prelude::Unknown<'env>>> {
-                let __fmt = crate::parse_napi_format(&wire_format)?;
-                let __owned_bytes = bytes.as_ref().to_vec();
-                let __res = #from_napi(__pactum_env, resolver)?;
-                __pactum_env.spawn_future_with_callback(
-                    async move {
-                        let __decoded = #decode_fn(&__owned_bytes, __fmt, __res.as_ref())
-                            .await
-                            .map_err(crate::pactum_err_to_napi)?;
-                        ::pactum::__serde_json::to_value(&__decoded)
-                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                    },
-                    |__cb_env, __out| crate::json_to_napi(__cb_env, &__out),
-                )
-            }
-        }
-        #cfg
-        #[allow(unused_imports)]
-        #vis use #napi_mod::*;
     }
 }
 
@@ -440,7 +322,6 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
     } else {
         host_fns(name, &decode_fn, &encode_fn)
     };
-    let napi = napi_fns(vis, name, &decode_fn, &encode_fn);
     let extra = scoped_and_async_model_fns(vis, name, opts);
     let item_tokens = match &item.fields {
         Fields::Unnamed(u) if u.unnamed.len() == 1 => {
@@ -452,8 +333,14 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
 
                 #cfg
                 #[allow(unexpected_cfgs)]
-                #[cfg(feature = "uniffi")]
-                ::uniffi::custom_newtype!(#name, #inner_ty);
+                #[cfg(feature = "boltffi")]
+                ::boltffi::custom_type!(
+                    pub #name,
+                    remote = #name,
+                    repr = #inner_ty,
+                    into_ffi = |v: &#name| ::core::clone::Clone::clone(&v.0),
+                    try_from_ffi = |v: #inner_ty| ::core::result::Result::<#name, ::boltffi::CustomTypeConversionError>::Ok(#name(v)),
+                );
             }
         }
         Fields::Unit => quote! {
@@ -464,7 +351,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
         _ => quote! {
             #cfg
             #[allow(unexpected_cfgs)]
-            #[cfg_attr(feature = "uniffi", derive(::uniffi::Record))]
+            #[cfg_attr(feature = "boltffi", ::boltffi::data)]
             #item
         },
     };
@@ -507,8 +394,6 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
 
         #cfg
         #host
-        #cfg
-        #napi
         #extra
     })
 }
@@ -531,7 +416,6 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
     let encode_with_fn = format_ident!("encode_{snake}_with");
     let catalog_fn = format_ident!("{snake}_catalog");
     let catalog_host_fn = format_ident!("{snake}_catalog_host");
-    let catalog_napi_fn = format_ident!("{snake}_catalog_napi");
     let max_frame_bytes = opts.max_frame_bytes;
     let extra = scoped_and_async_model_fns(vis, name, opts);
 
@@ -638,29 +522,10 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
     }
 
     let host = host_fns(name, &decode_fn, &encode_fn);
-    let napi = napi_fns(vis, name, &decode_fn, &encode_fn);
 
     let catalog = if commands.is_empty() {
         quote! {}
     } else {
-        let mod_ident = format_ident!("__pactum_napi_cat_{snake}");
-        let host_napi_catalog = quote! {
-            #[allow(unexpected_cfgs)]
-            mod #mod_ident {
-                use super::*;
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #catalog_napi_fn(
-                    __pactum_env: &::napi::Env,
-                ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'_>> {
-                    let value = ::pactum::__serde_json::to_value(#catalog_fn())
-                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                    crate::json_to_napi(__pactum_env, &value)
-                }
-            }
-            #[allow(unused_imports)]
-            #vis use #mod_ident::*;
-        };
         quote! {
             #vis fn #catalog_fn() -> ::std::vec::Vec<::pactum::CommandSpec> {
                 #[allow(unused_imports)]
@@ -674,16 +539,14 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
             }
 
             #[allow(unexpected_cfgs)]
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export]
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
             pub fn #catalog_host_fn() -> ::std::vec::Vec<crate::PactumCommandSpec> {
                 #catalog_fn()
                     .into_iter()
                     .map(crate::PactumCommandSpec::from)
                     .collect()
             }
-
-            #host_napi_catalog
         }
     };
 
@@ -729,7 +592,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
     Ok(quote! {
         #cfg
         #[allow(unexpected_cfgs)]
-        #[cfg_attr(feature = "uniffi", derive(::uniffi::Enum))]
+        #[cfg_attr(feature = "boltffi", ::boltffi::data)]
         #item
 
         #cfg
@@ -769,8 +632,6 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
         #cfg
         #host
         #cfg
-        #napi
-        #cfg
         #catalog
         #cfg
         #reply_enum_tokens
@@ -783,66 +644,23 @@ fn host_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
     let encode_host = format_ident!("{encode_fn}_host");
     quote! {
         #[allow(unexpected_cfgs)]
-        #[cfg(feature = "uniffi")]
-        #[::uniffi::export]
+        #[cfg(feature = "boltffi")]
+        #[::boltffi::export]
         pub fn #decode_host(
-            bytes: ::std::vec::Vec<u8>,
+            bytes: &[u8],
             format: crate::HostFormat,
         ) -> ::core::result::Result<#name, crate::PactumBindError> {
-            ::core::result::Result::Ok(#decode_fn(&bytes, format.into())?)
+            ::core::result::Result::Ok(#decode_fn(bytes, format.into())?)
         }
 
         #[allow(unexpected_cfgs)]
-        #[cfg(feature = "uniffi")]
-        #[::uniffi::export]
+        #[cfg(feature = "boltffi")]
+        #[::boltffi::export]
         pub fn #encode_host(
             value: #name,
             format: crate::HostFormat,
         ) -> ::core::result::Result<::std::vec::Vec<u8>, crate::PactumBindError> {
             ::core::result::Result::Ok(#encode_fn(value, format.into())?)
         }
-    }
-}
-
-fn napi_fns(vis: &Visibility, name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
-    let decode_napi = format_ident!("{decode_fn}_napi");
-    let encode_napi = format_ident!("{encode_fn}_napi");
-    let mod_ident = format_ident!("__pactum_napi_{decode_fn}");
-    quote! {
-        #[allow(unexpected_cfgs)]
-        mod #mod_ident {
-            use super::*;
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn #decode_napi<'env>(
-                __pactum_env: &'env ::napi::Env,
-                bytes: ::napi::bindgen_prelude::Uint8Array,
-                wire_format: ::std::string::String,
-            ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-                let fmt = crate::parse_napi_format(&wire_format)?;
-                let decoded = #decode_fn(bytes.as_ref(), fmt).map_err(crate::pactum_err_to_napi)?;
-                let json = ::pactum::__serde_json::to_value(&decoded)
-                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                crate::json_to_napi(__pactum_env, &json)
-            }
-
-            #[cfg(feature = "napi")]
-            #[::napi_derive::napi]
-            pub fn #encode_napi<'env>(
-                __pactum_env: &'env ::napi::Env,
-                value: ::napi::bindgen_prelude::Unknown<'env>,
-                wire_format: ::std::string::String,
-            ) -> ::napi::Result<::napi::bindgen_prelude::Uint8Array> {
-                let fmt = crate::parse_napi_format(&wire_format)?;
-                let json = crate::napi_to_json(__pactum_env, value)?;
-                let typed: #name = ::pactum::__serde_json::from_value(json)
-                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                let bytes = #encode_fn(typed, fmt).map_err(crate::pactum_err_to_napi)?;
-                ::core::result::Result::Ok(::napi::bindgen_prelude::Uint8Array::from(bytes))
-            }
-        }
-        #[allow(unused_imports)]
-        #vis use #mod_ident::*;
     }
 }

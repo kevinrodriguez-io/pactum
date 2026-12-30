@@ -6,13 +6,11 @@ use std::process::Command;
 use clap::Args;
 use serde::Serialize;
 
-use crate::bindgen::which_in_path;
+use crate::bindgen::{which_in_path, EXPECTED_BOLTFFI_VERSION};
 use crate::check::{discover_pactum_crates, validate_skill_dir};
 use crate::config::{load_pactum_config, PactumConfig};
 
 const MIN_RUSTC: (u32, u32, u32) = (1, 90, 0);
-const EXPECTED_UNIFFI: &str = "0.31.2";
-const EXPECTED_UBJS: &str = "0.31.0-8";
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct DoctorArgs {
@@ -235,29 +233,29 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
         },
     }
 
-    // 4. Cargo.lock uniffi version alignment
+    // 4. Cargo.lock boltffi version alignment
     let lock_path = dir.join("Cargo.lock");
     if let Ok(lock_text) = fs::read_to_string(&lock_path) {
-        let uniffi_versions = parse_cargo_lock_versions(&lock_text, "uniffi");
-        if uniffi_versions.is_empty() {
+        let boltffi_versions = parse_cargo_lock_versions(&lock_text, "boltffi");
+        if boltffi_versions.is_empty() {
             checks.push(DoctorCheck::pass(
-                "uniffi",
+                "boltffi",
                 "not in Cargo.lock (pure-Rust / OpenAPI-only workspace)",
             ));
-        } else if uniffi_versions.len() == 1 && uniffi_versions[0] == EXPECTED_UNIFFI {
+        } else if boltffi_versions.len() == 1 && boltffi_versions[0] == EXPECTED_BOLTFFI_VERSION {
             checks.push(DoctorCheck::pass(
-                "uniffi",
-                format!("Cargo.lock matches embedded bindgen version {EXPECTED_UNIFFI}"),
+                "boltffi",
+                format!("Cargo.lock matches pinned BoltFFI version {EXPECTED_BOLTFFI_VERSION}"),
             ));
         } else {
             checks.push(DoctorCheck::warn(
-                "uniffi",
+                "boltffi",
                 format!(
-                    "Cargo.lock has uniffi [{}], expected {EXPECTED_UNIFFI} for built-in bindgen",
-                    uniffi_versions.join(", ")
+                    "Cargo.lock has boltffi [{}], expected {EXPECTED_BOLTFFI_VERSION}",
+                    boltffi_versions.join(", ")
                 ),
                 Some(format!(
-                    "Pin `uniffi = \"={EXPECTED_UNIFFI}\"` in Cargo.toml to match cargo-pactum"
+                    "Pin `boltffi = \"={EXPECTED_BOLTFFI_VERSION}\"` in Cargo.toml to match boltffi CLI"
                 )),
             ));
         }
@@ -267,7 +265,37 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
     if let Some(cfg) = &parsed_cfg {
         let langs: BTreeSet<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
 
-        if langs.contains("wasm") || langs.contains("wasm2") {
+        if !langs.is_empty() {
+            match Command::new("boltffi").arg("--version").output() {
+                Ok(out) if out.status.success() => {
+                    let ver = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if ver.contains(EXPECTED_BOLTFFI_VERSION) {
+                        checks.push(DoctorCheck::pass("tool:boltffi", ver));
+                    } else {
+                        checks.push(DoctorCheck::warn(
+                            "tool:boltffi",
+                            format!("found `{ver}`, expected `boltffi {EXPECTED_BOLTFFI_VERSION}`"),
+                            Some(format!(
+                                "cargo install boltffi_cli --version {EXPECTED_BOLTFFI_VERSION} --force"
+                            )),
+                        ));
+                    }
+                }
+                _ => checks.push(DoctorCheck::fail(
+                    "tool:boltffi",
+                    "boltffi CLI not found on PATH",
+                    Some(format!(
+                        "cargo install boltffi_cli --version {EXPECTED_BOLTFFI_VERSION}"
+                    )),
+                )),
+            }
+        }
+
+        if langs.contains("wasm")
+            || langs.contains("ts")
+            || langs.contains("typescript")
+            || langs.contains("node")
+        {
             let has_wasm_target = Command::new("rustup")
                 .args(["target", "list", "--installed"])
                 .output()
@@ -301,106 +329,6 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                 ));
             }
 
-            if which_in_path("npx") {
-                checks.push(DoctorCheck::pass("tool:npx", "npx found on PATH"));
-            } else {
-                checks.push(DoctorCheck::fail(
-                    "tool:npx",
-                    "npx not found on PATH (required for `wasm` target)",
-                    Some("Install Node.js 18+ from https://nodejs.org".to_string()),
-                ));
-            }
-
-            for t in cfg
-                .targets
-                .iter()
-                .filter(|t| t.lang == "wasm" || t.lang == "wasm2")
-            {
-                let target_dir = t
-                    .dir
-                    .as_deref()
-                    .map(|p| if p.is_absolute() { p.to_path_buf() } else { base_dir.join(p) })
-                    .unwrap_or_else(|| base_dir.to_path_buf());
-                let ubrn_cfg = t
-                    .config
-                    .as_deref()
-                    .map(|p| if p.is_absolute() { p.to_path_buf() } else { target_dir.join(p) })
-                    .unwrap_or_else(|| target_dir.join("ubrn.config.yaml"));
-                if !ubrn_cfg.exists() {
-                    checks.push(DoctorCheck::warn(
-                        format!("wasm:{}", target_dir.display()),
-                        format!("missing {}", ubrn_cfg.display()),
-                        None,
-                    ));
-                }
-                let pkg_json = target_dir.join("package.json");
-                if let Ok(raw_pkg) = fs::read_to_string(&pkg_json) {
-                    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw_pkg) {
-                        for dep_name in ["@ubjs/core", "@ubjs/wasm", "uniffi-bindgen-react-native"] {
-                            let ver = val
-                                .get("dependencies")
-                                .and_then(|d| d.get(dep_name))
-                                .or_else(|| val.get("devDependencies").and_then(|d| d.get(dep_name)))
-                                .and_then(|v| v.as_str());
-                            if let Some(v) = ver {
-                                if !v.contains(EXPECTED_UBJS) {
-                                    checks.push(DoctorCheck::warn(
-                                        format!("wasm:{dep_name}"),
-                                        format!(
-                                            "{} has `{dep_name}` = `{v}` (expected `{EXPECTED_UBJS}`)",
-                                            pkg_json.display()
-                                        ),
-                                        Some(format!("Pin `{dep_name}` to `{EXPECTED_UBJS}`")),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if langs.contains("go") {
-            let local_wrapper = dir.join("uniffi-bindgen/Cargo.toml").exists();
-            if which_in_path("uniffi-bindgen-go") || local_wrapper {
-                checks.push(DoctorCheck::pass(
-                    "tool:uniffi-bindgen-go",
-                    if which_in_path("uniffi-bindgen-go") {
-                        "uniffi-bindgen-go found on PATH"
-                    } else {
-                        "workspace uniffi-bindgen/Cargo.toml available"
-                    },
-                ));
-            } else {
-                checks.push(DoctorCheck::fail(
-                    "tool:uniffi-bindgen-go",
-                    "uniffi-bindgen-go not found on PATH",
-                    Some("cargo install --git https://github.com/NordSecurity/uniffi-bindgen-go --tag v0.7.1+v0.31.0".to_string()),
-                ));
-            }
-        }
-
-        if langs.contains("cs") || langs.contains("csharp") {
-            let local_wrapper = dir.join("uniffi-bindgen/Cargo.toml").exists();
-            if which_in_path("uniffi-bindgen-cs") || local_wrapper {
-                checks.push(DoctorCheck::pass(
-                    "tool:uniffi-bindgen-cs",
-                    if which_in_path("uniffi-bindgen-cs") {
-                        "uniffi-bindgen-cs found on PATH"
-                    } else {
-                        "workspace uniffi-bindgen/Cargo.toml available"
-                    },
-                ));
-            } else {
-                checks.push(DoctorCheck::fail(
-                    "tool:uniffi-bindgen-cs",
-                    "uniffi-bindgen-cs not found on PATH",
-                    Some("cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0".to_string()),
-                ));
-            }
-        }
-
-        if langs.contains("node") || langs.contains("napi") {
             match Command::new("node").arg("--version").output() {
                 Ok(out) if out.status.success() => {
                     let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -424,11 +352,48 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                         }
                     }
                 }
-                _ => checks.push(DoctorCheck::fail(
+                _ => checks.push(DoctorCheck::warn(
                     "tool:node",
-                    "node not found on PATH (required for `node` target)",
+                    "node not found on PATH (recommended for WASM/TypeScript & Node.js targets)",
                     Some("Install Node.js 18+ from https://nodejs.org".to_string()),
                 )),
+            }
+
+            for t in cfg.targets.iter().filter(|t| {
+                matches!(t.lang.as_str(), "wasm" | "ts" | "typescript" | "node")
+            }) {
+                let target_dir = t
+                    .dir
+                    .as_deref()
+                    .map(|p| if p.is_absolute() { p.to_path_buf() } else { base_dir.join(p) })
+                    .unwrap_or_else(|| base_dir.to_path_buf());
+                let pkg_json = target_dir.join("package.json");
+                if let Ok(raw_pkg) = fs::read_to_string(&pkg_json) {
+                    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw_pkg) {
+                        let ver = val
+                            .get("dependencies")
+                            .and_then(|d| d.get("@boltffi/runtime"))
+                            .or_else(|| {
+                                val.get("devDependencies")
+                                    .and_then(|d| d.get("@boltffi/runtime"))
+                            })
+                            .and_then(|v| v.as_str());
+                        if let Some(v) = ver {
+                            if !v.contains(EXPECTED_BOLTFFI_VERSION) {
+                                checks.push(DoctorCheck::warn(
+                                    "wasm:@boltffi/runtime",
+                                    format!(
+                                        "{} has `@boltffi/runtime` = `{v}` (expected `{EXPECTED_BOLTFFI_VERSION}`)",
+                                        pkg_json.display()
+                                    ),
+                                    Some(format!(
+                                        "Pin `@boltffi/runtime` to `{EXPECTED_BOLTFFI_VERSION}`"
+                                    )),
+                                ));
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -491,19 +456,19 @@ mod tests {
     }
 
     #[test]
-    fn parses_cargo_lock_uniffi_versions() {
+    fn parses_cargo_lock_boltffi_versions() {
         let lock = r#"
 [[package]]
 name = "serde"
 version = "1.0.229"
 
 [[package]]
-name = "uniffi"
-version = "0.31.2"
+name = "boltffi"
+version = "0.33.2"
 "#;
         assert_eq!(
-            parse_cargo_lock_versions(lock, "uniffi"),
-            vec!["0.31.2".to_string()]
+            parse_cargo_lock_versions(lock, "boltffi"),
+            vec!["0.33.2".to_string()]
         );
         assert!(parse_cargo_lock_versions(lock, "nonexistent").is_empty());
     }

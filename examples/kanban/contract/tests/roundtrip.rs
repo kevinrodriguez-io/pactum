@@ -51,7 +51,7 @@ fn card_and_ws_board_roundtrip_and_openapi() {
 
     let frame_bytes = encode_board_server_frame(
         BoardServerFrame::Event {
-            event: BoardEvent::CardCreated {
+            payload: BoardEvent::CardCreated {
                 card: CardView {
                     id: 1,
                     title: decoded.title,
@@ -67,7 +67,7 @@ fn card_and_ws_board_roundtrip_and_openapi() {
     assert!(matches!(
         frame,
         BoardServerFrame::Event {
-            event: BoardEvent::CardCreated { .. }
+            payload: BoardEvent::CardCreated { .. }
         }
     ));
 

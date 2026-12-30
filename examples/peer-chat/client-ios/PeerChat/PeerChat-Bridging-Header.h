@@ -1,1 +1,1 @@
-#include "peer_chat_contractFFI.h"
+#include "Generated/boltffi.h"

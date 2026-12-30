@@ -46,7 +46,7 @@ export function App() {
     event.preventDefault();
     if (userId == null) return;
     try {
-      const validated = validateTodoDraft(title, priority, due || undefined, "");
+      const validated = validateTodoDraft(title, priority, due || null, "");
       await addTodo(userId, validated);
       setError("");
       setTitle("");
@@ -60,7 +60,7 @@ export function App() {
   let draftHint = "";
   if (title.trim() || priority === "high" || due.trim()) {
     try {
-      validateTodoDraft(title, priority, due || undefined, "");
+      validateTodoDraft(title, priority, due || null, "");
     } catch (err) {
       draftHint = failureText(err);
     }

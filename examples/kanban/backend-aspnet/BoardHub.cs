@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
-using uniffi.kanban_contract;
+using Pactum.KanbanContract;
 
 namespace KanbanBackend;
 
@@ -19,7 +19,7 @@ internal sealed class BoardHub
 
     public async Task BroadcastEventAsync(BoardEvent ev, CancellationToken ct = default)
     {
-        var payload = KanbanContractMethods.EncodeBoardServerFrameHost(
+        var payload = KanbanContract.EncodeBoardServerFrameHost(
             new BoardServerFrame.Event(ev),
             HostFormat.Json
         );
@@ -32,7 +32,7 @@ internal sealed class BoardHub
         {
             return;
         }
-        var payload = KanbanContractMethods.EncodeBoardServerFrameHost(
+        var payload = KanbanContract.EncodeBoardServerFrameHost(
             new BoardServerFrame.Error(code, reason),
             HostFormat.Json
         );

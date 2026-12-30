@@ -6,12 +6,12 @@ order: 6
 keywords:
   - share business logic rust frontend backend
   - share state machine swift kotlin typescript python
-  - pactum export vs uniffi export
+  - pactum export vs boltffi export
   - rust pure domain logic crate
   - live draft validation validate_model
 ---
 
-Contracts define what crosses the wire. **Business logic outside `pactum::contract!`** lets every surface (web, iOS, Android, desktop, CLI, and backend hosts) share any deterministic pure business logic without duplicating and drifting logic in TypeScript, Swift, Kotlin, Python, Go, or C#.
+Contracts define what crosses the wire. **Business logic outside `pactum::contract!`** lets every surface (web, iOS, Android, desktop, CLI, and backend hosts) share any deterministic pure business logic without duplicating and drifting logic in TypeScript, Swift, Kotlin, Java, Python, or C#.
 
 ## Two Complementary Layers
 
@@ -70,23 +70,23 @@ Use `Error::invalid(code, reason)` or `Error::field_invalid(field, code, reason)
 - **Module inside a contract crate (`src/logic.rs`):** Add `pub mod logic; pub use logic::*;` in `src/lib.rs` (see `examples/todos` and `examples/peer-chat`).
 - **Standalone `*-logic` crate:** Put reusable domain rules (`define_rule!`, policy functions, state machines) in a pure FFI-free `*-logic` crate depending only on `pactum`, then expose thin `#[export] pub fn` wrappers in `*-contract` (see `examples/kanban/logic`). `cargo pactum check` validates both `*-contract` and `*-logic` crates automatically.
 
-## Choosing `#[pactum::export]` vs Direct `#[uniffi::export]`
+## Choosing `#[pactum::export]` vs Direct `#[boltffi::export]`
 
-`pactum::setup_uniffi!()` invokes `uniffi::setup_scaffolding!()`, so standard `#[uniffi::export]` works directly alongside `pactum` too:
+`pactum::setup_boltffi!()` invokes `::boltffi::scaffolding!()`, so standard `#[boltffi::export]` works directly alongside `pactum` too:
 
 | Option | Use when | What it handles automatically |
 |---|---|---|
-| **`#[pactum::export]`** *(recommended)* | Node.js NAPI is in scope, you want `Result<T, Error>` / `FieldIssue` bridging, ergonomic `&str`/`&[T]`/`&T` params, or `feature = "uniffi"` gating | Generates `#[cfg(feature = "uniffi")] #[uniffi::export]` + `PactumBindError`/`PactumIssue` mapping **and** `#[cfg(feature = "napi")]` (`*_napi`) wrappers |
-| **Direct `#[uniffi::export]`** (`#[cfg_attr(feature = "uniffi", ::uniffi::export)]`) | UniFFI-only stacks (Swift, Kotlin, Python, Go, C#, Browser WASM2) or stateful `uniffi::Object` / custom `uniffi::Error` types | Native UniFFI scaffolding directly; requires manual NAPI forwarders if Node.js also calls it |
+| **`#[pactum::export]`** *(recommended)* | You want `Result<T, Error>` / `FieldIssue` bridging, ergonomic `&str`/`&[T]`/`&T` params, host-resolved async traits, or `feature = "boltffi"` gating | Generates `#[cfg(feature = "boltffi")] #[::boltffi::export]` + `PactumBindError`/`PactumIssue` mapping across Swift, Kotlin, Java, C#, Python, Browser WASM, and Node.js WASM |
+| **Direct `#[boltffi::export]`** (`#[cfg_attr(feature = "boltffi", ::boltffi::export)]`) | Pure functions without `pactum::Error` or stateful BoltFFI exported objects | Native BoltFFI scaffolding directly |
 
 ## Supported Signatures for `#[pactum::export] pub fn`
 
-| Rust parameter / return | UniFFI / WASM2 host signature | NAPI-RS (`*_napi`) |
-|---|---|---|
-| `&str` | `String` | JS `string` |
-| `&[T]` | `Vec<T>` / array | JS array |
-| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / `Option<T>` | JS object / primitive / `null \| undefined` |
-| `()` | `()` / `void` | `undefined` |
-| `T` (`#[export]` struct/enum or primitive) | `T` | JS object / primitive |
-| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / `Vec<PactumIssue>` | JS `{ field, code, reason }` |
-| `Result<T, Error>` | `Result<T, PactumBindError>` | Throws `Error` with JSON `Error` |
+| Rust parameter / return | BoltFFI host signature (Swift / Kotlin / Java / C# / Python / WASM TS) |
+|---|---|
+| `&str` | `String` / `string` / `str` |
+| `&[T]` | `Vec<T>` (`[T]` / `List<T>` / `T[]` / `Array<T>` / `Sequence[T]`) |
+| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / nullable (`T?` / `T \| null` / `T \| None`) |
+| `()` | `()` / `void` / `Unit` / `None` |
+| `T` (`#[export]` struct/enum or primitive) | `T` (primitive-only structs with `Copy` use zero-copy direct passing) |
+| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / list of `PactumIssue` |
+| `Result<T, Error>` | `Result<T, PactumBindError>` (throws typed `PactumBindError` / `PactumBindErrorException`) |

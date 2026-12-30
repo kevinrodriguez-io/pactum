@@ -1,13 +1,13 @@
-//! Bookmark contract. Go and the browser consume the generated bindings.
+//! Bookmark contract. Browser and native hosts consume the generated BoltFFI bindings.
 
 use serde::{Deserialize, Serialize};
 use pactum::{contract, define_rule, export, Model};
 
-#[cfg(feature = "uniffi")]
-pactum::setup_uniffi!();
+#[cfg(feature = "boltffi")]
+pactum::setup_boltffi!();
 
-/// Extract the lowercase host domain from a URL (direct `#[uniffi::export]` alongside `pactum`).
-#[cfg_attr(feature = "uniffi", ::uniffi::export)]
+/// Extract the lowercase host domain from a URL (direct `#[boltffi::export]` alongside `pactum`).
+#[cfg_attr(feature = "boltffi", ::boltffi::export)]
 pub fn bookmark_domain(url: String) -> String {
     let trimmed = url.trim();
     let without_scheme = trimmed
@@ -64,7 +64,7 @@ pub struct BookmarkListView {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }
