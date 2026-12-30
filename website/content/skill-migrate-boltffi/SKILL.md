@@ -4,7 +4,7 @@ description: Migrate an existing pactum repository from UniFFI, NAPI-RS, ubrn (w
 license: Apache-2.0
 compatibility: Requires Rust 1.90+, cargo, cargo-pactum, and boltffi_cli 0.33.2 (`boltffi`). Optional target toolchains include wasm32-unknown-unknown + Node.js 18+ (Browser/Node WASM), Python 3.10+ (wheel builds), Android NDK, Xcode, JDK, or .NET 8+.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   target-boltffi: "0.33.2"
   verified-on: "2026-12-29"
 ---
@@ -59,7 +59,7 @@ If any contract crate has an existing git ref (e.g. `main`), keep it in mind for
 
   [dependencies]
   boltffi = { version = "=0.33.2", optional = true }
-  pactum = "0.7"
+  pactum = "0.8"
   serde = { version = "1.0", features = ["derive"] }
   ```
 - Delete `[target.'cfg(target_arch = "wasm32")'.dependencies]` blocks that existed only for `uniffi-runtime-wasm` / `wasm-unstable-single-threaded`.

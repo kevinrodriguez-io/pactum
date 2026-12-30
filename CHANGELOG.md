@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
 ### Changed (Breaking for FFI Targets)
 - **Migrated polyglot FFI backend to BoltFFI `0.33.2`:** Replaced UniFFI (`=0.31.2`), NAPI-RS, `ubrn` (`wasm2`), `uniffi-bindgen`, `uniffi-bindgen-cs`, and `uniffi-bindgen-go` with a single pinned BoltFFI `0.33.2` toolchain covering Swift, Kotlin (direct JNI, no JNA), Java, C#, Python (CPython C-extension wheels), and unified Browser + Node.js WASM (`bundler`, `web`, `nodejs`). See [docs/migrating-to-boltffi.md](docs/migrating-to-boltffi.md) and the `pactum-migrate-boltffi` Agent Skill (`cargo pactum skill --migration`).
   - Replaced `pactum::setup_uniffi!()` and `pactum::setup_napi!()` with `pactum::setup_boltffi!()`.

@@ -10,21 +10,21 @@ keywords:
   - pactum workspace crates
 ---
 
-Verified **2026-12-29** for `pactum` **v0.7.0**. Keep exact `=` pins on BoltFFI crates, CLI, and runtime so scaffolding and generated bindings never skew; pure-Rust ecosystem crates use standard SemVer ranges locked by `Cargo.lock`.
+Verified **2026-12-29** for `pactum` **v0.8.0**. Keep exact `=` pins on BoltFFI crates, CLI, and runtime so scaffolding and generated bindings never skew; pure-Rust ecosystem crates use standard SemVer ranges locked by `Cargo.lock`.
 
 ## Dependency Pinning Policy
 
 | Component | Pin | Policy | Notes |
 |---|---|---|---|
 | Rust MSRV | `1.90` | Floor | Workspace minimum |
-| `pactum` / `cargo-pactum` | `"0.7"` (`0.7.0`) | SemVer + lock | Contract & CLI crates (`setup_boltffi!` needs zero `thiserror`) |
+| `pactum` / `cargo-pactum` | `"0.8"` (`0.8.0`) | SemVer + lock | Contract & CLI crates (`setup_boltffi!` needs zero `thiserror`) |
 | `boltffi` | `=0.33.2` | Exact `=` | Shared by Swift, Kotlin, Java, C#, Python, Browser WASM, and Node.js WASM |
 | `boltffi_cli` (`boltffi`) | `0.33.2` | Exact | Single bindgen & pack CLI for all BoltFFI targets |
 | `@boltffi/runtime` | `0.33.2` | Exact | npm runtime shared by Browser and Node.js WASM packages |
 | `async-trait` | `"0.1"` | SemVer + lock | Only needed when exporting async callback traits |
 | `serde` / `serde_json` | `"1.0"` | SemVer + lock | Wire serialization & JSON codec |
 | `rmp-serde` | `"1.3"` | SemVer + lock | MessagePack named maps |
-| `pactum-client` | `"0.7.0"` | npm SemVer | Zero-dependency TypeScript HTTP & WebSocket runtime |
+| `pactum-client` | `"0.8.0"` | npm SemVer | Zero-dependency TypeScript HTTP & WebSocket runtime |
 
 ## Workspace Crates & Packages
 

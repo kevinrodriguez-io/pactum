@@ -2,9 +2,9 @@
 name: pactum
 description: Author transport-free Rust contracts and shared pure business logic with pactum (annotated models, composable Zod-style rules, command invariants, #[export] domain functions, MessagePack/JSON codecs, typed Endpoint routes, OpenAPI 3.1/JSON Schema, and polyglot BoltFFI bindings). Use when setting up a contract crate in new or existing projects, standardizing or migrating existing shared Rust cores (rust-domain, hand-rolled FFI, wasm-bindgen, or serde DTO crates), adding models/commands/operations/rules, or sharing any pure business logic (calculations, state machines, permissions, derived state, parsers, and validation) across client and server surfaces.
 license: Apache-2.0
-compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.7"). Optional polyglot bindings use BoltFFI 0.33.2 (`boltffi_cli`) for Swift, Kotlin, Java, C#, Python, and Browser/Node.js WASM.
+compatibility: Requires Rust 1.90+, cargo, and cargo-pactum (or pactum = "0.8"). Optional polyglot bindings use BoltFFI 0.33.2 (`boltffi_cli`) for Swift, Kotlin, Java, C#, Python, and Browser/Node.js WASM.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   verified-on: "2026-12-29"
 ---
 

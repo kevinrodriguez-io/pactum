@@ -32,7 +32,7 @@ default-members = [
 exclude = ["website/demo-contract"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.90"
 license = "Apache-2.0"
@@ -46,13 +46,13 @@ unsafe_op_in_unsafe_fn = "warn"
 all = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
-pactum-syntax = { path = "crates/pactum-syntax", version = "0.7.0" }
-pactum-annotations-macros = { path = "crates/pactum-annotations-macros", version = "0.7.0" }
-pactum-annotations = { path = "crates/pactum-annotations", version = "0.7.0" }
-pactum-core = { path = "crates/pactum-core", version = "0.7.0", default-features = false }
-pactum-macros = { path = "crates/pactum-macros", version = "0.7.0", default-features = false }
-pactum = { path = "crates/pactum", version = "0.7.0" }
-pactum-axum = { path = "crates/pactum-axum", version = "0.7.0" }
+pactum-syntax = { path = "crates/pactum-syntax", version = "0.8.0" }
+pactum-annotations-macros = { path = "crates/pactum-annotations-macros", version = "0.8.0" }
+pactum-annotations = { path = "crates/pactum-annotations", version = "0.8.0" }
+pactum-core = { path = "crates/pactum-core", version = "0.8.0", default-features = false }
+pactum-macros = { path = "crates/pactum-macros", version = "0.8.0", default-features = false }
+pactum = { path = "crates/pactum", version = "0.8.0" }
+pactum-axum = { path = "crates/pactum-axum", version = "0.8.0" }
 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

@@ -94,7 +94,7 @@ client = [] # Optional scope feature for client-only checks
 [dependencies]
 async-trait = "0.1" # Only required if exporting async callback traits
 boltffi = { version = "=0.33.2", optional = true }
-pactum = "0.7"
+pactum = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 ```
 

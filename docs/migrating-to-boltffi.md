@@ -1,4 +1,4 @@
-# Migrating from UniFFI / NAPI-RS / `ubrn` to BoltFFI (`0.33.2`)
+# Migrating from `pactum` 0.7 (UniFFI / NAPI-RS / `ubrn`) to `0.8` (BoltFFI `0.33.2`)
 
 This guide walks through upgrading an existing `pactum` repository from the multi-backend FFI stack (**UniFFI `0.31.2` + NAPI-RS + `ubrn` / `wasm2` + `uniffi-bindgen-cs` + `uniffi-bindgen-go`**) to the unified **[BoltFFI `0.33.2`](https://github.com/boltffi/boltffi)** toolchain.
 
@@ -75,7 +75,8 @@ Remove `uniffi`, `uniffi-runtime-wasm`, `napi`, `napi-derive`, and `napi-build`,
 -napi = { version = "3", optional = true }
 -napi-derive = { version = "3", optional = true }
 +boltffi = { version = "=0.33.2", optional = true }
- pactum = "0.7"
+-pactum = "0.7"
++pactum = "0.8"
  serde = { version = "1.0", features = ["derive"] }
 
 -[target.'cfg(target_arch = "wasm32")'.dependencies]

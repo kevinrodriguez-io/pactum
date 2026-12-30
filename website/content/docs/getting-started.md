@@ -93,7 +93,7 @@ edition = "2021"
 rust-version = "1.90"
 
 [dependencies]
-pactum = "0.7"
+pactum = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -118,7 +118,7 @@ client = [] # Optional compile-time scope gate (`--features client`)
 [dependencies]
 async-trait = "0.1" # Only needed if exporting async callback traits
 boltffi = { version = "=0.33.2", optional = true }
-pactum = "0.7"
+pactum = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 ```
 

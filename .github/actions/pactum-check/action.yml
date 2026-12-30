@@ -31,7 +31,7 @@ inputs:
     required: false
     default: "true"
   version:
-    description: "cargo-pactum version tag (e.g. v0.7.0) or 'latest'"
+    description: "cargo-pactum version tag (e.g. v0.8.0) or 'latest'"
     required: false
     default: "latest"
 

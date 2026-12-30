@@ -57,7 +57,7 @@ Add `pactum` directly to `core/` so wire models, normalization rules, `Endpoint`
 ```text
 Cargo.toml                    # [workspace] members = ["core", ...]
 core/
-  Cargo.toml                  # crate-type = ["cdylib", "staticlib", "rlib"], pactum = "0.7"
+  Cargo.toml                  # crate-type = ["cdylib", "staticlib", "rlib"], pactum = "0.8"
   src/lib.rs                  # #[cfg(feature = "boltffi")] pactum::setup_boltffi!() + Model + contract!
 ```
 
@@ -80,7 +80,7 @@ boltffi = ["dep:boltffi"]
 [dependencies]
 async-trait = "0.1" # Only required if exporting async callback traits
 boltffi = { version = "=0.33.2", optional = true }
-pactum = "0.7"
+pactum = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -190,7 +190,7 @@ Do **not** undo these mobile and server host invariants during standardization:
 
 1. **Verify purity first:** `cargo pactum check -p <your-core-crate>` (confirm zero DB/HTTP/runtime dependencies).
 2. **Choose topology:** Option A (wrap alongside) vs Option B (in-place).
-3. **Wire `pactum` & BoltFFI:** Add `rlib` to `crate-type`, add `pactum = "0.7"` and `boltffi = { version = "=0.33.2", optional = true }`, and use `#[cfg(feature = "boltffi")] pactum::setup_boltffi!()`.
+3. **Wire `pactum` & BoltFFI:** Add `rlib` to `crate-type`, add `pactum = "0.8"` and `boltffi = { version = "=0.33.2", optional = true }`, and use `#[cfg(feature = "boltffi")] pactum::setup_boltffi!()`.
 4. **Migrate one boundary:** Convert one high-churn request/command DTO to `Model` + `define_rule!` + `Endpoint` + Rust round-trip test.
 5. **Consolidate JS/TS:** Replace custom Node addons or browser wrappers with `cargo pactum bindgen --lang wasm`.
 6. **Lock in CI:** Run `cargo test --workspace`, `cargo pactum check -p <crate>`, and `cargo pactum diff old.idl.json new.idl.json`.

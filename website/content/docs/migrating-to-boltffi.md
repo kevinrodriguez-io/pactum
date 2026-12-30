@@ -1,5 +1,5 @@
 ---
-title: Migrating to BoltFFI (0.33.2)
+title: Migrating from 0.7 to 0.8 (BoltFFI 0.33.2)
 description: Step-by-step upgrade guide from UniFFI, NAPI-RS, ubrn, and Go bindings to BoltFFI 0.33.2 across Rust contracts, Browser/Node.js WASM, Python, Kotlin, Swift, C#, and Java.
 section: Hosts & Clients
 order: 14
@@ -69,7 +69,8 @@ rustup target add wasm32-unknown-unknown   # for Browser & Node.js WASM
 -napi = { version = "3", optional = true }
 -napi-derive = { version = "3", optional = true }
 +boltffi = { version = "=0.33.2", optional = true }
- pactum = "0.7"
+-pactum = "0.7"
++pactum = "0.8"
  serde = { version = "1.0", features = ["derive"] }
 
 -[target.'cfg(target_arch = "wasm32")'.dependencies]

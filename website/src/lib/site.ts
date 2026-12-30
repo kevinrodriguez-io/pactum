@@ -1,5 +1,5 @@
 export const SITE_NAME = "pactum";
-export const SITE_VERSION = "0.7.0";
+export const SITE_VERSION = "0.8.0";
 export const SITE_TITLE =
   "pactum: Share Rust Contracts, Validation & Business Logic Across 9 Runtimes";
 export const SITE_TAGLINE =

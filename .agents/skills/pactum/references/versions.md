@@ -5,7 +5,7 @@ Verified **2026-12-29**. Keep exact `=` pins on BoltFFI crates/CLI/runtime so sc
 | Component | Pin | Policy | Notes |
 |---|---|---|---|
 | Rust MSRV | `1.90` | Floor | Workspace minimum |
-| `pactum` / `cargo-pactum` | `"0.7"` (`0.7.0`) | SemVer + lock | Contract & CLI crates (`pactum::setup_boltffi!` needs zero `thiserror`) |
+| `pactum` / `cargo-pactum` | `"0.8"` (`0.8.0`) | SemVer + lock | Contract & CLI crates (`pactum::setup_boltffi!` needs zero `thiserror`) |
 | `boltffi` | `=0.33.2` | Exact `=` | Shared across Swift, Kotlin, Java, C#, Python, Browser WASM, and Node.js WASM |
 | `boltffi_cli` (`boltffi`) | `0.33.2` | Exact | Single bindgen & pack CLI for all BoltFFI targets |
 | `@boltffi/runtime` | `0.33.2` | Exact | npm runtime used by both Browser and Node.js WASM packages (`package.json` also needs `typescript` + `@types/node` for `boltffi pack wasm`) |

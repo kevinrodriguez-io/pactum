@@ -97,7 +97,7 @@ Or call `contract_agent_tools_json()` (plus `*_host` wrappers) from Rust, Python
 Paste this into your agent instructions (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or chat prompt) when onboarding a repository:
 
 ```markdown
-This repository uses `pactum` (v0.7.0) for transport-free Rust contracts and shared pure business logic.
+This repository uses `pactum` (v0.8.0) for transport-free Rust contracts and shared pure business logic.
 Before editing contracts or adding endpoints/commands/rules, read `/skill.md` (or `.agents/skills/pactum/SKILL.md`).
 Keep `*-contract` and `*-logic` crates strictly free of IO, databases, async runtimes, and router/handler glue.
 After every contract edit, run `cargo test --workspace && cargo pactum check` and regenerate bindings with `cargo pactum bindgen`.

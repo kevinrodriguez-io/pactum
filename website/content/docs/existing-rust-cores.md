@@ -42,7 +42,7 @@ Use this when `core/` already has existing Swift/Kotlin call sites you do not wa
 
 ### Option B: Standardize `core/` in-place
 
-Add `pactum = "0.7"` directly to `core/` so wire models, normalization rules, `Endpoint` descriptors, and existing `#[boltffi::export]` items live in one crate:
+Add `pactum = "0.8"` directly to `core/` so wire models, normalization rules, `Endpoint` descriptors, and existing `#[boltffi::export]` items live in one crate:
 
 ```toml
 [lib]
@@ -53,7 +53,7 @@ default = []
 boltffi = ["dep:boltffi"]
 
 [dependencies]
-pactum = "0.7"
+pactum = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 boltffi = { version = "=0.33.2", optional = true }
 ```

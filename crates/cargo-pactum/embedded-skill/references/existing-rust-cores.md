@@ -32,7 +32,7 @@ Leave the existing `core/` crate untouched as pure domain logic (acting in the `
 
 Adopt `pactum` directly inside the existing `core/` crate when you want one crate for both wire contracts and domain logic:
 
-- Add `pactum = "0.7"`, `serde = { version = "1.0", features = ["derive"] }`, and `boltffi = { version = "=0.33.2", optional = true }` to `core/Cargo.toml`.
+- Add `pactum = "0.8"`, `serde = { version = "1.0", features = ["derive"] }`, and `boltffi = { version = "=0.33.2", optional = true }` to `core/Cargo.toml`.
 - Ensure `[lib]` is `crate-type = ["cdylib", "staticlib", "rlib"]`.
 - Replace `boltffi::scaffolding!()` with `#[cfg(feature = "boltffi")] pactum::setup_boltffi!()` and gate `boltffi` behind `[features] boltffi = ["dep:boltffi"]`.
 - Keep existing `#[boltffi::export]`, `#[boltffi::data]`, and `boltffi::custom_type!` items working side-by-side while migrating wire payloads and pure functions to `Model`, `define_rule!`, `#[pactum::export]`, and `contract!`.
