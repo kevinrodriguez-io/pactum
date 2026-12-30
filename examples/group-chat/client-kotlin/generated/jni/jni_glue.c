@@ -777,3 +777,227 @@ JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1f
 
     return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
 }
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract31validate_1create_1group_1body_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract31validate_create_group_body_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract27validate_1group_1command_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract27validate_group_command_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract25validate_1group_1event_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract25validate_group_event_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract31validate_1group_1joined_1view_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract31validate_group_joined_view_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract29validate_1group_1list_1view_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract29validate_group_list_view_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract31validate_1group_1message_1ack_1host(JNIEnv *env, jclass cls, jobject value) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+    ___GroupMessageAck __boltffi_value_value;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)sizeof(___GroupMessageAck), &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+    memcpy(&__boltffi_value_value, __boltffi_value_ptr, sizeof(___GroupMessageAck));
+
+    FfiFallible____GroupMessageAck __boltffi_fallible = boltffi_function_19group_chat_contract31validate_group_message_ack_host(__boltffi_value_value);
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    ___GroupMessageAck __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_record_to_byte_array(env, &__boltffi_result, (uintptr_t)sizeof(__boltffi_result));
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract25validate_1group_1reply_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract25validate_group_reply_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract32validate_1group_1server_1frame_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract32validate_group_server_frame_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract24validate_1group_1view_1host(JNIEnv *env, jclass cls, jobject value, jint __boltffi_value_len) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)__boltffi_value_len, &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+
+    FfiFallible_FfiBuf_u8 __boltffi_fallible = boltffi_function_19group_chat_contract24validate_group_view_host(boltffi_span((const uint8_t *)__boltffi_value_ptr, (uintptr_t)__boltffi_value_len));
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    FfiBuf_u8 __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_buffer_to_byte_array(env, __boltffi_result);
+__boltffi_error:
+    return NULL;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_pactum_group_1chat_1contract_Native_boltffi_1function_119group_1chat_1contract21validate_1ok_1view_1host(JNIEnv *env, jclass cls, jobject value) {
+    (void)cls;
+
+    void *__boltffi_value_ptr = NULL;
+    ___OkView __boltffi_value_value;
+
+    if (!boltffi_jni_direct_buffer_address(env, value, (jlong)sizeof(___OkView), &__boltffi_value_ptr)) {
+        goto __boltffi_error;
+    }
+    memcpy(&__boltffi_value_value, __boltffi_value_ptr, sizeof(___OkView));
+
+    FfiFallible____OkView __boltffi_fallible = boltffi_function_19group_chat_contract21validate_ok_view_host(__boltffi_value_value);
+
+    if (__boltffi_fallible.outcome != 0) {
+        boltffi_jni_throw_outcome(env, __boltffi_fallible.outcome, __boltffi_fallible.error);
+        return NULL;
+    }
+    ___OkView __boltffi_result = __boltffi_fallible.success;
+
+    return boltffi_jni_record_to_byte_array(env, &__boltffi_result, (uintptr_t)sizeof(__boltffi_result));
+__boltffi_error:
+    return NULL;
+}

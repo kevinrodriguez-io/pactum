@@ -106,6 +106,10 @@ typedef FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract8route_of_fn
 static boltffi_python_boltffi_function_14todos_contract8route_of_fn boltffi_python_boltffi_function_14todos_contract8route_of = NULL;
 typedef FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract10route_with_fn)(___Endpoint, ___PactumPathStyle);
 static boltffi_python_boltffi_function_14todos_contract10route_with_fn boltffi_python_boltffi_function_14todos_contract10route_with = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host_fn boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host_fn boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host = NULL;
 typedef RustFutureHandle (*boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host_fn)(FfiSpan, BoltFFICallbackHandle);
 static boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host_fn boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host = NULL;
 typedef int8_t (*boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_poll_fn)(RustFutureHandle, uint64_t, void (*)(uint64_t, int8_t));
@@ -120,8 +124,22 @@ typedef void (*boltffi_python_boltffi_async_function_14todos_contract43validate_
 static boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_free_fn boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_free = NULL;
 typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract37validate_create_user_body_server_host_fn)(FfiSpan);
 static boltffi_python_boltffi_function_14todos_contract37validate_create_user_body_server_host_fn boltffi_python_boltffi_function_14todos_contract37validate_create_user_body_server_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract24validate_error_view_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract24validate_error_view_host_fn boltffi_python_boltffi_function_14todos_contract24validate_error_view_host = NULL;
 typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract19validate_todo_draft_fn)(FfiSpan, FfiSpan, FfiSpan, FfiSpan);
 static boltffi_python_boltffi_function_14todos_contract19validate_todo_draft_fn boltffi_python_boltffi_function_14todos_contract19validate_todo_draft = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host_fn boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host_fn boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host_fn boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host_fn boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host_fn boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host = NULL;
+typedef FfiFallible_FfiBuf_u8 (*boltffi_python_boltffi_function_14todos_contract23validate_user_view_host_fn)(FfiSpan);
+static boltffi_python_boltffi_function_14todos_contract23validate_user_view_host_fn boltffi_python_boltffi_function_14todos_contract23validate_user_view_host = NULL;
 
 #ifdef _WIN32
 static HMODULE boltffi_python_library_handle = NULL;
@@ -180,6 +198,8 @@ static void boltffi_python_clear_symbols(void) {
     boltffi_python_boltffi_function_14todos_contract11format_path = NULL;
     boltffi_python_boltffi_function_14todos_contract8route_of = NULL;
     boltffi_python_boltffi_function_14todos_contract10route_with = NULL;
+    boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host = NULL;
     boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host = NULL;
     boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_poll = NULL;
     boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_complete = NULL;
@@ -187,7 +207,14 @@ static void boltffi_python_clear_symbols(void) {
     boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_cancel = NULL;
     boltffi_python_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_free = NULL;
     boltffi_python_boltffi_function_14todos_contract37validate_create_user_body_server_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract24validate_error_view_host = NULL;
     boltffi_python_boltffi_function_14todos_contract19validate_todo_draft = NULL;
+    boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host = NULL;
+    boltffi_python_boltffi_function_14todos_contract23validate_user_view_host = NULL;
 }
 
 static void boltffi_python_unload_library(void) {
@@ -717,6 +744,26 @@ static int boltffi_python_bind_symbols(void) {
         return 0;
     }
 #ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host = (boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract30validate_create_todo_body_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host = (boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract30validate_create_todo_body_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract30validate_create_todo_body_host");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host = (boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract30validate_create_user_body_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host = (boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract30validate_create_user_body_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract30validate_create_user_body_host");
+        return 0;
+    }
+#ifdef _WIN32
     boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host = (boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract43validate_create_user_body_server_async_host");
 #else
     boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host = (boltffi_python_boltffi_function_14todos_contract43validate_create_user_body_server_async_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract43validate_create_user_body_server_async_host");
@@ -787,6 +834,16 @@ static int boltffi_python_bind_symbols(void) {
         return 0;
     }
 #ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract24validate_error_view_host = (boltffi_python_boltffi_function_14todos_contract24validate_error_view_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract24validate_error_view_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract24validate_error_view_host = (boltffi_python_boltffi_function_14todos_contract24validate_error_view_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract24validate_error_view_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract24validate_error_view_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract24validate_error_view_host");
+        return 0;
+    }
+#ifdef _WIN32
     boltffi_python_boltffi_function_14todos_contract19validate_todo_draft = (boltffi_python_boltffi_function_14todos_contract19validate_todo_draft_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract19validate_todo_draft");
 #else
     boltffi_python_boltffi_function_14todos_contract19validate_todo_draft = (boltffi_python_boltffi_function_14todos_contract19validate_todo_draft_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract19validate_todo_draft");
@@ -794,6 +851,66 @@ static int boltffi_python_bind_symbols(void) {
     if (boltffi_python_boltffi_function_14todos_contract19validate_todo_draft == NULL) {
         boltffi_python_unload_library();
         PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract19validate_todo_draft");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host = (boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract28validate_todo_list_view_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host = (boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract28validate_todo_list_view_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract28validate_todo_list_view_host");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host = (boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract26validate_todo_urgency_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host = (boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract26validate_todo_urgency_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract26validate_todo_urgency_host");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host = (boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract23validate_todo_view_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host = (boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract23validate_todo_view_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract23validate_todo_view_host");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host = (boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract30validate_update_todo_body_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host = (boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract30validate_update_todo_body_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract30validate_update_todo_body_host");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host = (boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract28validate_user_list_view_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host = (boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract28validate_user_list_view_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract28validate_user_list_view_host");
+        return 0;
+    }
+#ifdef _WIN32
+    boltffi_python_boltffi_function_14todos_contract23validate_user_view_host = (boltffi_python_boltffi_function_14todos_contract23validate_user_view_host_fn)GetProcAddress(boltffi_python_library_handle, "boltffi_function_14todos_contract23validate_user_view_host");
+#else
+    boltffi_python_boltffi_function_14todos_contract23validate_user_view_host = (boltffi_python_boltffi_function_14todos_contract23validate_user_view_host_fn)dlsym(boltffi_python_library_handle, "boltffi_function_14todos_contract23validate_user_view_host");
+#endif
+    if (boltffi_python_boltffi_function_14todos_contract23validate_user_view_host == NULL) {
+        boltffi_python_unload_library();
+        PyErr_SetString(PyExc_ImportError, "failed to resolve native symbol " "boltffi_function_14todos_contract23validate_user_view_host");
         return 0;
     }
     return 1;
@@ -5590,6 +5707,86 @@ done:
 }
 
 
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract30validate_create_todo_body_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_create_todo_body_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_raw(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract30validate_create_todo_body_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_raw_wire(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract30validate_create_user_body_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_create_user_body_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_create_user_body(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract30validate_create_user_body_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_create_user_body(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
 static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract43validate_create_user_body_server_async_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
     PyObject *value_wire = NULL;
     const uint8_t *value_ptr = NULL;
@@ -5760,6 +5957,46 @@ done:
 }
 
 
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract24validate_error_view_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_error_view_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract24validate_error_view_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_error_view(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract24validate_error_view_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_error_view(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
 static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract19validate_todo_draft(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
     PyObject *title_wire = NULL;
     const uint8_t *title_ptr = NULL;
@@ -5816,6 +6053,246 @@ done:
     Py_XDECREF(priority_wire);
     Py_XDECREF(due_date_wire);
     Py_XDECREF(notes_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract28validate_todo_list_view_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_todo_list_view_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_raw(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract28validate_todo_list_view_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_raw_wire(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract26validate_todo_urgency_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_todo_urgency_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_todo_urgency(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract26validate_todo_urgency_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_todo_urgency(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract23validate_todo_view_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_todo_view_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_raw(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract23validate_todo_view_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_raw_wire(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract30validate_update_todo_body_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_update_todo_body_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_raw(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract30validate_update_todo_body_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_raw_wire(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract28validate_user_list_view_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_user_list_view_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_raw(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract28validate_user_list_view_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_raw_wire(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
+    Py_XDECREF(error);
+    return result;
+}
+
+
+static PyObject *boltffi_python_callable_wrapper_boltffi_function_14todos_contract23validate_user_view_host(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
+    PyObject *value_wire = NULL;
+    const uint8_t *value_ptr = NULL;
+    uintptr_t value_len = 0;
+    FfiFallible_FfiBuf_u8 return_fallible = {0};
+    PyObject *error = NULL;
+    PyObject *result = NULL;
+    (void)self;
+    if (nargs != 1) {
+        PyErr_Format(PyExc_TypeError, "validate_user_view_host() takes 1 positional arguments but %zd were given", nargs);
+        goto done;
+    }
+    if (boltffi_python_boltffi_function_14todos_contract23validate_user_view_host == NULL) {
+        PyErr_SetString(PyExc_ImportError, "native library is not initialized");
+        goto done;
+    }
+    if (!boltffi_python_wire_user_view(args[0], &value_wire, &value_ptr, &value_len)) {
+        goto done;
+    }
+
+    return_fallible = boltffi_python_boltffi_function_14todos_contract23validate_user_view_host(boltffi_span(value_ptr, value_len));
+    if (return_fallible.outcome != 0) {
+        if (return_fallible.outcome == 1) {
+            error = boltffi_python_decode_owned_raw_wire(return_fallible.error);
+            if (error != NULL) {
+                PyErr_SetObject(PyExc_RuntimeError, error);
+            }
+        } else {
+            PyErr_SetString(PyExc_RuntimeError, "BoltFFI rejected the call arguments");
+        }
+        goto done;
+    }
+    result = boltffi_python_decode_owned_user_view(return_fallible.success);
+done:
+    Py_XDECREF(value_wire);
     Py_XDECREF(error);
     return result;
 }
@@ -5884,6 +6361,8 @@ static PyMethodDef boltffi_python_methods[] = {
     {"format_path", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract11format_path, METH_FASTCALL, NULL},
     {"route_of", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract8route_of, METH_FASTCALL, NULL},
     {"route_with", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract10route_with, METH_FASTCALL, NULL},
+    {"validate_create_todo_body_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract30validate_create_todo_body_host, METH_FASTCALL, NULL},
+    {"validate_create_user_body_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract30validate_create_user_body_host, METH_FASTCALL, NULL},
     {"validate_create_user_body_server_async_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract43validate_create_user_body_server_async_host, METH_FASTCALL, NULL},
     {"validate_create_user_body_server_async_host__poll", (PyCFunction)boltffi_python_callable_wrapper_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_poll, METH_FASTCALL, NULL},
     {"validate_create_user_body_server_async_host__complete", (PyCFunction)boltffi_python_callable_wrapper_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_complete, METH_O, NULL},
@@ -5891,7 +6370,14 @@ static PyMethodDef boltffi_python_methods[] = {
     {"validate_create_user_body_server_async_host__cancel", (PyCFunction)boltffi_python_callable_wrapper_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_cancel, METH_O, NULL},
     {"validate_create_user_body_server_async_host__free", (PyCFunction)boltffi_python_callable_wrapper_boltffi_async_function_14todos_contract43validate_create_user_body_server_async_host_free, METH_O, NULL},
     {"validate_create_user_body_server_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract37validate_create_user_body_server_host, METH_FASTCALL, NULL},
+    {"validate_error_view_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract24validate_error_view_host, METH_FASTCALL, NULL},
     {"validate_todo_draft", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract19validate_todo_draft, METH_FASTCALL, NULL},
+    {"validate_todo_list_view_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract28validate_todo_list_view_host, METH_FASTCALL, NULL},
+    {"validate_todo_urgency_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract26validate_todo_urgency_host, METH_FASTCALL, NULL},
+    {"validate_todo_view_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract23validate_todo_view_host, METH_FASTCALL, NULL},
+    {"validate_update_todo_body_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract30validate_update_todo_body_host, METH_FASTCALL, NULL},
+    {"validate_user_list_view_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract28validate_user_list_view_host, METH_FASTCALL, NULL},
+    {"validate_user_view_host", (PyCFunction)boltffi_python_callable_wrapper_boltffi_function_14todos_contract23validate_user_view_host, METH_FASTCALL, NULL},
     {NULL, NULL, 0, NULL}
 };
 

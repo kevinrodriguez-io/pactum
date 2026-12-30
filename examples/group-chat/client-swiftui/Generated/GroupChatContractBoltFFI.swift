@@ -1240,6 +1240,176 @@ public func routeWith(endpoint: Endpoint, style: PactumPathStyle) -> PactumRoute
     return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in PactumRoute.decode(from: &boltffiReader) }
 }
 
+public func validateCreateGroupBodyHost(value: CreateGroupBody) throws -> CreateGroupBody {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract31validate_create_group_body_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in CreateGroupBody.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupCommandHost(value: GroupCommand) throws -> GroupCommand {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract27validate_group_command_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupCommand.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupEventHost(value: GroupEvent) throws -> GroupEvent {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract25validate_group_event_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupEvent.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupJoinedViewHost(value: GroupJoinedView) throws -> GroupJoinedView {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract31validate_group_joined_view_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupJoinedView.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupListViewHost(value: GroupListView) throws -> GroupListView {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract29validate_group_list_view_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupListView.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupMessageAckHost(value: GroupMessageAck) throws -> GroupMessageAck {
+    let boltffiFallible = boltffi_function_19group_chat_contract31validate_group_message_ack_host(value.cValue)
+    if boltffiFallible.outcome != 0 {
+        let boltffiError = boltffiFallible.error
+        defer { boltffi_free_buf(boltffiError) }
+        guard boltffiFallible.outcome == 1 else {
+            throw FfiError(message: "BoltFFI rejected the call arguments")
+        }
+        throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+    }
+    return GroupMessageAck(fromC: boltffiFallible.success)
+}
+
+public func validateGroupReplyHost(value: GroupReply) throws -> GroupReply {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract25validate_group_reply_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupReply.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupServerFrameHost(value: GroupServerFrame) throws -> GroupServerFrame {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract32validate_group_server_frame_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupServerFrame.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateGroupViewHost(value: GroupView) throws -> GroupView {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_19group_chat_contract24validate_group_view_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in GroupView.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateOkViewHost(value: OkView) throws -> OkView {
+    let boltffiFallible = boltffi_function_19group_chat_contract21validate_ok_view_host(value.cValue)
+    if boltffiFallible.outcome != 0 {
+        let boltffiError = boltffiFallible.error
+        defer { boltffi_free_buf(boltffiError) }
+        guard boltffiFallible.outcome == 1 else {
+            throw FfiError(message: "BoltFFI rejected the call arguments")
+        }
+        throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+    }
+    return OkView(fromC: boltffiFallible.success)
+}
+
 @usableFromInline struct WireReader {
     @usableFromInline let data: Data
     @usableFromInline var position: Int

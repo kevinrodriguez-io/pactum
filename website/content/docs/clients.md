@@ -44,6 +44,28 @@ val (_, method, path, _, status) = routeOf(Endpoint.CREATE_GROUP)
 
 For split isomorphic builds, pin `boltffi = "=0.33.2"` and run `cargo pactum bindgen --lang <target> --features client`.
 
+### BoltFFI Performance Best Practices
+
+Wire formats (`HostFormat.Json` and `HostFormat.Binary`) exist strictly for **IO edges** (HTTP requests/responses, WebSocket frames, disk, or database storage). Inside your application process, keep calls direct over BoltFFI:
+
+1. **Use direct in-memory calls instead of JSON/MsgPack round-trips.** Call generated `validate<Model>Host(value)` for in-memory model normalization/validation and `#[pactum::export] pub fn` for pure business logic — never serialize to JSON bytes just to cross FFI.
+2. **Validate and encode in one crossing on submit.** `encode*Host(body, format)` runs normalization, validation, and serialization in a single call. Use `validate*Host` or draft helpers for live form hints, then send directly through `encode*Host` on submit instead of validating twice.
+3. **Avoid redundant JS/TS buffer copies and per-frame codec allocations.**
+   - **Browser `fetch`:** BoltFFI's WASM `takeBytes()` already returns a freshly owned `Uint8Array<ArrayBuffer>`. Pass it straight to `fetch` without `.slice()`:
+
+     ```ts
+     const payload = encodeCreateTodoBodyHost(body, HostFormat.Json);
+     await fetch(`${api}${path}`, {
+       method,
+       headers: { "content-type": "application/json" },
+       body: payload as Uint8Array<ArrayBuffer>, // zero extra copy (avoid payload.slice())
+     });
+     ```
+
+   - **WebSockets:** Hoist `const utf8Encoder = new TextEncoder();` and `const utf8Decoder = new TextDecoder();` to module scope rather than allocating per frame. Better yet, use `HostFormat.Binary` (MessagePack) over binary WebSockets so `Uint8Array` / `Data` / `ByteArray` payloads cross with zero UTF-8 conversion.
+4. **Consume decoded typed unions directly — never decode and re-stringify.** Match on `frame.tag` (TS), `switch frame` (Swift), or `when (frame)` (Kotlin) directly rather than calling `JSON.stringify(decode*Host(...))`.
+5. **Memoize or batch UI list work.** Wrap render-time FFI calls in `useMemo` (or platform equivalents) keyed only on the values they depend on so unrelated keystrokes do not re-cross WASM/JNI/Swift FFI. For large lists, export a single batch `#[pactum::export] pub fn` rather than making `N` calls per frame.
+
 ## Track 2: Zero-WASM Typed TypeScript Client (`pactum-client`)
 
 TypeScript frontends, Node/Bun/Deno services, and edge workers that want end-to-end typed HTTP and WebSocket clients with zero `.wasm` payload use the standalone zero-dependency [`pactum-client`](https://www.npmjs.com/package/pactum-client) runtime:

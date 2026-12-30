@@ -188,6 +188,15 @@ export declare function encodeOkViewHost(value: OkView, format: HostFormat): Uin
 export declare function formatPath(endpoint: Endpoint, args: Array<string>): string;
 export declare function routeOf(endpoint: Endpoint): PactumRoute;
 export declare function routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRoute;
+export declare function validateBoardCommandHost(value: BoardCommand): BoardCommand;
+export declare function validateBoardEventHost(value: BoardEvent): BoardEvent;
+export declare function validateBoardReplyHost(value: BoardReply): BoardReply;
+export declare function validateBoardServerFrameHost(value: BoardServerFrame): BoardServerFrame;
 export declare function validateCardDraft(title: string, column: string, assignee: string | null, doingCount: number): CreateCardBody;
+export declare function validateCardListViewHost(value: CardListView): CardListView;
 export declare function validateCardMove(fromColumn: string, toColumn: string, assignee: string | null, doingCount: number): string;
+export declare function validateCardViewHost(value: CardView): CardView;
+export declare function validateCreateCardBodyHost(value: CreateCardBody): CreateCardBody;
+export declare function validateErrorViewHost(value: ErrorView): ErrorView;
+export declare function validateOkViewHost(value: OkView): OkView;
 export declare function wipRemaining(doingCount: number): number;

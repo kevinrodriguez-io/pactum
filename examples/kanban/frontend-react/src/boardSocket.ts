@@ -6,6 +6,8 @@ import {
 } from "./generated/kanban_contract.js";
 
 const WS_URL = "ws://127.0.0.1:3106/ws/board";
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
 
 export function connectBoard(
   onFrame: (frame: BoardServerFrame) => void,
@@ -21,7 +23,7 @@ export function connectBoard(
     const bytes =
       msg.data instanceof ArrayBuffer
         ? new Uint8Array(msg.data)
-        : new TextEncoder().encode(String(msg.data));
+        : utf8Encoder.encode(String(msg.data));
     try {
       onFrame(decodeBoardServerFrameHost(bytes, HostFormat.Json));
     } catch (err) {
@@ -36,7 +38,7 @@ export function sendMoveCard(ws: WebSocket | null, id: bigint, column: string): 
     { tag: "MoveCard", id, column },
     HostFormat.Json,
   );
-  ws?.send(new TextDecoder().decode(bytes));
+  ws?.send(utf8Decoder.decode(bytes));
 }
 
 export function sendAssignCard(
@@ -48,5 +50,5 @@ export function sendAssignCard(
     { tag: "AssignCard", id, assignee },
     HostFormat.Json,
   );
-  ws?.send(new TextDecoder().decode(bytes));
+  ws?.send(utf8Decoder.decode(bytes));
 }

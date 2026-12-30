@@ -55,7 +55,34 @@ fn extract_trait_object_param(ty: &Type) -> Option<(Path, bool)> {
     }
 }
 
-fn lower_ref_param(ty: &Type, arg_ident: &Ident) -> Result<(TokenStream, TokenStream)> {
+fn is_boltffi_primitive(ty: &Type) -> bool {
+    let Type::Path(p) = ty else { return false };
+    let Some(ident) = p.path.get_ident() else {
+        return false;
+    };
+    matches!(
+        ident.to_string().as_str(),
+        "bool"
+            | "i8"
+            | "u8"
+            | "i16"
+            | "u16"
+            | "i32"
+            | "u32"
+            | "i64"
+            | "u64"
+            | "isize"
+            | "usize"
+            | "f32"
+            | "f64"
+    )
+}
+
+fn lower_ref_param(
+    ty: &Type,
+    arg_ident: &Ident,
+    is_async: bool,
+) -> Result<(TokenStream, TokenStream)> {
     match ty {
         Type::Reference(ref_ty) => {
             if ref_ty.mutability.is_some() {
@@ -66,11 +93,19 @@ fn lower_ref_param(ty: &Type, arg_ident: &Ident) -> Result<(TokenStream, TokenSt
             }
             match &*ref_ty.elem {
                 Type::Path(p) if p.path.is_ident("str") => {
-                    Ok((quote!(::std::string::String), quote!(&#arg_ident)))
+                    if is_async {
+                        Ok((quote!(::std::string::String), quote!(&#arg_ident)))
+                    } else {
+                        Ok((quote!(&str), quote!(#arg_ident)))
+                    }
                 }
                 Type::Slice(slice_ty) => {
                     let elem = &slice_ty.elem;
-                    Ok((quote!(::std::vec::Vec<#elem>), quote!(&#arg_ident)))
+                    if !is_async && is_boltffi_primitive(elem) {
+                        Ok((quote!(&[#elem]), quote!(#arg_ident)))
+                    } else {
+                        Ok((quote!(::std::vec::Vec<#elem>), quote!(&#arg_ident)))
+                    }
                 }
                 other => Ok((quote!(#other), quote!(&#arg_ident))),
             }
@@ -147,7 +182,7 @@ pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream>
                     continue;
                 }
 
-                let (wrapper_ty, call_arg) = lower_ref_param(&pat_ty.ty, arg_ident)?;
+                let (wrapper_ty, call_arg) = lower_ref_param(&pat_ty.ty, arg_ident, is_async)?;
                 boltffi_params.push(quote! { #arg_ident: #wrapper_ty });
                 call_args.push(call_arg);
             }

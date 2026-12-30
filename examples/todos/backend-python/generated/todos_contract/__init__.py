@@ -1613,6 +1613,10 @@ def route_of(endpoint: Endpoint) -> PactumRoute:
     return _boltffi_read_wire(_native.route_of(endpoint), lambda reader: PactumRoute._boltffi_from_reader(reader))
 def route_with(endpoint: Endpoint, style: PactumPathStyle) -> PactumRoute:
     return _boltffi_read_wire(_native.route_with(endpoint, style), lambda reader: PactumRoute._boltffi_from_reader(reader))
+def validate_create_todo_body_host(value: CreateTodoBody) -> CreateTodoBody:
+    return _boltffi_read_wire(_boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_create_todo_body_host(value._boltffi_wire())), lambda reader: CreateTodoBody._boltffi_from_reader(reader))
+def validate_create_user_body_host(value: CreateUserBody) -> CreateUserBody:
+    return _boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_create_user_body_host(value))
 async def validate_create_user_body_server_async_host(value: CreateUserBody, resolver: object) -> CreateUserBody:
     __boltffi_future = _BoltFfiNativeFuture(
         handle=_native.validate_create_user_body_server_async_host(value, resolver),
@@ -1626,8 +1630,22 @@ async def validate_create_user_body_server_async_host(value: CreateUserBody, res
     return await __boltffi_future.wait()
 def validate_create_user_body_server_host(value: CreateUserBody) -> CreateUserBody:
     return _boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_create_user_body_server_host(value))
+def validate_error_view_host(value: ErrorView) -> ErrorView:
+    return _boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_error_view_host(value))
 def validate_todo_draft(title: str, priority: str, due_date: str | None, notes: str) -> CreateTodoBody:
     return _boltffi_read_wire(_boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_todo_draft(title, priority, _boltffi_wire_optional(due_date, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), notes)), lambda reader: CreateTodoBody._boltffi_from_reader(reader))
+def validate_todo_list_view_host(value: TodoListView) -> TodoListView:
+    return _boltffi_read_wire(_boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_todo_list_view_host(value._boltffi_wire())), lambda reader: TodoListView._boltffi_from_reader(reader))
+def validate_todo_urgency_host(value: TodoUrgency) -> TodoUrgency:
+    return _boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_todo_urgency_host(value))
+def validate_todo_view_host(value: TodoView) -> TodoView:
+    return _boltffi_read_wire(_boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_todo_view_host(value._boltffi_wire())), lambda reader: TodoView._boltffi_from_reader(reader))
+def validate_update_todo_body_host(value: UpdateTodoBody) -> UpdateTodoBody:
+    return _boltffi_read_wire(_boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_update_todo_body_host(value._boltffi_wire())), lambda reader: UpdateTodoBody._boltffi_from_reader(reader))
+def validate_user_list_view_host(value: UserListView) -> UserListView:
+    return _boltffi_read_wire(_boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_user_list_view_host(value._boltffi_wire())), lambda reader: UserListView._boltffi_from_reader(reader))
+def validate_user_view_host(value: UserView) -> UserView:
+    return _boltffi_call(_boltffi_read_4935a24d451f6a8e, lambda: _native.validate_user_view_host(value))
 
 MODULE_NAME = "todos_contract"
 PACKAGE_NAME = "todos_contract"
@@ -1697,7 +1715,16 @@ __all__ = [
     "format_path",
     "route_of",
     "route_with",
+    "validate_create_todo_body_host",
+    "validate_create_user_body_host",
     "validate_create_user_body_server_async_host",
     "validate_create_user_body_server_host",
+    "validate_error_view_host",
     "validate_todo_draft",
+    "validate_todo_list_view_host",
+    "validate_todo_urgency_host",
+    "validate_todo_view_host",
+    "validate_update_todo_body_host",
+    "validate_user_list_view_host",
+    "validate_user_view_host",
 ]

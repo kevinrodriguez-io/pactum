@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createCard, deleteCard, listCards } from "./api.js";
 import { connectBoard, sendAssignCard, sendMoveCard } from "./boardSocket.js";
 import { failureText } from "./failure.js";
@@ -86,16 +86,31 @@ export function App() {
     }
   }
 
-  const doingCount = cards.filter((card) => card.column === "doing").length;
-  const wipLeft = wipRemaining(doingCount);
-  let draftHint = "";
-  if (title.trim() || assignee.trim() || column === "doing") {
+  const doingCount = useMemo(
+    () => cards.filter((card) => card.column === "doing").length,
+    [cards],
+  );
+  const wipLeft = useMemo(() => wipRemaining(doingCount), [doingCount]);
+  const draftHint = useMemo(() => {
+    if (!title.trim() && !assignee.trim() && column !== "doing") return "";
     try {
       validateCardDraft(title, column, assignee.trim() ? assignee : null, doingCount);
+      return "";
     } catch (err) {
-      draftHint = failureText(err);
+      return failureText(err);
     }
-  }
+  }, [title, column, assignee, doingCount]);
+
+  const allowedByCardId = useMemo(
+    () =>
+      new Map(
+        cards.map((card) => [
+          card.id,
+          allowedNextColumns(card.column, card.assignee, doingCount),
+        ]),
+      ),
+    [cards, doingCount],
+  );
 
   async function handleDelete(id: bigint) {
     try {
@@ -173,7 +188,7 @@ export function App() {
                     Assignee: {card.assignee ?? "unassigned"}
                   </div>
                   <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", marginBottom: "0.4rem" }}>
-                    {allowedNextColumns(card.column, card.assignee, doingCount).map((target) => (
+                    {(allowedByCardId.get(card.id) ?? []).map((target) => (
                       <button key={target} type="button" onClick={() => handleMove(card.id, target)}>
                         Move -&gt; {target}
                       </button>

@@ -23,6 +23,7 @@ Rust owns the values that cross the wire, the invariants on those values, and **
 7. **Single `pactum` dependency in contracts & logic crates.** Re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `async_trait`, `describe`, `contract`, `Error`, `Format`, `validate_model`, `validate_model_scoped`, and `validate_model_async`.
 8. **Export typed `Endpoint` metadata, never router glue.** Annotate HTTP operations in `pactum::contract!` with `@ METHOD "/path/{id}" = status` (trailing wildcards `{*rest}`; `:id` / `*rest` inputs also normalize). `contract!` emits `Endpoint`, `route_of`, `route_with`, traversal-safe `format_path`, and OpenAPI 3.1 (`{*rest}` -> `{rest}` with `"x-pactum-wildcard": true`).
 9. **Add `Copy` to primitive-only `#[export]` structs.** BoltFFI promotes structs containing only primitive fields (e.g. `OkView { ok: bool }`, `MessageAck { message_id: i64 }`) to zero-copy direct structs, which requires `#[derive(Copy)]`.
+10. **Reserve JSON/MessagePack for IO edges; keep in-memory FFI direct.** Use generated `validate_<model>_host(value)` and `#[pactum::export] pub fn` (with borrowed `&str` and primitive `&[T]`) for in-memory checks and logic, avoid redundant JS/Node buffer copies (`.slice()`, `Buffer.from(bytes)`), reuse `TextEncoder`/`TextDecoder`, and memoize or batch UI loops. See [references/client-boltffi.md](references/client-boltffi.md) and [references/business-logic.md](references/business-logic.md).
 
 ## Quick setup (new or existing projects)
 

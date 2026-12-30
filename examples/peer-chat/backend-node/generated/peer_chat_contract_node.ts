@@ -1325,7 +1325,7 @@ export function encodeSessionReadyHost(value: SessionReady, format: HostFormat):
 }
 
 export function extractMentions(body: string): Array<string> {
-  const __boltffi_body_allocation = _module.allocOwnedString(body);
+  const __boltffi_body_allocation = _module.allocWireString(body);
   const __boltffi_body_lent = _module.lendSpan(__boltffi_body_allocation.ptr, __boltffi_body_allocation.len);
   try {
   const __boltffiReturn = _module.reserveReturn(16);
@@ -1337,6 +1337,7 @@ export function extractMentions(body: string): Array<string> {
   }
 } finally {
   _module.releaseLent(__boltffi_body_lent);
+  _module.freeAlloc(__boltffi_body_allocation);
 }
 
 }
@@ -1352,12 +1353,35 @@ export function peerCommandCatalogHost(): Array<PactumCommandSpec> {
 
 }
 
+export function validateChatMessageHost(value: ChatMessage): ChatMessage {
+  const __boltffi_value_writer = _module.allocWriter(ChatMessageCodec.size(value));
+  ChatMessageCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract26validate_chat_message_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => ChatMessageCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
 export function validateDirectMessage(fromPeer: string, toPeer: string, body: string): string {
-  const __boltffi_fromPeer_allocation = _module.allocOwnedString(fromPeer);
+  const __boltffi_fromPeer_allocation = _module.allocWireString(fromPeer);
   const __boltffi_fromPeer_lent = _module.lendSpan(__boltffi_fromPeer_allocation.ptr, __boltffi_fromPeer_allocation.len);
-  const __boltffi_toPeer_allocation = _module.allocOwnedString(toPeer);
+  const __boltffi_toPeer_allocation = _module.allocWireString(toPeer);
   const __boltffi_toPeer_lent = _module.lendSpan(__boltffi_toPeer_allocation.ptr, __boltffi_toPeer_allocation.len);
-  const __boltffi_body_allocation = _module.allocOwnedString(body);
+  const __boltffi_body_allocation = _module.allocWireString(body);
   const __boltffi_body_lent = _module.lendSpan(__boltffi_body_allocation.ptr, __boltffi_body_allocation.len);
   try {
   const __boltffiReturn = _module.reserveReturn(36);
@@ -1373,8 +1397,191 @@ export function validateDirectMessage(fromPeer: string, toPeer: string, body: st
   }
 } finally {
   _module.releaseLent(__boltffi_fromPeer_lent);
+  _module.freeAlloc(__boltffi_fromPeer_allocation);
   _module.releaseLent(__boltffi_toPeer_lent);
+  _module.freeAlloc(__boltffi_toPeer_allocation);
   _module.releaseLent(__boltffi_body_lent);
+  _module.freeAlloc(__boltffi_body_allocation);
+}
+
+}
+
+export function validateHistoryViewHost(value: HistoryView): HistoryView {
+  const __boltffi_value_writer = _module.allocWriter(HistoryViewCodec.size(value));
+  HistoryViewCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract26validate_history_view_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => HistoryViewCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateMessageAckHost(value: MessageAck): MessageAck {
+  const __boltffi_value_writer = _module.allocWriter(MessageAckCodec.size(value));
+  MessageAckCodec.encode(__boltffi_value_writer, value);
+  try {
+  const __boltffiReturn = _module.reserveReturn(32);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract25validate_message_ack_host as Function)(__boltffiReturn, __boltffi_value_writer.ptr);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 16));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return MessageAckCodec.decode(_module.readerAt((__boltffiReturn + 8)));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateOkViewHost(value: OkView): OkView {
+  const __boltffi_value_writer = _module.allocWriter(OkViewCodec.size(value));
+  OkViewCodec.encode(__boltffi_value_writer, value);
+  try {
+  const __boltffiReturn = _module.reserveReturn(20);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract21validate_ok_view_host as Function)(__boltffiReturn, __boltffi_value_writer.ptr);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 4));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return OkViewCodec.decode(_module.readerAt((__boltffiReturn + 1)));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validatePeerCommandHost(value: PeerCommand): PeerCommand {
+  const __boltffi_value_writer = _module.allocWriter(PeerCommandCodec.size(value));
+  PeerCommandCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract26validate_peer_command_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => PeerCommandCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validatePeerEventHost(value: PeerEvent): PeerEvent {
+  const __boltffi_value_writer = _module.allocWriter(PeerEventCodec.size(value));
+  PeerEventCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract24validate_peer_event_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => PeerEventCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validatePeerReplyHost(value: PeerReply): PeerReply {
+  const __boltffi_value_writer = _module.allocWriter(PeerReplyCodec.size(value));
+  PeerReplyCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract24validate_peer_reply_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => PeerReplyCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validatePeerServerFrameHost(value: PeerServerFrame): PeerServerFrame {
+  const __boltffi_value_writer = _module.allocWriter(PeerServerFrameCodec.size(value));
+  PeerServerFrameCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract31validate_peer_server_frame_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => PeerServerFrameCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateSessionReadyHost(value: SessionReady): SessionReady {
+  const __boltffi_value_writer = _module.allocWriter(SessionReadyCodec.size(value));
+  SessionReadyCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_18peer_chat_contract27validate_session_ready_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => SessionReadyCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
 }
 
 }

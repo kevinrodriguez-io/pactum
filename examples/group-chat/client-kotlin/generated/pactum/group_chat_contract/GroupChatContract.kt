@@ -852,6 +852,16 @@ private object Native {
     @JvmStatic external fun boltffi_function_19group_chat_contract26group_command_catalog_host(): ByteArray?
     @JvmStatic external fun boltffi_function_19group_chat_contract8route_of(endpoint: Int): ByteArray?
     @JvmStatic external fun boltffi_function_19group_chat_contract10route_with(endpoint: Int, style: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract31validate_create_group_body_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract27validate_group_command_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract25validate_group_event_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract31validate_group_joined_view_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract29validate_group_list_view_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract31validate_group_message_ack_host(value: java.nio.ByteBuffer): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract25validate_group_reply_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract32validate_group_server_frame_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract24validate_group_view_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_19group_chat_contract21validate_ok_view_host(value: java.nio.ByteBuffer): ByteArray?
 }
 
 
@@ -2389,4 +2399,118 @@ fun routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRoute {
     val __boltffi_result = Native.boltffi_function_19group_chat_contract10route_with(endpoint.value, style.value) ?: throw IllegalStateException("null buffer returned")
     val __boltffi_reader = WireReader(__boltffi_result)
     return PactumRoute.fromReader(__boltffi_reader)
+}
+
+fun validateCreateGroupBodyHost(value: CreateGroupBody): CreateGroupBody {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract31validate_create_group_body_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return CreateGroupBody.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupCommandHost(value: GroupCommand): GroupCommand {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract27validate_group_command_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupCommand.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupEventHost(value: GroupEvent): GroupEvent {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract25validate_group_event_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupEvent.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupJoinedViewHost(value: GroupJoinedView): GroupJoinedView {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract31validate_group_joined_view_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupJoinedView.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupListViewHost(value: GroupListView): GroupListView {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract29validate_group_list_view_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupListView.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupMessageAckHost(value: GroupMessageAck): GroupMessageAck {
+    val __boltffi_result = try { Native.boltffi_function_19group_chat_contract31validate_group_message_ack_host(value.toDirectBuffer()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+    return GroupMessageAck.fromByteArray(__boltffi_result)
+}
+
+fun validateGroupReplyHost(value: GroupReply): GroupReply {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract25validate_group_reply_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupReply.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupServerFrameHost(value: GroupServerFrame): GroupServerFrame {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract32validate_group_server_frame_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupServerFrame.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateGroupViewHost(value: GroupView): GroupView {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_19group_chat_contract24validate_group_view_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return GroupView.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateOkViewHost(value: OkView): OkView {
+    val __boltffi_result = try { Native.boltffi_function_19group_chat_contract21validate_ok_view_host(value.toDirectBuffer()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+    return OkView.fromByteArray(__boltffi_result)
 }

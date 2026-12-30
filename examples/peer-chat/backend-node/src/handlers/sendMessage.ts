@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 import type { Chat } from "../chat.js";
-import { send } from "../chat.js";
+import { decodeUtf8, send } from "../chat.js";
 import { contract, FORMAT, formatBindError } from "../contract.js";
 
 export function sendMessage(
@@ -27,5 +27,5 @@ export function sendMessage(
     { tag: "MessageReceived", id, fromPeer: from, body: cleanBody },
     FORMAT,
   );
-  chat.peers.get(toPeer)?.send(Buffer.from(eventBytes).toString("utf8"));
+  chat.peers.get(toPeer)?.send(decodeUtf8(eventBytes));
 }

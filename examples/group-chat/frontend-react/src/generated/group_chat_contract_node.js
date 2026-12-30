@@ -1217,6 +1217,232 @@ export function routeWith(endpoint, style) {
         _module.releaseReturn(__boltffiReturn);
     }
 }
+export function validateCreateGroupBodyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(CreateGroupBodyCodec.size(value));
+    CreateGroupBodyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract31validate_create_group_body_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CreateGroupBodyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupCommandHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupCommandCodec.size(value));
+    GroupCommandCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract27validate_group_command_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupCommandCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupEventHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupEventCodec.size(value));
+    GroupEventCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract25validate_group_event_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupEventCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupJoinedViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupJoinedViewCodec.size(value));
+    GroupJoinedViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract31validate_group_joined_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupJoinedViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupListViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupListViewCodec.size(value));
+    GroupListViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract29validate_group_list_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupListViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupMessageAckHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupMessageAckCodec.size(value));
+    GroupMessageAckCodec.encode(__boltffi_value_writer, value);
+    try {
+        const __boltffiReturn = _module.reserveReturn(32);
+        try {
+            _exports.boltffi_function_19group_chat_contract31validate_group_message_ack_host(__boltffiReturn, __boltffi_value_writer.ptr);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 16));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return GroupMessageAckCodec.decode(_module.readerAt((__boltffiReturn + 8)));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupReplyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupReplyCodec.size(value));
+    GroupReplyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract25validate_group_reply_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupReplyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupServerFrameHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupServerFrameCodec.size(value));
+    GroupServerFrameCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract32validate_group_server_frame_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupServerFrameCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateGroupViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(GroupViewCodec.size(value));
+    GroupViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_19group_chat_contract24validate_group_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => GroupViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateOkViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(OkViewCodec.size(value));
+    OkViewCodec.encode(__boltffi_value_writer, value);
+    try {
+        const __boltffiReturn = _module.reserveReturn(20);
+        try {
+            _exports.boltffi_function_19group_chat_contract21validate_ok_view_host(__boltffiReturn, __boltffi_value_writer.ptr);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 4));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return OkViewCodec.decode(_module.readerAt((__boltffiReturn + 1)));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
 const _wasmBytes = readFileSync(_wasmPath);
 let _module;
 let _exports;

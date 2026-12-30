@@ -181,8 +181,17 @@ export declare function evaluateTodoUrgency(priority: string, dueDate: string | 
 export declare function formatPath(endpoint: Endpoint, args: Array<string>): string;
 export declare function routeOf(endpoint: Endpoint): PactumRoute;
 export declare function routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRoute;
+export declare function validateCreateTodoBodyHost(value: CreateTodoBody): CreateTodoBody;
 export declare function validateCreateUserBodyClientHost(value: CreateUserBody): CreateUserBody;
+export declare function validateCreateUserBodyHost(value: CreateUserBody): CreateUserBody;
+export declare function validateErrorViewHost(value: ErrorView): ErrorView;
 export declare function validateTodoDraft(title: string, priority: string, dueDate: string | null, notes: string): CreateTodoBody;
+export declare function validateTodoListViewHost(value: TodoListView): TodoListView;
+export declare function validateTodoUrgencyHost(value: TodoUrgency): TodoUrgency;
+export declare function validateTodoViewHost(value: TodoView): TodoView;
+export declare function validateUpdateTodoBodyHost(value: UpdateTodoBody): UpdateTodoBody;
+export declare function validateUserListViewHost(value: UserListView): UserListView;
+export declare function validateUserViewHost(value: UserView): UserView;
 export declare const initialized: Promise<void>;
 export default function init(): Promise<void>;
 export declare function __boltffiCancelById(callId: number): void;

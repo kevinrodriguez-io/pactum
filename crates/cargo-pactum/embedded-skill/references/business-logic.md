@@ -61,15 +61,23 @@ pub async fn can_move_to_doing(
 
 ## Supported signatures for `#[pactum::export] pub fn`
 
-| Rust parameter / return | BoltFFI host signature (Swift / Kotlin / Java / C# / Python / WASM TS) |
-|---|---|
-| `&str` | `String` / `string` / `str` |
-| `&[T]` | `Vec<T>` (`[T]` / `List<T>` / `T[]` / `Array<T>` / `Sequence[T]`) |
-| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / nullable (`T?` / `T \| null` / `T \| None`) |
-| `()` | `()` / `void` / `Unit` / `None` |
-| `T` (`#[export]` struct/enum or primitive) | `T` (primitive-only structs with `Copy` use zero-copy direct passing) |
-| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / list of `PactumIssue` |
-| `Result<T, Error>` (or `PactumError`) | `Result<T, PactumBindError>` (throws typed `PactumBindError` / `PactumBindErrorException`) |
+| Rust parameter / return | BoltFFI host signature (Swift / Kotlin / Java / C# / Python / WASM TS) | Crossing behavior |
+|---|---|---|
+| `&str` | `String` / `string` / `str` | **Zero-alloc borrow** on sync fns (owned `String` on `async fn`) |
+| `&[u8]` / primitive `&[T]` | `Data` / `ByteArray` / `Uint8Array` / `bytes` / typed slice | **Zero-alloc borrow** via `Bytes` / `DirectSlice<T>` on sync fns |
+| `&[NonPrimitive]` / `Vec<T>` | `[T]` / `List<T>` / `T[]` / `Array<T>` / `Sequence[T]` | Direct blit for `Copy` records (`DirectVec`), compact binary wire for complex records |
+| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / nullable (`T?` / `T \| null` / `T \| None`) | Direct C-ABI / packed passing for `Copy` records and C-style enums |
+| `()` | `()` / `void` / `Unit` / `None` | Zero overhead |
+| `T` (`#[export]` struct/enum or primitive) | `T` | Direct for primitives, `Copy` records, and C-style enums |
+| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / list of `PactumIssue` | Structured error issue bridging |
+| `Result<T, Error>` (or `PactumError`) | `Result<T, PactumBindError>` (throws typed `PactumBindError` / `PactumBindErrorException`) | Typed FFI exception with `code`, `reason`, `issues` |
+
+## BoltFFI Performance Best Practices for Shared Logic
+
+- **Use generated `validate_<model>_host(value)` for direct in-memory validation:** Every non-unit `#[pactum::export]` struct and enum automatically generates `validate_<snake>`, `validate_<snake>_with`, and `validate_<snake>_host` alongside `encode_*` / `decode_*`. Use `validate_<model>_host` when you want normalized/validated models in memory without serializing to JSON or MessagePack.
+- **Prefer borrowed `&str` and primitive `&[T]` on sync functions:** Synchronous `#[pactum::export] pub fn` preserves `&str`, `&[u8]`, and primitive `&[T]` (`bool`, `i8..i64`, `u16..u64`, `isize`, `usize`, `f32`, `f64`) directly in the BoltFFI wrapper so Native hosts avoid allocating a Rust `String` or `Vec<T>`.
+- **Derive `Copy` on primitive-only structs:** Structs with only fixed-width primitives and C-style enums (e.g. `TodoUrgency`, `OkView`, `MessageAck`) cross via direct memory blitting with zero wire encoding — including in `Vec<T>`.
+- **Batch collection work into one FFI call:** If a screen or server job evaluates rules over hundreds of items, export one batch function taking `Vec<Item>` / `&[T]` instead of crossing FFI inside a per-item loop. See [client-boltffi.md](client-boltffi.md) for host/client buffer and memoization rules.
 
 ```rust
 use pactum::{export, validate_model, Error};

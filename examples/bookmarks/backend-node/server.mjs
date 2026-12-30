@@ -33,7 +33,7 @@ async function readBody(req) {
   for await (const chunk of req) {
     chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
   }
-  return new Uint8Array(Buffer.concat(chunks));
+  return chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
 }
 
 const server = http.createServer((req, res) => {

@@ -26,7 +26,7 @@ export async function createCard(body: CreateCardBody): Promise<CardView> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { "content-type": "application/json" },
-    body: payload.slice(),
+    body: payload as Uint8Array<ArrayBuffer>,
   });
   if (!res.ok) throw new Error(await res.text());
   return decodeCardViewHost(new Uint8Array(await res.arrayBuffer()), HostFormat.Json);

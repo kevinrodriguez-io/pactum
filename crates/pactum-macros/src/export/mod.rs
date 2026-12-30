@@ -277,6 +277,74 @@ mod tests {
     }
 
     #[test]
+    fn sync_fn_preserves_borrowed_str_and_primitive_slices_while_async_lowers_to_owned() {
+        let sync_out = expand_ok(
+            quote! {},
+            quote! {
+                pub fn inspect(text: &str, bytes: &[u8], scores: &[i32], items: &[Item]) -> usize {
+                    text.len() + bytes.len() + scores.len() + items.len()
+                }
+            },
+        );
+        let sync_file: syn::File = syn::parse_str(&sync_out).expect("valid rust");
+        let sync_wrapper = sync_file
+            .items
+            .iter()
+            .find_map(|it| match it {
+                syn::Item::Mod(m) => m.content.as_ref().and_then(|(_, items)| {
+                    items.iter().find_map(|inner| match inner {
+                        syn::Item::Fn(f) => Some(quote!(#f).to_string()),
+                        _ => None,
+                    })
+                }),
+                _ => None,
+            })
+            .expect("boltffi wrapper fn");
+        assert!(sync_wrapper.contains("text : & str"), "got: {sync_wrapper}");
+        assert!(sync_wrapper.contains("bytes : & [u8]"), "got: {sync_wrapper}");
+        assert!(sync_wrapper.contains("scores : & [i32]"), "got: {sync_wrapper}");
+        assert!(
+            sync_wrapper.contains("items : :: std :: vec :: Vec < Item >"),
+            "got: {sync_wrapper}"
+        );
+
+        let async_out = expand_ok(
+            quote! {},
+            quote! {
+                pub async fn inspect_async(text: &str, bytes: &[u8], scores: &[i32]) -> usize {
+                    text.len() + bytes.len() + scores.len()
+                }
+            },
+        );
+        let async_file: syn::File = syn::parse_str(&async_out).expect("valid rust");
+        let async_wrapper = async_file
+            .items
+            .iter()
+            .find_map(|it| match it {
+                syn::Item::Mod(m) => m.content.as_ref().and_then(|(_, items)| {
+                    items.iter().find_map(|inner| match inner {
+                        syn::Item::Fn(f) => Some(quote!(#f).to_string()),
+                        _ => None,
+                    })
+                }),
+                _ => None,
+            })
+            .expect("boltffi async wrapper fn");
+        assert!(
+            async_wrapper.contains("text : :: std :: string :: String"),
+            "got: {async_wrapper}"
+        );
+        assert!(
+            async_wrapper.contains("bytes : :: std :: vec :: Vec < u8 >"),
+            "got: {async_wrapper}"
+        );
+        assert!(
+            async_wrapper.contains("scores : :: std :: vec :: Vec < i32 >"),
+            "got: {async_wrapper}"
+        );
+    }
+
+    #[test]
     fn export_enum_fallback_preserves_serde_rename_optional_and_flatten() {
         let out = expand_ok(
             quote! {},

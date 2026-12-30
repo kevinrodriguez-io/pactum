@@ -104,6 +104,7 @@ import * as contract from "../generated/peer_chat_contract_node.js";
 
 await contract.initialized;
 const FORMAT = contract.HostFormat.Json;
+const utf8Decoder = new TextDecoder();
 
 const command = contract.decodePeerCommandHost(payload, FORMAT);
 if (command.tag === "SendMessage") {
@@ -112,9 +113,13 @@ if (command.tag === "SendMessage") {
     { tag: "MessageAck", id: command.clientId, messageId: BigInt(rowId) },
     FORMAT,
   );
-  socket.send(Buffer.from(outBytes).toString("utf8"));
+  // Reuse a module-level TextDecoder (avoid copying with Buffer.from(outBytes)),
+  // or send `outBytes` directly when using HostFormat.Binary.
+  socket.send(utf8Decoder.decode(outBytes));
 }
 ```
+
+> **Performance tip:** Pass Node `Buffer` request/frame payloads directly to `decode*Host` (a `Buffer` is already a `Uint8Array` — do not wrap it in `new Uint8Array(buf)`), reuse module-level `TextEncoder`/`TextDecoder` singletons, and use `HostFormat.Binary` for binary WebSocket or internal RPC frames. See [client-boltffi.md](client-boltffi.md) for all BoltFFI performance best practices.
 
 ### Isomorphic languages (TS/JS, Swift, Kotlin, Java, C#) & scoped validation
 

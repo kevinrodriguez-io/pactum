@@ -840,6 +840,119 @@ export function routeWith(endpoint, style) {
         _module.releaseReturn(__boltffiReturn);
     }
 }
+export function validateBookmarkListViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(BookmarkListViewCodec.size(value));
+    BookmarkListViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_18bookmarks_contract32validate_bookmark_list_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => BookmarkListViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateBookmarkViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(BookmarkViewCodec.size(value));
+    BookmarkViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_18bookmarks_contract27validate_bookmark_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => BookmarkViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateCreateBookmarkBodyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(CreateBookmarkBodyCodec.size(value));
+    CreateBookmarkBodyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_18bookmarks_contract34validate_create_bookmark_body_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CreateBookmarkBodyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateErrorViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(ErrorViewCodec.size(value));
+    ErrorViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_18bookmarks_contract24validate_error_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => ErrorViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateOkViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(OkViewCodec.size(value));
+    OkViewCodec.encode(__boltffi_value_writer, value);
+    try {
+        const __boltffiReturn = _module.reserveReturn(20);
+        try {
+            _exports.boltffi_function_18bookmarks_contract21validate_ok_view_host(__boltffiReturn, __boltffi_value_writer.ptr);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 4));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return OkViewCodec.decode(_module.readerAt((__boltffiReturn + 1)));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
 const _wasmBytes = readFileSync(_wasmPath);
 let _module;
 let _exports;

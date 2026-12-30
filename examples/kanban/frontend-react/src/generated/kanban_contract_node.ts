@@ -793,7 +793,7 @@ const PactumPathStyleCodec: WireCodec<PactumPathStyle> = {
 };
 
 export function allowedNextColumns(currentColumn: string, assignee: string | null, doingCount: number): Array<string> {
-  const __boltffi_currentColumn_allocation = _module.allocOwnedString(currentColumn);
+  const __boltffi_currentColumn_allocation = _module.allocWireString(currentColumn);
   const __boltffi_currentColumn_lent = _module.lendSpan(__boltffi_currentColumn_allocation.ptr, __boltffi_currentColumn_allocation.len);
   const __boltffi_assignee_writer = _module.allocWriter(wireOptionalSize(assignee, (__boltffiValue0) => wireStringSize(__boltffiValue0)));
   __boltffi_assignee_writer.writeOptional(assignee, (__boltffiValue0) => {
@@ -810,6 +810,7 @@ export function allowedNextColumns(currentColumn: string, assignee: string | nul
   }
 } finally {
   _module.releaseLent(__boltffi_currentColumn_lent);
+  _module.freeAlloc(__boltffi_currentColumn_allocation);
   _module.releaseLent(__boltffi_assignee_lent);
   _module.freeWriter(__boltffi_assignee_writer);
 }
@@ -1378,10 +1379,102 @@ export function routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRou
 
 }
 
+export function validateBoardCommandHost(value: BoardCommand): BoardCommand {
+  const __boltffi_value_writer = _module.allocWriter(BoardCommandCodec.size(value));
+  BoardCommandCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract27validate_board_command_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => BoardCommandCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateBoardEventHost(value: BoardEvent): BoardEvent {
+  const __boltffi_value_writer = _module.allocWriter(BoardEventCodec.size(value));
+  BoardEventCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract25validate_board_event_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => BoardEventCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateBoardReplyHost(value: BoardReply): BoardReply {
+  const __boltffi_value_writer = _module.allocWriter(BoardReplyCodec.size(value));
+  BoardReplyCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract25validate_board_reply_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => BoardReplyCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateBoardServerFrameHost(value: BoardServerFrame): BoardServerFrame {
+  const __boltffi_value_writer = _module.allocWriter(BoardServerFrameCodec.size(value));
+  BoardServerFrameCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract32validate_board_server_frame_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => BoardServerFrameCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
 export function validateCardDraft(title: string, column: string, assignee: string | null, doingCount: number): CreateCardBody {
-  const __boltffi_title_allocation = _module.allocOwnedString(title);
+  const __boltffi_title_allocation = _module.allocWireString(title);
   const __boltffi_title_lent = _module.lendSpan(__boltffi_title_allocation.ptr, __boltffi_title_allocation.len);
-  const __boltffi_column_allocation = _module.allocOwnedString(column);
+  const __boltffi_column_allocation = _module.allocWireString(column);
   const __boltffi_column_lent = _module.lendSpan(__boltffi_column_allocation.ptr, __boltffi_column_allocation.len);
   const __boltffi_assignee_writer = _module.allocWriter(wireOptionalSize(assignee, (__boltffiValue0) => wireStringSize(__boltffiValue0)));
   __boltffi_assignee_writer.writeOptional(assignee, (__boltffiValue0) => {
@@ -1402,17 +1495,42 @@ export function validateCardDraft(title: string, column: string, assignee: strin
   }
 } finally {
   _module.releaseLent(__boltffi_title_lent);
+  _module.freeAlloc(__boltffi_title_allocation);
   _module.releaseLent(__boltffi_column_lent);
+  _module.freeAlloc(__boltffi_column_allocation);
   _module.releaseLent(__boltffi_assignee_lent);
   _module.freeWriter(__boltffi_assignee_writer);
 }
 
 }
 
+export function validateCardListViewHost(value: CardListView): CardListView {
+  const __boltffi_value_writer = _module.allocWriter(CardListViewCodec.size(value));
+  CardListViewCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract28validate_card_list_view_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CardListViewCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
 export function validateCardMove(fromColumn: string, toColumn: string, assignee: string | null, doingCount: number): string {
-  const __boltffi_fromColumn_allocation = _module.allocOwnedString(fromColumn);
+  const __boltffi_fromColumn_allocation = _module.allocWireString(fromColumn);
   const __boltffi_fromColumn_lent = _module.lendSpan(__boltffi_fromColumn_allocation.ptr, __boltffi_fromColumn_allocation.len);
-  const __boltffi_toColumn_allocation = _module.allocOwnedString(toColumn);
+  const __boltffi_toColumn_allocation = _module.allocWireString(toColumn);
   const __boltffi_toColumn_lent = _module.lendSpan(__boltffi_toColumn_allocation.ptr, __boltffi_toColumn_allocation.len);
   const __boltffi_assignee_writer = _module.allocWriter(wireOptionalSize(assignee, (__boltffiValue0) => wireStringSize(__boltffiValue0)));
   __boltffi_assignee_writer.writeOptional(assignee, (__boltffiValue0) => {
@@ -1433,9 +1551,101 @@ export function validateCardMove(fromColumn: string, toColumn: string, assignee:
   }
 } finally {
   _module.releaseLent(__boltffi_fromColumn_lent);
+  _module.freeAlloc(__boltffi_fromColumn_allocation);
   _module.releaseLent(__boltffi_toColumn_lent);
+  _module.freeAlloc(__boltffi_toColumn_allocation);
   _module.releaseLent(__boltffi_assignee_lent);
   _module.freeWriter(__boltffi_assignee_writer);
+}
+
+}
+
+export function validateCardViewHost(value: CardView): CardView {
+  const __boltffi_value_writer = _module.allocWriter(CardViewCodec.size(value));
+  CardViewCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract23validate_card_view_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CardViewCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateCreateCardBodyHost(value: CreateCardBody): CreateCardBody {
+  const __boltffi_value_writer = _module.allocWriter(CreateCardBodyCodec.size(value));
+  CreateCardBodyCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract30validate_create_card_body_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CreateCardBodyCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateErrorViewHost(value: ErrorView): ErrorView {
+  const __boltffi_value_writer = _module.allocWriter(ErrorViewCodec.size(value));
+  ErrorViewCodec.encode(__boltffi_value_writer, value);
+  const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+  try {
+  const __boltffiReturn = _module.reserveReturn(36);
+  try {
+    (_exports.boltffi_function_15kanban_contract24validate_error_view_host as Function)(__boltffiReturn, __boltffi_value_lent);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => ErrorViewCodec.decode(__boltffiReader));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.releaseLent(__boltffi_value_lent);
+  _module.freeWriter(__boltffi_value_writer);
+}
+
+}
+
+export function validateOkViewHost(value: OkView): OkView {
+  const __boltffi_value_writer = _module.allocWriter(OkViewCodec.size(value));
+  OkViewCodec.encode(__boltffi_value_writer, value);
+  try {
+  const __boltffiReturn = _module.reserveReturn(20);
+  try {
+    (_exports.boltffi_function_15kanban_contract21validate_ok_view_host as Function)(__boltffiReturn, __boltffi_value_writer.ptr);
+    if (_module.failed(__boltffiReturn)) {
+      const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 4));
+      throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+    }
+    return OkViewCodec.decode(_module.readerAt((__boltffiReturn + 1)));
+  } finally {
+    _module.releaseReturn(__boltffiReturn);
+  }
+} finally {
+  _module.freeWriter(__boltffi_value_writer);
 }
 
 }

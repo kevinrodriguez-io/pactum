@@ -213,6 +213,16 @@ export declare function formatPath(endpoint: Endpoint, args: Array<string>): str
 export declare function groupCommandCatalogHost(): Array<PactumCommandSpec>;
 export declare function routeOf(endpoint: Endpoint): PactumRoute;
 export declare function routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRoute;
+export declare function validateCreateGroupBodyHost(value: CreateGroupBody): CreateGroupBody;
+export declare function validateGroupCommandHost(value: GroupCommand): GroupCommand;
+export declare function validateGroupEventHost(value: GroupEvent): GroupEvent;
+export declare function validateGroupJoinedViewHost(value: GroupJoinedView): GroupJoinedView;
+export declare function validateGroupListViewHost(value: GroupListView): GroupListView;
+export declare function validateGroupMessageAckHost(value: GroupMessageAck): GroupMessageAck;
+export declare function validateGroupReplyHost(value: GroupReply): GroupReply;
+export declare function validateGroupServerFrameHost(value: GroupServerFrame): GroupServerFrame;
+export declare function validateGroupViewHost(value: GroupView): GroupView;
+export declare function validateOkViewHost(value: OkView): OkView;
 export declare const initialized: Promise<void>;
 export default function init(): Promise<void>;
 export declare function __boltffiCancelById(callId: number): void;

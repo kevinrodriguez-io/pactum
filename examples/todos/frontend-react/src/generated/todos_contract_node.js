@@ -1092,14 +1092,14 @@ export function encodeUserViewHost(value, format) {
     }
 }
 export function evaluateTodoUrgency(priority, dueDate, todayYmd, completed) {
-    const __boltffi_priority_allocation = _module.allocOwnedString(priority);
+    const __boltffi_priority_allocation = _module.allocWireString(priority);
     const __boltffi_priority_lent = _module.lendSpan(__boltffi_priority_allocation.ptr, __boltffi_priority_allocation.len);
     const __boltffi_dueDate_writer = _module.allocWriter(wireOptionalSize(dueDate, (__boltffiValue0) => wireStringSize(__boltffiValue0)));
     __boltffi_dueDate_writer.writeOptional(dueDate, (__boltffiValue0) => {
         __boltffi_dueDate_writer.writeString(__boltffiValue0);
     });
     const __boltffi_dueDate_lent = _module.lendSpan(__boltffi_dueDate_writer.ptr, __boltffi_dueDate_writer.len);
-    const __boltffi_todayYmd_allocation = _module.allocOwnedString(todayYmd);
+    const __boltffi_todayYmd_allocation = _module.allocWireString(todayYmd);
     const __boltffi_todayYmd_lent = _module.lendSpan(__boltffi_todayYmd_allocation.ptr, __boltffi_todayYmd_allocation.len);
     try {
         const __boltffiReturn = _module.reserveReturn(36);
@@ -1117,9 +1117,11 @@ export function evaluateTodoUrgency(priority, dueDate, todayYmd, completed) {
     }
     finally {
         _module.releaseLent(__boltffi_priority_lent);
+        _module.freeAlloc(__boltffi_priority_allocation);
         _module.releaseLent(__boltffi_dueDate_lent);
         _module.freeWriter(__boltffi_dueDate_writer);
         _module.releaseLent(__boltffi_todayYmd_lent);
+        _module.freeAlloc(__boltffi_todayYmd_allocation);
     }
 }
 export function formatPath(endpoint, args) {
@@ -1167,6 +1169,29 @@ export function routeWith(endpoint, style) {
         _module.releaseReturn(__boltffiReturn);
     }
 }
+export function validateCreateTodoBodyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(CreateTodoBodyCodec.size(value));
+    CreateTodoBodyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract30validate_create_todo_body_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CreateTodoBodyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
 export function validateCreateUserBodyClientHost(value) {
     const __boltffi_value_writer = _module.allocWriter(CreateUserBodyCodec.size(value));
     CreateUserBodyCodec.encode(__boltffi_value_writer, value);
@@ -1190,17 +1215,63 @@ export function validateCreateUserBodyClientHost(value) {
         _module.freeWriter(__boltffi_value_writer);
     }
 }
+export function validateCreateUserBodyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(CreateUserBodyCodec.size(value));
+    CreateUserBodyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract30validate_create_user_body_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => CreateUserBodyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateErrorViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(ErrorViewCodec.size(value));
+    ErrorViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract24validate_error_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => ErrorViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
 export function validateTodoDraft(title, priority, dueDate, notes) {
-    const __boltffi_title_allocation = _module.allocOwnedString(title);
+    const __boltffi_title_allocation = _module.allocWireString(title);
     const __boltffi_title_lent = _module.lendSpan(__boltffi_title_allocation.ptr, __boltffi_title_allocation.len);
-    const __boltffi_priority_allocation = _module.allocOwnedString(priority);
+    const __boltffi_priority_allocation = _module.allocWireString(priority);
     const __boltffi_priority_lent = _module.lendSpan(__boltffi_priority_allocation.ptr, __boltffi_priority_allocation.len);
     const __boltffi_dueDate_writer = _module.allocWriter(wireOptionalSize(dueDate, (__boltffiValue0) => wireStringSize(__boltffiValue0)));
     __boltffi_dueDate_writer.writeOptional(dueDate, (__boltffiValue0) => {
         __boltffi_dueDate_writer.writeString(__boltffiValue0);
     });
     const __boltffi_dueDate_lent = _module.lendSpan(__boltffi_dueDate_writer.ptr, __boltffi_dueDate_writer.len);
-    const __boltffi_notes_allocation = _module.allocOwnedString(notes);
+    const __boltffi_notes_allocation = _module.allocWireString(notes);
     const __boltffi_notes_lent = _module.lendSpan(__boltffi_notes_allocation.ptr, __boltffi_notes_allocation.len);
     try {
         const __boltffiReturn = _module.reserveReturn(36);
@@ -1218,10 +1289,151 @@ export function validateTodoDraft(title, priority, dueDate, notes) {
     }
     finally {
         _module.releaseLent(__boltffi_title_lent);
+        _module.freeAlloc(__boltffi_title_allocation);
         _module.releaseLent(__boltffi_priority_lent);
+        _module.freeAlloc(__boltffi_priority_allocation);
         _module.releaseLent(__boltffi_dueDate_lent);
         _module.freeWriter(__boltffi_dueDate_writer);
         _module.releaseLent(__boltffi_notes_lent);
+        _module.freeAlloc(__boltffi_notes_allocation);
+    }
+}
+export function validateTodoListViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(TodoListViewCodec.size(value));
+    TodoListViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract28validate_todo_list_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => TodoListViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateTodoUrgencyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(TodoUrgencyCodec.size(value));
+    TodoUrgencyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract26validate_todo_urgency_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => TodoUrgencyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateTodoViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(TodoViewCodec.size(value));
+    TodoViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract23validate_todo_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => TodoViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateUpdateTodoBodyHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(UpdateTodoBodyCodec.size(value));
+    UpdateTodoBodyCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract30validate_update_todo_body_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => UpdateTodoBodyCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateUserListViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(UserListViewCodec.size(value));
+    UserListViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract28validate_user_list_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => UserListViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
+    }
+}
+export function validateUserViewHost(value) {
+    const __boltffi_value_writer = _module.allocWriter(UserViewCodec.size(value));
+    UserViewCodec.encode(__boltffi_value_writer, value);
+    const __boltffi_value_lent = _module.lendSpan(__boltffi_value_writer.ptr, __boltffi_value_writer.len);
+    try {
+        const __boltffiReturn = _module.reserveReturn(36);
+        try {
+            _exports.boltffi_function_14todos_contract23validate_user_view_host(__boltffiReturn, __boltffi_value_lent);
+            if (_module.failed(__boltffiReturn)) {
+                const __boltffiErrorReader = _module.takeBuffer((__boltffiReturn + 20));
+                throw new PactumBindErrorException(PactumBindErrorCodec.decode(__boltffiErrorReader));
+            }
+            return _module.readBuffer((__boltffiReturn + 4), (__boltffiReader) => UserViewCodec.decode(__boltffiReader));
+        }
+        finally {
+            _module.releaseReturn(__boltffiReturn);
+        }
+    }
+    finally {
+        _module.releaseLent(__boltffi_value_lent);
+        _module.freeWriter(__boltffi_value_writer);
     }
 }
 const _wasmBytes = readFileSync(_wasmPath);

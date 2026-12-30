@@ -147,6 +147,11 @@ export declare function encodeOkViewHost(value: OkView, format: HostFormat): Uin
 export declare function formatPath(endpoint: Endpoint, args: Array<string>): string;
 export declare function routeOf(endpoint: Endpoint): PactumRoute;
 export declare function routeWith(endpoint: Endpoint, style: PactumPathStyle): PactumRoute;
+export declare function validateBookmarkListViewHost(value: BookmarkListView): BookmarkListView;
+export declare function validateBookmarkViewHost(value: BookmarkView): BookmarkView;
+export declare function validateCreateBookmarkBodyHost(value: CreateBookmarkBody): CreateBookmarkBody;
+export declare function validateErrorViewHost(value: ErrorView): ErrorView;
+export declare function validateOkViewHost(value: OkView): OkView;
 export declare const initialized: Promise<void>;
 export default function init(): Promise<void>;
 export declare function __boltffiCancelById(callId: number): void;

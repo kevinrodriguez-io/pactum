@@ -14,7 +14,7 @@ export async function addUser(body: CreateUserBody): Promise<void> {
   const response = await fetch(`${api}${path}`, {
     method,
     headers: { "content-type": "application/json" },
-    body: payload.slice(),
+    body: payload as Uint8Array<ArrayBuffer>,
   });
   if (!response.ok) throw new Error(await response.text());
 }

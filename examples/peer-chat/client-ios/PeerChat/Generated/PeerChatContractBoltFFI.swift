@@ -1168,6 +1168,24 @@ public func peerCommandCatalogHost() -> [PactumCommandSpec] {
     return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in boltffiReader.readArray { boltffiReader in PactumCommandSpec.decode(from: &boltffiReader) } }
 }
 
+public func validateChatMessageHost(value: ChatMessage) throws -> ChatMessage {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract26validate_chat_message_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in ChatMessage.decode(from: &boltffiReader) }
+    }
+}
+
 public func validateDirectMessage(fromPeer: String, toPeer: String, body: String) throws -> String {
     let boltffiFromPeerBytes = boltffiEncode { boltffiFromPeerWriter in boltffiFromPeerWriter.writeString(fromPeer) }
     return try boltffiFromPeerBytes.withUnsafeBufferPointer { boltffiFromPeerBuffer in
@@ -1189,6 +1207,140 @@ public func validateDirectMessage(fromPeer: String, toPeer: String, body: String
                 return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in boltffiReader.readString() }
             }
         }
+    }
+}
+
+public func validateHistoryViewHost(value: HistoryView) throws -> HistoryView {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract26validate_history_view_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in HistoryView.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateMessageAckHost(value: MessageAck) throws -> MessageAck {
+    let boltffiFallible = boltffi_function_18peer_chat_contract25validate_message_ack_host(value.cValue)
+    if boltffiFallible.outcome != 0 {
+        let boltffiError = boltffiFallible.error
+        defer { boltffi_free_buf(boltffiError) }
+        guard boltffiFallible.outcome == 1 else {
+            throw FfiError(message: "BoltFFI rejected the call arguments")
+        }
+        throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+    }
+    return MessageAck(fromC: boltffiFallible.success)
+}
+
+public func validateOkViewHost(value: OkView) throws -> OkView {
+    let boltffiFallible = boltffi_function_18peer_chat_contract21validate_ok_view_host(value.cValue)
+    if boltffiFallible.outcome != 0 {
+        let boltffiError = boltffiFallible.error
+        defer { boltffi_free_buf(boltffiError) }
+        guard boltffiFallible.outcome == 1 else {
+            throw FfiError(message: "BoltFFI rejected the call arguments")
+        }
+        throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+    }
+    return OkView(fromC: boltffiFallible.success)
+}
+
+public func validatePeerCommandHost(value: PeerCommand) throws -> PeerCommand {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract26validate_peer_command_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in PeerCommand.decode(from: &boltffiReader) }
+    }
+}
+
+public func validatePeerEventHost(value: PeerEvent) throws -> PeerEvent {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract24validate_peer_event_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in PeerEvent.decode(from: &boltffiReader) }
+    }
+}
+
+public func validatePeerReplyHost(value: PeerReply) throws -> PeerReply {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract24validate_peer_reply_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in PeerReply.decode(from: &boltffiReader) }
+    }
+}
+
+public func validatePeerServerFrameHost(value: PeerServerFrame) throws -> PeerServerFrame {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract31validate_peer_server_frame_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in PeerServerFrame.decode(from: &boltffiReader) }
+    }
+}
+
+public func validateSessionReadyHost(value: SessionReady) throws -> SessionReady {
+    let boltffiValueBytes = boltffiEncode { boltffiValueWriter in value.encode(to: &boltffiValueWriter) }
+    return try boltffiValueBytes.withUnsafeBufferPointer { boltffiValueBuffer in
+        let boltffiFallible = boltffi_function_18peer_chat_contract27validate_session_ready_host(FfiSpan(ptr: boltffiValueBuffer.baseAddress, len: UInt(boltffiValueBuffer.count)))
+        if boltffiFallible.outcome != 0 {
+            let boltffiError = boltffiFallible.error
+            defer { boltffi_free_buf(boltffiError) }
+            guard boltffiFallible.outcome == 1 else {
+                throw FfiError(message: "BoltFFI rejected the call arguments")
+            }
+            throw boltffiDecodeOwnedBuf(boltffiError.ptr, Int(boltffiError.len)) { boltffiErrorReader in PactumBindError.decode(from: &boltffiErrorReader) }
+        }
+        let boltffiResult = boltffiFallible.success
+        defer { boltffi_free_buf(boltffiResult) }
+        return boltffiDecodeOwnedBuf(boltffiResult.ptr, Int(boltffiResult.len)) { boltffiReader in SessionReady.decode(from: &boltffiReader) }
     }
 }
 

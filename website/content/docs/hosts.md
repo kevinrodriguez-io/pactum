@@ -130,11 +130,17 @@ import * as contract from "../generated/peer_chat_contract_node.js";
 
 await contract.initialized;
 const FORMAT = contract.HostFormat.Json;
+const utf8Decoder = new TextDecoder();
 
 const catalog = contract.peerCommandCatalogHost();
 const command = contract.decodePeerCommandHost(payload, FORMAT);
 const outBytes = contract.encodePeerServerFrameHost(frame, FORMAT);
+// Reuse a module-level TextDecoder (avoid copying via Buffer.from(outBytes)),
+// or send `outBytes` directly when using HostFormat.Binary.
+socket.send(utf8Decoder.decode(outBytes));
 ```
+
+> **Node.js zero-copy tip:** Incoming `http.IncomingMessage` / `ws` `Buffer` chunks already extend `Uint8Array` — pass them directly to `decode*Host` without wrapping in `new Uint8Array(buf)`. For binary WebSocket or internal RPC protocols, `HostFormat.Binary` skips UTF-8 encoding/decoding completely.
 
 ## WebSocket Host Loop (Rust)
 

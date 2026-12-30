@@ -213,7 +213,16 @@ export declare function encodePeerServerFrameHost(value: PeerServerFrame, format
 export declare function encodeSessionReadyHost(value: SessionReady, format: HostFormat): Uint8Array;
 export declare function extractMentions(body: string): Array<string>;
 export declare function peerCommandCatalogHost(): Array<PactumCommandSpec>;
+export declare function validateChatMessageHost(value: ChatMessage): ChatMessage;
 export declare function validateDirectMessage(fromPeer: string, toPeer: string, body: string): string;
+export declare function validateHistoryViewHost(value: HistoryView): HistoryView;
+export declare function validateMessageAckHost(value: MessageAck): MessageAck;
+export declare function validateOkViewHost(value: OkView): OkView;
+export declare function validatePeerCommandHost(value: PeerCommand): PeerCommand;
+export declare function validatePeerEventHost(value: PeerEvent): PeerEvent;
+export declare function validatePeerReplyHost(value: PeerReply): PeerReply;
+export declare function validatePeerServerFrameHost(value: PeerServerFrame): PeerServerFrame;
+export declare function validateSessionReadyHost(value: SessionReady): SessionReady;
 export declare const initialized: Promise<void>;
 export default function init(): Promise<void>;
 export declare function __boltffiCancelById(callId: number): void;

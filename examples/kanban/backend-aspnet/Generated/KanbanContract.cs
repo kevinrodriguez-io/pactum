@@ -1373,6 +1373,150 @@ namespace Pactum.KanbanContract
             }
         }
 
+        public static global::Pactum.KanbanContract.BoardCommand ValidateBoardCommandHost(global::Pactum.KanbanContract.BoardCommand value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateBoardCommandHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.BoardCommand.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.BoardEvent ValidateBoardEventHost(global::Pactum.KanbanContract.BoardEvent value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateBoardEventHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.BoardEvent.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.BoardReply ValidateBoardReplyHost(global::Pactum.KanbanContract.BoardReply value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateBoardReplyHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.BoardReply.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.BoardServerFrame ValidateBoardServerFrameHost(global::Pactum.KanbanContract.BoardServerFrame value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateBoardServerFrameHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.BoardServerFrame.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
         public static global::Pactum.KanbanContract.CreateCardBody ValidateCardDraft(string title, string column, string? assignee, uint doingCount)
         {
             WireWriter titleWriter = new WireWriter();
@@ -1420,6 +1564,42 @@ namespace Pactum.KanbanContract
             {
                 WireReader resultReader = new WireReader(boltffiResultBuffer);
                 return global::Pactum.KanbanContract.CreateCardBody.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.CardListView ValidateCardListViewHost(global::Pactum.KanbanContract.CardListView value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateCardListViewHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.CardListView.Decode(resultReader);
             }
             finally
             {
@@ -1479,6 +1659,136 @@ namespace Pactum.KanbanContract
             {
                 NativeMethods.FreeBuf(boltffiResultBuffer);
             }
+        }
+
+        public static global::Pactum.KanbanContract.CardView ValidateCardViewHost(global::Pactum.KanbanContract.CardView value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateCardViewHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.CardView.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.CreateCardBody ValidateCreateCardBodyHost(global::Pactum.KanbanContract.CreateCardBody value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateCreateCardBodyHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.CreateCardBody.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.ErrorView ValidateErrorViewHost(global::Pactum.KanbanContract.ErrorView value)
+        {
+            WireWriter valueWriter = new WireWriter();
+            {
+                value.Encode(valueWriter);
+            }
+            byte[] valueBytes = valueWriter.ToArray();
+            var boltffiFallible = NativeMethods.NativeValidateErrorViewHost(valueBytes);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            FfiBuf boltffiResultBuffer = boltffiFallible.success;
+            try
+            {
+                WireReader resultReader = new WireReader(boltffiResultBuffer);
+                return global::Pactum.KanbanContract.ErrorView.Decode(resultReader);
+            }
+            finally
+            {
+                NativeMethods.FreeBuf(boltffiResultBuffer);
+            }
+        }
+
+        public static global::Pactum.KanbanContract.OkView ValidateOkViewHost(global::Pactum.KanbanContract.OkView value)
+        {
+            var boltffiFallible = NativeMethods.NativeValidateOkViewHost(value);
+            if (boltffiFallible.outcome != 0)
+            {
+                try
+                {
+                    if (boltffiFallible.outcome != 1)
+                    {
+                        throw new global::System.InvalidOperationException("BoltFFI rejected the call arguments");
+                    }
+                    WireReader boltffiErrorReader = new WireReader(boltffiFallible.error);
+                    throw new global::Pactum.KanbanContract.PactumBindErrorException(global::Pactum.KanbanContract.PactumBindError.Decode(boltffiErrorReader));
+                }
+                finally
+                {
+                    NativeMethods.FreeBuf(boltffiFallible.error);
+                }
+            }
+            return boltffiFallible.success;
         }
 
         public static uint WipRemaining(uint doingCount)
@@ -1741,6 +2051,50 @@ namespace Pactum.KanbanContract
         [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract10route_with")]
         internal static extern FfiBuf NativeRouteWith(global::Pactum.KanbanContract.Endpoint endpoint, global::Pactum.KanbanContract.PactumPathStyle style);
 
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract27validate_board_command_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateBoardCommandHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateBoardCommandHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateBoardCommandHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract25validate_board_event_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateBoardEventHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateBoardEventHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateBoardEventHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract25validate_board_reply_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateBoardReplyHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateBoardReplyHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateBoardReplyHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract32validate_board_server_frame_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateBoardServerFrameHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateBoardServerFrameHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateBoardServerFrameHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
         [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract19validate_card_draft")]
         internal static extern FfiFallible<FfiBuf> NativeValidateCardDraft(FfiSpan titleSpan, FfiSpan columnSpan, FfiSpan assigneeSpan, uint doingCount);
 
@@ -1751,6 +2105,17 @@ namespace Pactum.KanbanContract
             fixed (byte* pointer2 = buffer2)
             {
                 return NativeValidateCardDraft(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length }, new FfiSpan { ptr = (nint)pointer1, len = (nuint)buffer1.Length }, new FfiSpan { ptr = (nint)pointer2, len = (nuint)buffer2.Length }, argument3);
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract28validate_card_list_view_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateCardListViewHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateCardListViewHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateCardListViewHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
             }
         }
 
@@ -1766,6 +2131,42 @@ namespace Pactum.KanbanContract
                 return NativeValidateCardMove(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length }, new FfiSpan { ptr = (nint)pointer1, len = (nuint)buffer1.Length }, new FfiSpan { ptr = (nint)pointer2, len = (nuint)buffer2.Length }, argument3);
             }
         }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract23validate_card_view_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateCardViewHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateCardViewHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateCardViewHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract30validate_create_card_body_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateCreateCardBodyHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateCreateCardBodyHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateCreateCardBodyHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract24validate_error_view_host")]
+        internal static extern FfiFallible<FfiBuf> NativeValidateErrorViewHost(FfiSpan valueSpan);
+
+        internal static unsafe FfiFallible<FfiBuf> NativeValidateErrorViewHost(byte[] buffer0)
+        {
+            fixed (byte* pointer0 = buffer0)
+            {
+                return NativeValidateErrorViewHost(new FfiSpan { ptr = (nint)pointer0, len = (nuint)buffer0.Length });
+            }
+        }
+
+        [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract21validate_ok_view_host")]
+        internal static extern FfiFallible<OkView> NativeValidateOkViewHost(global::Pactum.KanbanContract.OkView value);
 
         [DllImport(LibName, EntryPoint = "boltffi_function_15kanban_contract13wip_remaining")]
         internal static extern uint NativeWipRemaining(uint doingCount);

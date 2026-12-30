@@ -322,6 +322,8 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
     let vis = &item.vis;
     let name = &item.ident;
     let snake = name.unraw().to_string().to_snake_case();
+    let validate_fn = format_ident!("validate_{snake}");
+    let validate_with_fn = format_ident!("validate_{snake}_with");
     let decode_fn = format_ident!("decode_{snake}");
     let encode_fn = format_ident!("encode_{snake}");
     let decode_with_fn = format_ident!("decode_{snake}_with");
@@ -330,7 +332,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
     let host = if is_unit {
         TokenStream::new()
     } else {
-        host_fns(&cfg, name, &decode_fn, &encode_fn)
+        host_fns(&cfg, name, &validate_fn, &decode_fn, &encode_fn)
     };
     let extra = scoped_and_async_model_fns(vis, name, opts);
     let item_tokens = match &item.fields {
@@ -367,6 +369,19 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
     };
     Ok(quote! {
         #item_tokens
+
+        #cfg
+        #vis fn #validate_fn(value: #name) -> ::core::result::Result<#name, ::pactum::Error> {
+            ::pactum::validate_model(value)
+        }
+
+        #cfg
+        #vis fn #validate_with_fn(
+            value: #name,
+            ctx: &::pactum::ValidationContext,
+        ) -> ::core::result::Result<#name, ::pactum::Error> {
+            ::pactum::validate_model_with(value, ctx)
+        }
 
         #cfg
         #vis fn #decode_fn(
@@ -419,6 +434,8 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
     let vis = &item.vis;
     let name = &item.ident;
     let snake = name.unraw().to_string().to_snake_case();
+    let validate_fn = format_ident!("validate_{snake}");
+    let validate_with_fn = format_ident!("validate_{snake}_with");
     let decode_fn = format_ident!("decode_{snake}");
     let encode_fn = format_ident!("encode_{snake}");
     let decode_with_fn = format_ident!("decode_{snake}_with");
@@ -531,7 +548,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
     }
 
     let cfg = cfg_for_feature(opts.feature.as_deref());
-    let host = host_fns(&cfg, name, &decode_fn, &encode_fn);
+    let host = host_fns(&cfg, name, &validate_fn, &decode_fn, &encode_fn);
 
     let catalog = if commands.is_empty() {
         quote! {}
@@ -613,6 +630,19 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
         #item
 
         #cfg
+        #vis fn #validate_fn(value: #name) -> ::core::result::Result<#name, ::pactum::Error> {
+            ::pactum::validate_model(value)
+        }
+
+        #cfg
+        #vis fn #validate_with_fn(
+            value: #name,
+            ctx: &::pactum::ValidationContext,
+        ) -> ::core::result::Result<#name, ::pactum::Error> {
+            ::pactum::validate_model_with(value, ctx)
+        }
+
+        #cfg
         #vis fn #decode_fn(
             bytes: &[u8],
             format: ::pactum::Format,
@@ -653,10 +683,27 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
     })
 }
 
-fn host_fns(cfg: &TokenStream, name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
+fn host_fns(
+    cfg: &TokenStream,
+    name: &Ident,
+    validate_fn: &Ident,
+    decode_fn: &Ident,
+    encode_fn: &Ident,
+) -> TokenStream {
+    let validate_host = format_ident!("{validate_fn}_host");
     let decode_host = format_ident!("{decode_fn}_host");
     let encode_host = format_ident!("{encode_fn}_host");
     quote! {
+        #cfg
+        #[allow(unexpected_cfgs)]
+        #[cfg(feature = "boltffi")]
+        #[::boltffi::export]
+        pub fn #validate_host(
+            value: #name,
+        ) -> ::core::result::Result<#name, crate::PactumBindError> {
+            ::core::result::Result::Ok(#validate_fn(value)?)
+        }
+
         #cfg
         #[allow(unexpected_cfgs)]
         #[cfg(feature = "boltffi")]
@@ -727,6 +774,18 @@ mod tests {
             })
             .collect();
         assert!(
+            fns.iter().any(|f| f.sig.ident == "validate_admin_body"),
+            "missing validate_admin_body"
+        );
+        assert!(
+            fns.iter().any(|f| f.sig.ident == "validate_admin_body_with"),
+            "missing validate_admin_body_with"
+        );
+        assert!(
+            fns.iter().any(|f| f.sig.ident == "validate_admin_body_host"),
+            "missing validate_admin_body_host"
+        );
+        assert!(
             fns.iter().any(|f| f.sig.ident == "encode_admin_body_host"),
             "missing encode_admin_body_host"
         );
@@ -782,6 +841,9 @@ mod tests {
                 _ => None,
             })
             .collect();
+        assert!(fns.iter().any(|f| f.sig.ident == "validate_admin_cmd"));
+        assert!(fns.iter().any(|f| f.sig.ident == "validate_admin_cmd_with"));
+        assert!(fns.iter().any(|f| f.sig.ident == "validate_admin_cmd_host"));
         assert!(fns.iter().any(|f| f.sig.ident == "encode_admin_cmd_host"));
         assert!(fns.iter().any(|f| f.sig.ident == "admin_cmd_catalog"));
         assert!(fns.iter().any(|f| f.sig.ident == "admin_cmd_catalog_host"));

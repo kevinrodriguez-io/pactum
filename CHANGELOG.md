@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
   - Replaced `examples/bookmarks/backend-go` with a zero-dependency Node.js HTTP + SQLite server (`examples/bookmarks/backend-node/server.mjs`) reusing the generated BoltFFI WASM package from `examples/bookmarks/frontend-react`.
 
 ### Added
+- **Direct in-memory `validate_<model>` / `validate_<model>_host` & zero-alloc borrowed FFI params:** Every `#[pactum::export]` struct and enum now emits `validate_<snake>`, `validate_<snake>_with`, and `validate_<snake>_host` for direct in-memory normalization and validation with zero JSON/MessagePack serialization. Synchronous `#[pactum::export] pub fn` wrappers now preserve borrowed `&str`, `&[u8]`, and primitive `&[T]` parameters directly for BoltFFI zero-alloc borrowing (while keeping owned `String`/`Vec<T>` lowering on `async fn`), accompanied by new **BoltFFI Performance Best Practices** guidance in the docs and `pactum` Agent Skill.
 - **Human & Agent BoltFFI migration guides:** Added [docs/migrating-to-boltffi.md](docs/migrating-to-boltffi.md), the dedicated `.agents/skills/pactum-migrate-boltffi/` Agent Skill (`cargo pactum skill --migration` / `cargo pactum skill --all`), and `references/migrating-to-boltffi.md` in the `pactum` skill.
 - **Host `@boltffi/runtime` verification in `cargo pactum doctor`:** Discovers host `package.json` files from `out`-only WASM targets (skipping generated `out/package.json`) across all WASM aliases (`wasm`, `ts`, `typescript`, `node`, `nodejs`).
 

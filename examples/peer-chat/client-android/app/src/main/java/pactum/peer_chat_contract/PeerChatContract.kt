@@ -848,7 +848,16 @@ private object Native {
     @JvmStatic external fun boltffi_function_18peer_chat_contract25encode_session_ready_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int, format: Int): ByteArray?
     @JvmStatic external fun boltffi_function_18peer_chat_contract16extract_mentions(body: java.nio.ByteBuffer, __boltffi_body_len: Int): ByteArray?
     @JvmStatic external fun boltffi_function_18peer_chat_contract25peer_command_catalog_host(): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract26validate_chat_message_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
     @JvmStatic external fun boltffi_function_18peer_chat_contract23validate_direct_message(from_peer: java.nio.ByteBuffer, __boltffi_from_peer_len: Int, to_peer: java.nio.ByteBuffer, __boltffi_to_peer_len: Int, body: java.nio.ByteBuffer, __boltffi_body_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract26validate_history_view_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract25validate_message_ack_host(value: java.nio.ByteBuffer): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract21validate_ok_view_host(value: java.nio.ByteBuffer): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract26validate_peer_command_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract24validate_peer_event_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract24validate_peer_reply_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract31validate_peer_server_frame_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_18peer_chat_contract27validate_session_ready_host(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
 }
 
 
@@ -2339,6 +2348,19 @@ fun peerCommandCatalogHost(): List<PactumCommandSpec> {
     return __boltffi_reader.readSequence({ __boltffi_reader -> PactumCommandSpec.fromReader(__boltffi_reader) })
 }
 
+fun validateChatMessageHost(value: ChatMessage): ChatMessage {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract26validate_chat_message_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return ChatMessage.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
 fun validateDirectMessage(fromPeer: String, toPeer: String, body: String): String {
     val __boltffi_fromPeer_wire = WireWriterPool.acquire(4 + Utf8Codec.maxBytes(fromPeer))
     try {
@@ -2363,5 +2385,93 @@ fun validateDirectMessage(fromPeer: String, toPeer: String, body: String): Strin
         }
     } finally {
         __boltffi_fromPeer_wire.close()
+    }
+}
+
+fun validateHistoryViewHost(value: HistoryView): HistoryView {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract26validate_history_view_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return HistoryView.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateMessageAckHost(value: MessageAck): MessageAck {
+    val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract25validate_message_ack_host(value.toDirectBuffer()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+    return MessageAck.fromByteArray(__boltffi_result)
+}
+
+fun validateOkViewHost(value: OkView): OkView {
+    val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract21validate_ok_view_host(value.toDirectBuffer()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+    return OkView.fromByteArray(__boltffi_result)
+}
+
+fun validatePeerCommandHost(value: PeerCommand): PeerCommand {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract26validate_peer_command_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return PeerCommand.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validatePeerEventHost(value: PeerEvent): PeerEvent {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract24validate_peer_event_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return PeerEvent.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validatePeerReplyHost(value: PeerReply): PeerReply {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract24validate_peer_reply_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return PeerReply.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validatePeerServerFrameHost(value: PeerServerFrame): PeerServerFrame {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract31validate_peer_server_frame_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return PeerServerFrame.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
+    }
+}
+
+fun validateSessionReadyHost(value: SessionReady): SessionReady {
+    val __boltffi_value_wire = WireWriterPool.acquire(value.wireSize())
+    try {
+        val __boltffi_value_writer = __boltffi_value_wire.writer
+        value.writeTo(__boltffi_value_writer)
+        val __boltffi_result = try { Native.boltffi_function_18peer_chat_contract27validate_session_ready_host(__boltffi_value_wire.directBuffer(), __boltffi_value_wire.size()) } catch (__boltffi_error: BoltFfiErrorBufferException) { run { val __boltffi_error_reader = WireReader(__boltffi_error.bytes); throw PactumBindError.fromReader(__boltffi_error_reader) } } ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return SessionReady.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_value_wire.close()
     }
 }
