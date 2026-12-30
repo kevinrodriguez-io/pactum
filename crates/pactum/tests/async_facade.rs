@@ -81,6 +81,33 @@ pub async fn check_with_arc(dir: Arc<dyn UserDirectory>, email: String) -> Resul
     dir.is_email_available(&email).await
 }
 
+#[pactum::export]
+pub async fn check_with_multiple_resolvers(
+    email: String,
+    coupon: String,
+    dir: &dyn UserDirectory,
+    billing: &dyn BillingCheck,
+) -> Result<(), Error> {
+    if !dir.is_email_available(&email).await? {
+        return Err(Error::field_invalid("email", "EMAIL_TAKEN", "email taken"));
+    }
+    if !billing.coupon_valid(&coupon).await? {
+        return Err(Error::field_invalid("coupon", "INVALID_COUPON", "coupon expired"));
+    }
+    Ok(())
+}
+
+#[pactum::export]
+#[derive(Debug, Clone, Serialize, Deserialize, Model)]
+#[pactum(scope(server, resolver = UserDirectory + BillingCheck))]
+pub struct MultiBoundCheckout {
+    #[norm(trim, lowercase)]
+    #[check(email, resolve(server::is_email_available, code = "EMAIL_TAKEN", reason = "email taken"))]
+    pub email: String,
+    #[check(resolve(server::coupon_valid, code = "INVALID_COUPON", reason = "coupon expired"))]
+    pub coupon: String,
+}
+
 #[pactum::export(feature = "nonexistent-feature-flag")]
 pub async fn stripped_fn() -> Result<(), Error> {
     Ok(())
@@ -484,4 +511,84 @@ fn schema_metadata_and_json_schema_preserve_scope_without_leaking_into_shared_ke
     assert!(rules
         .iter()
         .any(|r| r["kind"] == "async_check" && r["scope"] == "server"));
+}
+
+struct CombinedAppState {
+    dir: MockDirectory,
+    billing: MockBilling,
+}
+
+#[async_trait]
+impl UserDirectory for CombinedAppState {
+    fn normalize_domain(&self, domain: &str) -> String {
+        self.dir.normalize_domain(domain)
+    }
+
+    async fn is_email_available(&self, email: &str) -> Result<bool, Error> {
+        self.dir.is_email_available(email).await
+    }
+
+    async fn is_org_allowed(&self, org_ids: &[String]) -> Result<bool, Error> {
+        self.dir.is_org_allowed(org_ids).await
+    }
+}
+
+#[async_trait]
+impl BillingCheck for CombinedAppState {
+    async fn coupon_valid(&self, code: &str) -> Result<bool, Error> {
+        self.billing.coupon_valid(code).await
+    }
+}
+
+#[test]
+fn multi_bound_resolver_and_multi_resolver_async_fn_work() {
+    let state = CombinedAppState {
+        dir: MockDirectory {
+            taken_emails: vec!["taken@example.com".into()],
+            ..Default::default()
+        },
+        billing: MockBilling,
+    };
+
+    let ok = block_on(validate_model_async_in::<Server, _, _>(
+        MultiBoundCheckout {
+            email: "  Alice@Example.COM ".into(),
+            coupon: "SAVE20".into(),
+        },
+        &state,
+    ))
+    .unwrap();
+    assert_eq!(ok.email, "alice@example.com");
+
+    let err = block_on(validate_model_async_in::<Server, _, _>(
+        MultiBoundCheckout {
+            email: "taken@example.com".into(),
+            coupon: "EXPIRED".into(),
+        },
+        &state,
+    ))
+    .unwrap_err();
+    let codes: Vec<_> = err
+        .issues()
+        .iter()
+        .map(|i| (i.field.as_str(), i.code.as_str()))
+        .collect();
+    assert!(codes.contains(&("email", "EMAIL_TAKEN")), "got {codes:?}");
+    assert!(codes.contains(&("coupon", "INVALID_COUPON")), "got {codes:?}");
+
+    block_on(check_with_multiple_resolvers(
+        "alice@example.com".into(),
+        "SAVE20".into(),
+        &state.dir,
+        &state.billing,
+    ))
+    .unwrap();
+    let fn_err = block_on(check_with_multiple_resolvers(
+        "alice@example.com".into(),
+        "EXPIRED".into(),
+        &state.dir,
+        &state.billing,
+    ))
+    .unwrap_err();
+    assert_eq!(fn_err.code(), "INVALID_COUPON");
 }
