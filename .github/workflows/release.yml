@@ -69,6 +69,7 @@ jobs:
 
       - name: Run workspace tests, TS client verification, check, and packaging dry-run
         run: |
+          cargo fetch --locked
           cargo test --workspace
           cargo run -p cargo-pactum -- check
           bash scripts/verify-ts-client.sh
