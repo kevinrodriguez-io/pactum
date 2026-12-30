@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use heck::{ToKebabCase, ToSnakeCase};
 
-use crate::bindgen::EXPECTED_BOLTFFI_VERSION;
+use crate::bindgen::{canonical_bindgen_lang, EXPECTED_BOLTFFI_VERSION};
 use crate::skill::install_skill;
 
 const PACTUM_VERSION_REQ: &str = concat!(
@@ -100,21 +100,9 @@ pub(crate) struct InitOptions {
     pub claude: bool,
 }
 
-fn canonical_target_lang(raw: &str) -> Option<&'static str> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "python" | "py" => Some("python"),
-        "swift" | "ios" | "apple" => Some("swift"),
-        "kotlin" | "kt" | "android" => Some("kotlin"),
-        "java" | "jvm" => Some("java"),
-        "cs" | "csharp" | "dotnet" => Some("cs"),
-        "wasm" | "ts" | "typescript" | "node" => Some("wasm"),
-        _ => None,
-    }
-}
-
 pub(crate) fn validate_targets(targets: &[String]) -> Result<(), String> {
     for raw in targets {
-        if canonical_target_lang(raw).is_none() {
+        if canonical_bindgen_lang(raw).is_none() {
             return Err(format!(
                 "unknown --targets value `{raw}` (expected one of: python, swift, kotlin, java, cs, wasm/ts/node)"
             ));
@@ -147,7 +135,7 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
     let has_wasm = opts
         .targets
         .iter()
-        .any(|t| canonical_target_lang(t) == Some("wasm"));
+        .any(|t| canonical_bindgen_lang(t) == Some("wasm"));
 
     let (contract_rel, logic_rel) = match layout {
         RepoLayout::Empty => ("contract".to_string(), "logic".to_string()),
@@ -277,7 +265,7 @@ fn render_pactum_toml(contract_pkg: &str, targets: &[String]) -> Option<String> 
     let mut blocks: Vec<String> = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
     for raw in targets {
-        let Some(lang) = canonical_target_lang(raw) else {
+        let Some(lang) = canonical_bindgen_lang(raw) else {
             continue;
         };
         if seen.contains(&lang) {

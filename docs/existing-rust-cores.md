@@ -173,7 +173,7 @@ Pin `boltffi = "=0.33.2"` in `Cargo.toml`, install the matching `boltffi` CLI (`
 Do **not** undo these mobile and server host invariants during standardization:
 
 - **IDE project ownership:** Never create or edit `project.pbxproj`, `.xcodeproj`, `.xcworkspace`, `.xcscheme`, or `.idea/`. Keep human-created IDE targets and plain-text `Package.swift` / `*.gradle.kts` / Cargo edits.
-- **Android NDK:** Keep `cargo-ndk` (no JNA dependency needed — BoltFFI uses direct JNI).
+- **Android NDK:** Use `cargo pactum bindgen --lang kotlin --out ... --lib-out .../jniLibs` (or `boltffi pack android`) with `ANDROID_NDK_HOME` set so BoltFFI compiles `jni/jni_glue.c` and links the Rust `staticlib` into `jniLibs/<abi>/lib<crate>.so` (no JNA dependency needed — BoltFFI uses direct JNI).
 - **Apple XCFramework:** Keep `staticlib` in `[lib].crate-type` (use `cargo pactum bindgen --lang swift` or `boltffi pack apple` for XCFramework/SPM packaging).
 - **Host IO & queues:** Keep Room/SwiftData/SQLite/Postgres in the host, keep BullMQ (`maxmemory-policy=noeviction`, idempotent job execution), and keep process-scoped APNs/FCM clients.
 

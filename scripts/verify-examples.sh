@@ -67,6 +67,7 @@ PY
 
 echo "== typecheck node, openapi-client, ts-client, and react WASM frontends =="
 (cd examples/peer-chat/backend-node && ./node_modules/.bin/tsc --noEmit)
+node --check examples/bookmarks/backend-node/server.mjs
 ./examples/todos/frontend-react/node_modules/.bin/tsc -p examples/contacts/client-openapi/tsconfig.json --noEmit
 ./examples/todos/frontend-react/node_modules/.bin/tsc -p examples/contacts/client-ts/tsconfig.json --noEmit
 for app in todos bookmarks group-chat kanban; do
@@ -85,6 +86,32 @@ fi
 
 echo "== peer-chat node (live WS via BoltFFI WASM) =="
 (cd examples/peer-chat/backend-node && npm test)
+
+echo "== bookmarks node (live HTTP via BoltFFI WASM) =="
+rm -f /tmp/pactum-bookmarks.sqlite
+SQLITE_PATH=/tmp/pactum-bookmarks.sqlite PORT=3194 node examples/bookmarks/backend-node/server.mjs >/tmp/pactum-bookmarks.log 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  curl -sf http://127.0.0.1:3194/openapi.json >/dev/null && break
+  sleep 0.2
+done
+curl -sf http://127.0.0.1:3194/openapi.json | grep -q "/api/bookmarks"
+bad_status=$(curl -s -o /tmp/pactum-bookmarks-bad.json -w '%{http_code}' -X POST http://127.0.0.1:3194/api/bookmarks \
+  -H 'content-type: application/json' \
+  --data '{"url":"http://nope","title":"Bad","tags":["a"],"rating":3}')
+if [[ "$bad_status" != "422" ]] || ! grep -q "INVALID_URL" /tmp/pactum-bookmarks-bad.json; then
+  echo "error: expected 422 INVALID_URL from bookmarks node backend, got $bad_status: $(cat /tmp/pactum-bookmarks-bad.json)" >&2
+  exit 1
+fi
+created=$(curl -sf -X POST http://127.0.0.1:3194/api/bookmarks \
+  -H 'content-type: application/json' \
+  --data '{"url":" https://rust-lang.org ","title":" Rust ","tags":[" Rust ","Wasm"],"rating":5}')
+echo "$created" | grep -q '"tags":\["rust","wasm"\]'
+curl -sf http://127.0.0.1:3194/api/bookmarks | grep -q "https://rust-lang.org"
+kill "$pid" || true
+wait "$pid" || true
+echo "bookmarks ok"
 
 echo "== group-chat axum (live HTTP) =="
 cargo build -p group-chat-axum --quiet

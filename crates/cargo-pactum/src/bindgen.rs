@@ -44,7 +44,7 @@ pub(crate) struct BindgenArgs {
     /// Output directory for generated bindings / package
     #[arg(long)]
     pub out: Option<PathBuf>,
-    /// Separate output directory for compiled native library (defaults to `--out`, used by C#)
+    /// Separate output directory for compiled native library (C# cdylib destination; triggers `boltffi pack android` jniLibs build for Kotlin)
     #[arg(long = "lib-out")]
     pub lib_out: Option<PathBuf>,
     /// Config path (`boltffi.toml` for single target, or `pactum.toml` for `--all`)
@@ -94,7 +94,7 @@ impl Drop for TempDirGuard {
     }
 }
 
-fn canonical_bindgen_lang(raw: &str) -> Option<&'static str> {
+pub(crate) fn canonical_bindgen_lang(raw: &str) -> Option<&'static str> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "python" | "py" => Some("python"),
         "kotlin" | "kt" | "android" => Some("kotlin"),
@@ -104,6 +104,100 @@ fn canonical_bindgen_lang(raw: &str) -> Option<&'static str> {
         "wasm" | "ts" | "typescript" | "node" | "nodejs" => Some("wasm"),
         _ => None,
     }
+}
+
+pub(crate) fn target_matches_filter(
+    target: &crate::config::TargetConfig,
+    only: &[String],
+) -> bool {
+    if only.is_empty() {
+        return true;
+    }
+    let canonical_t = canonical_bindgen_lang(&target.lang).unwrap_or(target.lang.as_str());
+    let lang_match = only.iter().any(|f| {
+        f == &target.lang || canonical_bindgen_lang(f).is_some_and(|c| c == canonical_t)
+    });
+    let crate_match = target
+        .crate_name
+        .as_deref()
+        .is_some_and(|c| only.iter().any(|f| f == &c.to_ascii_lowercase()));
+    lang_match || crate_match
+}
+
+fn resolve_executable_path(base: &Path, exe: &str) -> Result<String, String> {
+    if exe.contains('/') || exe.contains('\\') {
+        let p = Path::new(exe);
+        let resolved = if p.is_absolute() {
+            p.to_path_buf()
+        } else if base.is_absolute() {
+            base.join(p)
+        } else {
+            env::current_dir()
+                .map_err(|e| format!("failed to determine current directory: {e}"))?
+                .join(base)
+                .join(p)
+        };
+        Ok(resolved.to_string_lossy().to_string())
+    } else {
+        Ok(exe.to_string())
+    }
+}
+
+fn resolve_boltffi_config(cfg_path: &Path) -> Result<(PathBuf, Option<PathBuf>), String> {
+    let abs_cfg = if cfg_path.is_absolute() {
+        cfg_path.to_path_buf()
+    } else {
+        env::current_dir()
+            .map_err(|e| format!("failed to determine current directory: {e}"))?
+            .join(cfg_path)
+    };
+    if !abs_cfg.is_file() {
+        return Err(format!("config file not found: {}", abs_cfg.display()));
+    }
+    let parent = abs_cfg
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or_else(|| format!("invalid config path {}", abs_cfg.display()))?
+        .to_path_buf();
+    if abs_cfg.file_name().and_then(|n| n.to_str()) == Some("boltffi.toml") {
+        return Ok((parent, None));
+    }
+    let base_cfg = parent.join("boltffi.toml");
+    if base_cfg.is_file() {
+        return Ok((parent, Some(abs_cfg)));
+    }
+    Err(format!(
+        "boltffi only reads `boltffi.toml` (or an overlay file alongside `boltffi.toml`); {} is not named `boltffi.toml` and no sibling {} exists",
+        abs_cfg.display(),
+        base_cfg.display()
+    ))
+}
+
+fn detect_installed_android_architectures() -> Vec<&'static str> {
+    let Ok(out) = Command::new("rustup")
+        .args(["target", "list", "--installed"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    let installed: Vec<&str> = std::str::from_utf8(&out.stdout)
+        .unwrap_or("")
+        .lines()
+        .map(str::trim)
+        .collect();
+    [
+        ("aarch64-linux-android", "arm64"),
+        ("x86_64-linux-android", "x86_64"),
+        ("armv7-linux-androideabi", "armv7"),
+        ("i686-linux-android", "x86"),
+    ]
+    .into_iter()
+    .filter(|(triple, _)| installed.contains(triple))
+    .map(|(_, arch)| arch)
+    .collect()
 }
 
 fn find_ancestor_node_modules_bins(roots: &[&Path]) -> Vec<PathBuf> {
@@ -155,18 +249,8 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
 
         let mut ran = 0usize;
         for t in &cfg.targets {
-            if !only_filter.is_empty() {
-                let canonical_t = canonical_bindgen_lang(&t.lang).unwrap_or(t.lang.as_str());
-                let lang_match = only_filter.iter().any(|f| {
-                    f == &t.lang || canonical_bindgen_lang(f).is_some_and(|c| c == canonical_t)
-                });
-                let crate_match = t
-                    .crate_name
-                    .as_deref()
-                    .is_some_and(|c| only_filter.iter().any(|f| f == &c.to_ascii_lowercase()));
-                if !lang_match && !crate_match {
-                    continue;
-                }
+            if !target_matches_filter(t, &only_filter) {
+                continue;
             }
             let eff_dir = resolve_from_base(base_dir, t.dir.as_deref())
                 .unwrap_or_else(|| base_dir.to_path_buf());
@@ -177,6 +261,11 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
                     extra_features.push(trimmed.to_string());
                 }
             }
+            let python = match (&args.python, &t.python) {
+                (Some(cli_py), _) => Some(resolve_executable_path(Path::new("."), cli_py)?),
+                (None, Some(cfg_py)) => Some(resolve_executable_path(base_dir, cfg_py)?),
+                (None, None) => None,
+            };
             run_single_bindgen(SingleBindgenOpts {
                 lang: t.lang.clone(),
                 pkg: t.crate_name.clone(),
@@ -187,7 +276,7 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
                 extra_features,
                 release: t.release || args.release,
                 copy_lib: !(t.no_copy_lib || args.no_copy_lib),
-                python: args.python.clone().or_else(|| t.python.clone()),
+                python,
             })?;
             ran += 1;
         }
@@ -213,6 +302,11 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
         }
     }
 
+    let python = match args.python.as_deref() {
+        Some(cli_py) => Some(resolve_executable_path(Path::new("."), cli_py)?),
+        None => None,
+    };
+
     run_single_bindgen(SingleBindgenOpts {
         lang: lang_raw.to_ascii_lowercase(),
         pkg: args.pkg,
@@ -223,7 +317,7 @@ pub(crate) fn run_bindgen_args(args: BindgenArgs) -> Result<i32, String> {
         extra_features,
         release: args.release,
         copy_lib: !args.no_copy_lib,
-        python: args.python,
+        python,
     })
 }
 
@@ -259,6 +353,8 @@ fn render_temp_boltffi_toml(
     lib_name: &str,
     lang: &str,
     out: &Path,
+    lib_out: Option<&Path>,
+    android_archs: &[&str],
     release: bool,
 ) -> String {
     let out_str = toml_escape_path(out);
@@ -278,20 +374,45 @@ fn render_temp_boltffi_toml(
              module_name = \"{pascal}\"\n\
              output = \"{out_str}\"\n"
         ),
-        "kotlin" => format!(
-            "[package]\n\
-             name = \"{lib_name}\"\n\
-             crate = \"{pkg}\"\n\
-             \n\
-             [targets.android]\n\
-             enabled = true\n\
-             output = \"{out_str}\"\n\
-             \n\
-             [targets.android.kotlin]\n\
-             package = \"pactum.{lib_name}\"\n\
-             module_name = \"{pascal}\"\n\
-             output = \"{out_str}\"\n"
-        ),
+        "kotlin" => {
+            let mut toml = format!(
+                "[package]\n\
+                 name = \"{lib_name}\"\n\
+                 crate = \"{pkg}\"\n\
+                 \n\
+                 [targets.android]\n\
+                 enabled = true\n\
+                 output = \"{out_str}\"\n"
+            );
+            if !android_archs.is_empty() {
+                let archs = android_archs
+                    .iter()
+                    .map(|a| format!("\"{a}\""))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                toml.push_str(&format!("architectures = [{archs}]\n"));
+            }
+            toml.push_str(&format!(
+                "\n\
+                 [targets.android.kotlin]\n\
+                 package = \"pactum.{lib_name}\"\n\
+                 module_name = \"{pascal}\"\n\
+                 library_name = \"{lib_name}\"\n\
+                 output = \"{out_str}\"\n\
+                 \n\
+                 [targets.android.header]\n\
+                 output = \"{out_str}/jni\"\n"
+            ));
+            if let Some(pack_out) = lib_out {
+                let pack_str = toml_escape_path(pack_out);
+                toml.push_str(&format!(
+                    "\n\
+                     [targets.android.pack]\n\
+                     output = \"{pack_str}\"\n"
+                ));
+            }
+            toml
+        }
         "java" => format!(
             "[package]\n\
              name = \"{lib_name}\"\n\
@@ -386,20 +507,16 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
             .unwrap_or_else(|| opts.dir.join("generated").join(lang)),
     )?;
 
-    let (work_dir, _guard) = match opts.config {
+    let android_pack_out = if lang == "kotlin" && opts.copy_lib {
+        opts.lib_out.as_deref().map(make_abs_dir).transpose()?
+    } else {
+        None
+    };
+
+    let (work_dir, overlay_cfg, _guard) = match opts.config {
         Some(cfg_path) => {
-            let abs_cfg = if cfg_path.is_absolute() {
-                cfg_path
-            } else {
-                env::current_dir()
-                    .map_err(|e| format!("failed to determine current directory: {e}"))?
-                    .join(cfg_path)
-            };
-            let parent = abs_cfg
-                .parent()
-                .ok_or_else(|| format!("invalid config path {}", abs_cfg.display()))?
-                .to_path_buf();
-            (parent, None)
+            let (parent, overlay) = resolve_boltffi_config(&cfg_path)?;
+            (parent, overlay, None)
         }
         None => {
             let id = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -418,10 +535,23 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
             ));
             fs::create_dir_all(&tmp)
                 .map_err(|e| format!("failed to create temp config dir {}: {e}", tmp.display()))?;
-            let toml = render_temp_boltffi_toml(&pkg, &lib_name, lang, &out, opts.release);
+            let android_archs = if android_pack_out.is_some() {
+                detect_installed_android_architectures()
+            } else {
+                Vec::new()
+            };
+            let toml = render_temp_boltffi_toml(
+                &pkg,
+                &lib_name,
+                lang,
+                &out,
+                android_pack_out.as_deref(),
+                &android_archs,
+                opts.release,
+            );
             fs::write(tmp.join("boltffi.toml"), toml)
                 .map_err(|e| format!("failed to write temporary boltffi.toml: {e}"))?;
-            (tmp.clone(), Some(TempDirGuard(tmp)))
+            (tmp.clone(), None, Some(TempDirGuard(tmp)))
         }
     };
 
@@ -441,6 +571,10 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
         "--cargo-arg",
         &features_arg,
     ]);
+    if let Some(overlay) = overlay_cfg.as_deref() {
+        let overlay_str = overlay.to_str().ok_or("non-UTF-8 overlay config path")?;
+        cmd.args(["--overlay", overlay_str]);
+    }
 
     match lang {
         "wasm" => {
@@ -466,18 +600,7 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
                     cmd.arg("--release");
                 }
                 if let Some(py) = opts.python.as_deref() {
-                    let py_arg = if py.contains('/') || py.contains('\\') {
-                        let p = Path::new(py);
-                        if p.is_absolute() {
-                            py.to_string()
-                        } else {
-                            env::current_dir()
-                                .map(|cwd| cwd.join(p).display().to_string())
-                                .unwrap_or_else(|_| py.to_string())
-                        }
-                    } else {
-                        py.to_string()
-                    };
+                    let py_arg = resolve_executable_path(Path::new("."), py)?;
                     cmd.args(["--python", &py_arg]);
                 }
             } else {
@@ -488,7 +611,14 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
             cmd.args(["generate", "swift", "--output", out_str]);
         }
         "kotlin" => {
-            cmd.args(["generate", "kotlin", "--output", out_str]);
+            if android_pack_out.is_some() {
+                cmd.args(["pack", "android"]);
+                if opts.release {
+                    cmd.arg("--release");
+                }
+            } else {
+                cmd.args(["generate", "kotlin", "--output", out_str]);
+            }
         }
         "java" => {
             cmd.args(["generate", "java", "--output", out_str]);
@@ -509,7 +639,9 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
     if lang == "swift" && out.join("boltffi.h").is_file() {
         let ffi_mod = format!("{}FFI", lib_name.to_upper_camel_case());
         let modulemap = format!("module {ffi_mod} {{\n    header \"boltffi.h\"\n    export *\n}}\n");
-        let _ = fs::write(out.join("module.modulemap"), modulemap);
+        let modulemap_path = out.join("module.modulemap");
+        fs::write(&modulemap_path, modulemap)
+            .map_err(|e| format!("failed to write {}: {e}", modulemap_path.display()))?;
     }
 
     if lang == "cs" && opts.copy_lib {
@@ -657,6 +789,8 @@ mod tests {
                 "todos_contract",
                 lang,
                 Path::new("/tmp/out"),
+                None,
+                &[],
                 true,
             );
             assert!(
@@ -666,5 +800,68 @@ mod tests {
             assert!(rendered.contains("name = \"todos_contract\""));
             assert!(rendered.contains("crate = \"todos-contract\""));
         }
+
+        let kotlin_packed = render_temp_boltffi_toml(
+            "peer-chat-contract",
+            "peer_chat_contract",
+            "kotlin",
+            Path::new("/tmp/java"),
+            Some(Path::new("/tmp/jniLibs")),
+            &["arm64", "x86_64"],
+            false,
+        );
+        assert!(kotlin_packed.parse::<toml_edit::DocumentMut>().is_ok());
+        assert!(kotlin_packed.contains("library_name = \"peer_chat_contract\""));
+        assert!(kotlin_packed.contains("architectures = [\"arm64\", \"x86_64\"]"));
+        assert!(kotlin_packed.contains("[targets.android.header]\noutput = \"/tmp/java/jni\""));
+        assert!(kotlin_packed.contains("[targets.android.pack]\noutput = \"/tmp/jniLibs\""));
+    }
+
+    #[test]
+    fn resolves_python_executable_paths_against_base_dir() {
+        let base = Path::new("/workspace/examples/todos");
+        assert_eq!(
+            resolve_executable_path(base, "python3").unwrap(),
+            "python3"
+        );
+        assert_eq!(
+            resolve_executable_path(base, "/usr/bin/python3").unwrap(),
+            "/usr/bin/python3"
+        );
+        assert_eq!(
+            resolve_executable_path(base, "backend/.venv/bin/python").unwrap(),
+            "/workspace/examples/todos/backend/.venv/bin/python"
+        );
+    }
+
+    #[test]
+    fn resolves_boltffi_config_exact_overlay_and_errors() {
+        let tmp = env::temp_dir().join(format!("pactum-cfg-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        // Missing file errors cleanly
+        let missing = resolve_boltffi_config(&tmp.join("boltffi.toml")).unwrap_err();
+        assert!(missing.contains("config file not found"), "got: {missing}");
+
+        // Standalone custom filename without sibling boltffi.toml errors clearly
+        let custom = tmp.join("boltffi.release.toml");
+        fs::write(&custom, "[package]\nname = \"demo\"\n").unwrap();
+        let err = resolve_boltffi_config(&custom).unwrap_err();
+        assert!(err.contains("no sibling"), "got: {err}");
+
+        // Standard boltffi.toml runs in parent with no overlay
+        let base_cfg = tmp.join("boltffi.toml");
+        fs::write(&base_cfg, "[package]\nname = \"demo\"\n").unwrap();
+        let (dir, overlay) = resolve_boltffi_config(&base_cfg).unwrap();
+        assert_eq!(dir, tmp);
+        assert_eq!(overlay, None);
+
+        // Custom filename alongside boltffi.toml passes --overlay
+        let (dir, overlay) = resolve_boltffi_config(&custom).unwrap();
+        assert_eq!(dir, tmp);
+        assert_eq!(overlay, Some(custom));
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

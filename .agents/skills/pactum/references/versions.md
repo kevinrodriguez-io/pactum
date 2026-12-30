@@ -13,7 +13,7 @@ Verified **2026-12-29**. Keep exact `=` pins on BoltFFI crates/CLI/runtime so sc
 | `serde` / `serde_json` | `"1.0"` | SemVer + lock | |
 | `rmp-serde` | `"1.3"` | SemVer + lock | MessagePack named maps |
 | `thiserror` | `"2.0"` | SemVer + lock | Internal to `pactum-core` (not required in user contract crates) |
-| `syn` / `quote` / `proc-macro2` | `"2.0"` / `"1.0"` / `"1.0"` | SemVer + lock | Proc-macros |
+| `syn` / `quote` / `proc-macro2` | `"3.0"` / `"1.0"` / `"1.0"` | SemVer + lock | Proc-macros |
 | `heck` | `"0.5"` | SemVer + lock | CLI / export identifier case conversion |
 
 Host tooling (Xcode, Android Studio, Node 18+, Python 3.10+, JDK, .NET 8+, optional `wasm-opt`) stays on the user's installed version.

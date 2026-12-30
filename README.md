@@ -653,7 +653,7 @@ cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out <
 | [examples/peer-chat](examples/peer-chat) | WebSocket | Node.js (BoltFFI WASM + shared `validate_direct_message` / `extract_mentions`) + SQLite | Android (Kotlin Compose, direct JNI), iOS (SwiftUI) |
 | [examples/todos](examples/todos) | HTTP | Python FastAPI (BoltFFI C-extension wheel, `Endpoint`, `route_of`, `/openapi.json`, `SqliteUserStore` async `server` scope via `--features server`) + SQLite | React (BoltFFI WASM via `--features client`, live `validate_todo_draft` / `evaluate_todo_urgency`, `encodeCreateUserBodyClientHost`) |
 | [examples/group-chat](examples/group-chat) | HTTP + WebSocket | Rust Axum (`Endpoint`) + SQLite | React (BoltFFI WASM), Kotlin, SwiftUI |
-| [examples/bookmarks](examples/bookmarks) | HTTP | Pure Rust contract tests + OpenAPI | React (BoltFFI WASM + `#[boltffi::export] bookmark_domain`) |
+| [examples/bookmarks](examples/bookmarks) | HTTP | Node.js (BoltFFI WASM, shared with React, `Endpoint` + `/openapi.json`) + SQLite | React (BoltFFI WASM + `#[boltffi::export] bookmark_domain`) |
 | [examples/contacts](examples/contacts) | HTTP + OpenAPI 3.1 | Rust Axum (`Endpoint` + `/openapi.json`) + SQLite | TypeScript (`client-ts` generated `pactum-client` consumer + `client-openapi` zero-WASM OpenAPI consumer) |
 | [examples/kanban](examples/kanban) | HTTP + WebSocket | ASP.NET Core (C# BoltFFI `Endpoint` + `kanban-logic` WIP/transition guards) + SQLite | React (BoltFFI WASM + WS + live `validate_card_draft` / `allowed_next_columns`) |
 

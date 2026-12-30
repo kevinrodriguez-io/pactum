@@ -6,9 +6,9 @@ use std::process::Command;
 use clap::Args;
 use serde::Serialize;
 
-use crate::bindgen::{which_in_path, EXPECTED_BOLTFFI_VERSION};
+use crate::bindgen::{canonical_bindgen_lang, which_in_path, EXPECTED_BOLTFFI_VERSION};
 use crate::check::{discover_pactum_crates, validate_skill_dir};
-use crate::config::{load_pactum_config, PactumConfig};
+use crate::config::{load_pactum_config, PactumConfig, TargetConfig};
 
 const MIN_RUSTC: (u32, u32, u32) = (1, 90, 0);
 
@@ -121,6 +121,39 @@ pub(crate) fn parse_cargo_lock_versions(lock_text: &str, pkg: &str) -> Vec<Strin
         }
     }
     out
+}
+
+fn find_host_package_json(base_dir: &Path, target: &TargetConfig) -> Option<PathBuf> {
+    let resolve = |p: &Path| {
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            base_dir.join(p)
+        }
+    };
+    let start = if let Some(dir) = target.dir.as_deref() {
+        resolve(dir)
+    } else if let Some(out) = target.out.as_deref() {
+        let resolved_out = resolve(out);
+        // Skip `out/package.json` itself — BoltFFI generates a package.json inside `out`
+        // with `"@boltffi/runtime": "*"`. Walk ancestors starting from `out.parent()`.
+        resolved_out
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or(resolved_out)
+    } else {
+        base_dir.to_path_buf()
+    };
+    for ancestor in start.ancestors() {
+        let candidate = ancestor.join("package.json");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        if ancestor == base_dir {
+            break;
+        }
+    }
+    None
 }
 
 pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> DoctorReport {
@@ -291,11 +324,11 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
             }
         }
 
-        if langs.contains("wasm")
-            || langs.contains("ts")
-            || langs.contains("typescript")
-            || langs.contains("node")
-        {
+        let has_wasm = cfg
+            .targets
+            .iter()
+            .any(|t| canonical_bindgen_lang(&t.lang) == Some("wasm"));
+        if has_wasm {
             let has_wasm_target = Command::new("rustup")
                 .args(["target", "list", "--installed"])
                 .output()
@@ -359,15 +392,19 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                 )),
             }
 
-            for t in cfg.targets.iter().filter(|t| {
-                matches!(t.lang.as_str(), "wasm" | "ts" | "typescript" | "node")
-            }) {
-                let target_dir = t
-                    .dir
-                    .as_deref()
-                    .map(|p| if p.is_absolute() { p.to_path_buf() } else { base_dir.join(p) })
-                    .unwrap_or_else(|| base_dir.to_path_buf());
-                let pkg_json = target_dir.join("package.json");
+            let mut pkg_jsons = BTreeSet::new();
+            for t in cfg
+                .targets
+                .iter()
+                .filter(|t| canonical_bindgen_lang(&t.lang) == Some("wasm"))
+            {
+                if let Some(pkg_json) = find_host_package_json(base_dir, t) {
+                    pkg_jsons.insert(pkg_json);
+                }
+            }
+            let mut runtime_matched = 0usize;
+            let mut runtime_warnings = 0usize;
+            for pkg_json in pkg_jsons {
                 if let Ok(raw_pkg) = fs::read_to_string(&pkg_json) {
                     if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw_pkg) {
                         let ver = val
@@ -378,8 +415,12 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                                     .and_then(|d| d.get("@boltffi/runtime"))
                             })
                             .and_then(|v| v.as_str());
-                        if let Some(v) = ver {
-                            if !v.contains(EXPECTED_BOLTFFI_VERSION) {
+                        match ver {
+                            Some(v) if v.contains(EXPECTED_BOLTFFI_VERSION) => {
+                                runtime_matched += 1;
+                            }
+                            Some(v) => {
+                                runtime_warnings += 1;
                                 checks.push(DoctorCheck::warn(
                                     "wasm:@boltffi/runtime",
                                     format!(
@@ -391,9 +432,30 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                                     )),
                                 ));
                             }
+                            None => {
+                                runtime_warnings += 1;
+                                checks.push(DoctorCheck::warn(
+                                    "wasm:@boltffi/runtime",
+                                    format!(
+                                        "{} does not list `@boltffi/runtime`",
+                                        pkg_json.display()
+                                    ),
+                                    Some(format!(
+                                        "Add `\"@boltffi/runtime\": \"{EXPECTED_BOLTFFI_VERSION}\"` to dependencies"
+                                    )),
+                                ));
+                            }
                         }
                     }
                 }
+            }
+            if runtime_matched > 0 && runtime_warnings == 0 {
+                checks.push(DoctorCheck::pass(
+                    "wasm:@boltffi/runtime",
+                    format!(
+                        "{runtime_matched} package.json file(s) pin `@boltffi/runtime` {EXPECTED_BOLTFFI_VERSION}"
+                    ),
+                ));
             }
         }
     }
@@ -489,8 +551,65 @@ version = "0.33.2"
             report.checks.iter().any(|c| c.name == "pactum.toml" && c.status == "pass"),
             "expected pactum.toml pass: {report:?}"
         );
+        assert!(
+            report
+                .checks
+                .iter()
+                .any(|c| c.name == "wasm:@boltffi/runtime" && c.status == "pass"),
+            "expected wasm:@boltffi/runtime pass across workspace examples: {report:?}"
+        );
         let serialized = serde_json::to_string(&report).unwrap();
         let val: serde_json::Value = serde_json::from_str(&serialized).unwrap();
         assert!(val["checks"].is_array());
+    }
+
+    #[test]
+    fn doctor_checks_host_package_json_for_out_only_and_nodejs_targets() {
+        let tmp = std::env::temp_dir().join(format!("pactum-doctor-wasm-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("app/src/generated")).unwrap();
+        // Generated BoltFFI package.json inside `out` must be skipped
+        fs::write(
+            tmp.join("app/src/generated/package.json"),
+            r#"{"dependencies":{"@boltffi/runtime":"*"}}"#,
+        )
+        .unwrap();
+        // Host package.json with a stale @boltffi/runtime pin must trigger a warning
+        fs::write(
+            tmp.join("app/package.json"),
+            r#"{"dependencies":{"@boltffi/runtime":"0.30.0"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("pactum.toml"),
+            "[[target]]\nlang = \"nodejs\"\nout = \"app/src/generated\"\n",
+        )
+        .unwrap();
+
+        let report = build_doctor_report(&tmp, None);
+        assert!(
+            report
+                .checks
+                .iter()
+                .any(|c| c.name == "wasm:@boltffi/runtime" && c.status == "warn" && c.detail.contains("0.30.0")),
+            "expected stale @boltffi/runtime warning for nodejs out-only target: {report:?}"
+        );
+
+        // Pinning the expected version turns it into a pass
+        fs::write(
+            tmp.join("app/package.json"),
+            format!(r#"{{"dependencies":{{"@boltffi/runtime":"{EXPECTED_BOLTFFI_VERSION}"}}}}"#),
+        )
+        .unwrap();
+        let report_ok = build_doctor_report(&tmp, None);
+        assert!(
+            report_ok
+                .checks
+                .iter()
+                .any(|c| c.name == "wasm:@boltffi/runtime" && c.status == "pass"),
+            "expected @boltffi/runtime pass after pinning: {report_ok:?}"
+        );
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

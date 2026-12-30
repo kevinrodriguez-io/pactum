@@ -115,7 +115,7 @@ const EXAMPLES = [
   {
     name: "bookmarks",
     transport: "HTTP",
-    host: "Rust contract tests + OpenAPI",
+    host: "Node.js (BoltFFI WASM, shared with React) + SQLite",
     clients: "React BoltFFI WASM",
   },
   {

@@ -688,7 +688,7 @@ private inline fun <K, V> kotlin.collections.Map<K, V>.wireSize(
 private object Native {
     fun ensureInitialized() {}
     init {
-        val androidLibrary = "peer-chat-contract"
+        val androidLibrary = "peer_chat_contract"
         val desktopPreferredLibrary = "peer_chat_contract_jni"
         val desktopFallbackLibrary = "peer_chat_contract"
         val vmName = System.getProperty("java.vm.name").orEmpty()

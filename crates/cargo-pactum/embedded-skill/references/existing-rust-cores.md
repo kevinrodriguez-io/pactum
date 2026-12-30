@@ -54,7 +54,7 @@ Adopt `pactum` directly inside the existing `core/` crate when you want one crat
 
 Keep these hard-won mobile and host practices intact:
 - **IDE ownership:** Never touch `project.pbxproj`, `.xcodeproj`, `.xcworkspace`, `.xcscheme`, or `.idea/`.
-- **Android build:** Keep `cargo-ndk` (no JNA dependency needed — BoltFFI uses direct JNI).
+- **Android build:** Use `cargo pactum bindgen --lang kotlin --out ... --lib-out .../jniLibs` (or `boltffi pack android`) with `ANDROID_NDK_HOME` set so `jni/jni_glue.c` is compiled and linked with the Rust `staticlib` into `jniLibs/<abi>/lib<crate>.so` (no JNA dependency needed — BoltFFI uses direct JNI).
 - **Apple build:** Keep `staticlib` in `crate-type` and XCFramework linking (`boltffi pack apple` or `cargo pactum bindgen --lang swift`).
 - **Host-owned IO & queues:** Keep Room/SwiftData/SQLite/Postgres, BullMQ (`maxmemory-policy=noeviction`, idempotent job execution), and process-scoped APNs/FCM connection pools in the hosts.
 

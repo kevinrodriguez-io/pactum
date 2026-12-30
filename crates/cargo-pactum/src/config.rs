@@ -31,7 +31,6 @@ pub(crate) struct TargetConfig {
     pub features: Vec<String>,
     pub release: bool,
     pub no_copy_lib: bool,
-    pub no_format: bool,
     pub python: Option<String>,
 }
 
@@ -174,8 +173,6 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
                         | "release"
                         | "no_copy_lib"
                         | "no-copy-lib"
-                        | "no_format"
-                        | "no-format"
                         | "python"
                 ) {
                     return Err(format!("unknown key `{k}` in `[[target]]` entry #{idx}"));
@@ -191,7 +188,6 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
             let features = read_str_list(tbl, &["features"])?;
             let release = read_bool(tbl, &["release"])?;
             let no_copy_lib = read_bool(tbl, &["no_copy_lib", "no-copy-lib"])?;
-            let no_format = read_bool(tbl, &["no_format", "no-format"])?;
             let python = read_opt_str(tbl, &["python"])?;
             cfg.targets.push(TargetConfig {
                 lang: lang.to_ascii_lowercase(),
@@ -203,7 +199,6 @@ pub(crate) fn parse_pactum_config(raw: &str) -> Result<PactumConfig, String> {
                 features,
                 release,
                 no_copy_lib,
-                no_format,
                 python,
             });
         }
@@ -287,7 +282,6 @@ mod tests {
             crate = "shop-contract"
             out = "aspnet/Generated"
             lib-out = "aspnet/native"
-            no-format = true
 
             [[target]]
             lang = "wasm"
@@ -302,7 +296,6 @@ mod tests {
         assert_eq!(cfg.targets[0].lang, "python");
         assert_eq!(cfg.targets[0].features, vec!["server"]);
         assert_eq!(cfg.targets[1].lib_out, Some(PathBuf::from("aspnet/native")));
-        assert!(cfg.targets[1].no_format);
         assert!(cfg.targets[2].release);
         assert_eq!(cfg.targets[2].dir, Some(PathBuf::from("frontend")));
     }

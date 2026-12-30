@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use clap::Args;
 
-use crate::bindgen::{run_bindgen_args, BindgenArgs};
+use crate::bindgen::{run_bindgen_args, target_matches_filter, BindgenArgs};
 use crate::check::{discover_pactum_crates, find_crate_dir, run_check_args, CheckArgs};
 use crate::config::{load_optional_pactum_config, load_pactum_config, ArtifactConfig, PactumConfig};
 use crate::diff::{
@@ -226,13 +226,10 @@ pub(crate) fn run_sync_pass(args: &DevArgs) -> Result<(), String> {
         }
 
         if !args.artifacts_only && !cfg.targets.is_empty() {
-            let matching_target = only_filter.is_empty()
-                || cfg.targets.iter().any(|t| {
-                    only_filter.iter().any(|f| f == &t.lang)
-                        || t.crate_name
-                            .as_deref()
-                            .is_some_and(|c| only_filter.iter().any(|f| f == &c.to_ascii_lowercase()))
-                });
+            let matching_target = cfg
+                .targets
+                .iter()
+                .any(|t| target_matches_filter(t, &only_filter));
             if matching_target {
                 let code = run_bindgen_args(BindgenArgs {
                     lang: None,
@@ -380,5 +377,39 @@ out = "out/todos.openapi.json"
         assert!(tmp.join("out/todos.openapi.json").is_file());
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn target_filter_matches_language_aliases_and_crate_names() {
+        let wasm_target = crate::config::TargetConfig {
+            lang: "wasm".into(),
+            crate_name: Some("todos-contract".into()),
+            ..Default::default()
+        };
+        let cs_target = crate::config::TargetConfig {
+            lang: "cs".into(),
+            crate_name: Some("kanban-contract".into()),
+            ..Default::default()
+        };
+        let py_target = crate::config::TargetConfig {
+            lang: "python".into(),
+            crate_name: Some("todos-contract".into()),
+            ..Default::default()
+        };
+
+        for alias in ["wasm", "ts", "typescript", "node", "nodejs", "todos-contract"] {
+            assert!(
+                target_matches_filter(&wasm_target, &[alias.to_string()]),
+                "expected wasm target to match `{alias}`"
+            );
+        }
+        for alias in ["cs", "csharp", "dotnet", "kanban-contract"] {
+            assert!(
+                target_matches_filter(&cs_target, &[alias.to_string()]),
+                "expected cs target to match `{alias}`"
+            );
+        }
+        assert!(target_matches_filter(&py_target, &["py".to_string()]));
+        assert!(!target_matches_filter(&wasm_target, &["py".to_string()]));
     }
 }

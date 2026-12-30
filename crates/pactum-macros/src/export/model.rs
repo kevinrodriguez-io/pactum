@@ -69,13 +69,24 @@ fn scope_marker_type(model_name: &Ident, sc: &ExportScopeOpt) -> TokenStream {
     }
 }
 
+fn cfg_for_features(a: Option<&str>, b: Option<&str>) -> TokenStream {
+    match (a, b) {
+        (None, None) => quote! {},
+        (Some(f), None) | (None, Some(f)) => quote! { #[cfg(feature = #f)] },
+        (Some(f1), Some(f2)) if f1 == f2 => quote! { #[cfg(feature = #f1)] },
+        (Some(f1), Some(f2)) => quote! { #[cfg(all(feature = #f1, feature = #f2))] },
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 fn scoped_and_async_model_fns(vis: &Visibility, name: &Ident, opts: &ExportOpts) -> TokenStream {
     let snake = name.unraw().to_string().to_snake_case();
     let max_frame_bytes = opts.max_frame_bytes;
+    let item_feature = opts.feature.as_deref();
     let mut out = TokenStream::new();
 
     if let Some(res_path) = &opts.resolver {
+        let cfg = cfg_for_feature(item_feature);
         out.extend(emit_async_model_fns(
             vis,
             name,
@@ -84,14 +95,14 @@ fn scoped_and_async_model_fns(vis: &Visibility, name: &Ident, opts: &ExportOpts)
             &quote! { () },
             res_path,
             max_frame_bytes,
-            None,
+            &cfg,
         ));
     }
 
     for sc in &opts.scopes {
         let s_snake = sc.name.to_string().to_snake_case();
         let scope_ty = scope_marker_type(name, sc);
-        let cfg = cfg_for_feature(sc.feature.as_deref());
+        let cfg = cfg_for_features(item_feature, sc.feature.as_deref());
 
         let validate_fn = format_ident!("validate_{snake}_{s_snake}");
         let validate_with_fn = format_ident!("validate_{snake}_{s_snake}_with");
@@ -192,7 +203,7 @@ fn scoped_and_async_model_fns(vis: &Visibility, name: &Ident, opts: &ExportOpts)
                 &scope_ty,
                 res_path,
                 max_frame_bytes,
-                sc.feature.as_deref(),
+                &cfg,
             ));
         }
     }
@@ -209,9 +220,8 @@ fn emit_async_model_fns(
     scope_ty: &TokenStream,
     res_path: &Path,
     max_frame_bytes: usize,
-    feature: Option<&str>,
+    cfg: &TokenStream,
 ) -> TokenStream {
-    let cfg = cfg_for_feature(feature);
     let prefix = match scope_snake {
         Some(s) => format!("{snake}_{s}"),
         None => snake.to_string(),
@@ -320,7 +330,7 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
     let host = if is_unit {
         TokenStream::new()
     } else {
-        host_fns(name, &decode_fn, &encode_fn)
+        host_fns(&cfg, name, &decode_fn, &encode_fn)
     };
     let extra = scoped_and_async_model_fns(vis, name, opts);
     let item_tokens = match &item.fields {
@@ -392,7 +402,6 @@ pub(crate) fn expand_struct(mut item: ItemStruct, opts: &ExportOpts) -> Result<T
             ::pactum::encode_with(value, format, #max_frame_bytes, ctx)
         }
 
-        #cfg
         #host
         #extra
     })
@@ -521,12 +530,14 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
         });
     }
 
-    let host = host_fns(name, &decode_fn, &encode_fn);
+    let cfg = cfg_for_feature(opts.feature.as_deref());
+    let host = host_fns(&cfg, name, &decode_fn, &encode_fn);
 
     let catalog = if commands.is_empty() {
         quote! {}
     } else {
         quote! {
+            #cfg
             #vis fn #catalog_fn() -> ::std::vec::Vec<::pactum::CommandSpec> {
                 #[allow(unused_imports)]
                 use ::pactum::DescribeModel as _;
@@ -538,6 +549,7 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
                 }
             }
 
+            #cfg
             #[allow(unexpected_cfgs)]
             #[cfg(feature = "boltffi")]
             #[::boltffi::export]
@@ -576,8 +588,14 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
                 })
             })
             .collect::<Result<Vec<_>>>()?;
+        let reply_export_attr = if let Some(feat) = opts.feature.as_deref() {
+            quote! { #[::pactum::export(max_frame_bytes = #max_frame_bytes, feature = #feat)] }
+        } else {
+            quote! { #[::pactum::export(max_frame_bytes = #max_frame_bytes)] }
+        };
         quote! {
-            #[::pactum::export(max_frame_bytes = #max_frame_bytes)]
+            #cfg
+            #reply_export_attr
             #[derive(::core::fmt::Debug, ::core::clone::Clone, ::core::cmp::PartialEq, ::pactum::__serde::Serialize, ::pactum::__serde::Deserialize, ::pactum::Model)]
             #[serde(tag = "reply", rename_all = "camelCase")]
             #vis enum #reply_enum_ident {
@@ -588,7 +606,6 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
         quote! {}
     };
 
-    let cfg = cfg_for_feature(opts.feature.as_deref());
     Ok(quote! {
         #cfg
         #[allow(unexpected_cfgs)]
@@ -629,20 +646,18 @@ pub(crate) fn expand_enum(mut item: ItemEnum, opts: &ExportOpts) -> Result<Token
             ::pactum::encode_with(value, format, #max_frame_bytes, ctx)
         }
 
-        #cfg
         #host
-        #cfg
         #catalog
-        #cfg
         #reply_enum_tokens
         #extra
     })
 }
 
-fn host_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
+fn host_fns(cfg: &TokenStream, name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
     let decode_host = format_ident!("{decode_fn}_host");
     let encode_host = format_ident!("{encode_fn}_host");
     quote! {
+        #cfg
         #[allow(unexpected_cfgs)]
         #[cfg(feature = "boltffi")]
         #[::boltffi::export]
@@ -653,6 +668,7 @@ fn host_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
             ::core::result::Result::Ok(#decode_fn(bytes, format.into())?)
         }
 
+        #cfg
         #[allow(unexpected_cfgs)]
         #[cfg(feature = "boltffi")]
         #[::boltffi::export]
@@ -661,6 +677,120 @@ fn host_fns(name: &Ident, decode_fn: &Ident, encode_fn: &Ident) -> TokenStream {
             format: crate::HostFormat,
         ) -> ::core::result::Result<::std::vec::Vec<u8>, crate::PactumBindError> {
             ::core::result::Result::Ok(#encode_fn(value, format.into())?)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn has_cfg_feature(attrs: &[syn::Attribute], expected: &str) -> bool {
+        attrs.iter().any(|attr| {
+            if !attr.path().is_ident("cfg") {
+                return false;
+            }
+            let rendered = quote!(#attr).to_string();
+            rendered.contains(expected)
+        })
+    }
+
+    #[test]
+    fn feature_gates_every_generated_struct_and_resolver_function() {
+        let item: ItemStruct = syn::parse_quote! {
+            pub struct AdminBody {
+                pub email: String,
+            }
+        };
+        let opts = ExportOpts {
+            max_frame_bytes: 1_048_576,
+            has_custom_max_frame_bytes: false,
+            reply_enum: None,
+            feature: Some("admin".to_string()),
+            resolver: Some(syn::parse_quote!(AdminStore)),
+            scopes: vec![ExportScopeOpt {
+                name: format_ident!("server"),
+                resolver: Some(syn::parse_quote!(ServerStore)),
+                feature: Some("server".to_string()),
+                scope_type: None,
+            }],
+        };
+        let expanded = expand_struct(item, &opts).unwrap();
+        let file: syn::File = syn::parse2(expanded).unwrap();
+
+        let fns: Vec<_> = file
+            .items
+            .iter()
+            .filter_map(|it| match it {
+                syn::Item::Fn(f) => Some(f),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            fns.iter().any(|f| f.sig.ident == "encode_admin_body_host"),
+            "missing encode_admin_body_host"
+        );
+        assert!(
+            fns.iter().any(|f| f.sig.ident == "decode_admin_body_async_host"),
+            "missing decode_admin_body_async_host"
+        );
+        assert!(
+            fns.iter().any(|f| f.sig.ident == "decode_admin_body_server_async_host"),
+            "missing decode_admin_body_server_async_host"
+        );
+        for f in &fns {
+            assert!(
+                has_cfg_feature(&f.attrs, "\"admin\""),
+                "generated fn `{}` is missing #[cfg(feature = \"admin\")]: {:?}",
+                f.sig.ident,
+                f.attrs
+            );
+            if f.sig.ident.to_string().contains("_server") {
+                assert!(
+                    has_cfg_feature(&f.attrs, "\"server\""),
+                    "scoped fn `{}` is missing server feature gate",
+                    f.sig.ident
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn feature_gates_every_generated_enum_and_catalog_function() {
+        let item: ItemEnum = syn::parse_quote! {
+            pub enum AdminCmd {
+                #[reply(OkView)]
+                Ping,
+            }
+        };
+        let opts = ExportOpts {
+            max_frame_bytes: 1_048_576,
+            has_custom_max_frame_bytes: false,
+            reply_enum: Some(format_ident!("AdminReply")),
+            resolver: None,
+            feature: Some("admin".to_string()),
+            scopes: Vec::new(),
+        };
+        let expanded = expand_enum(item, &opts).unwrap();
+        let file: syn::File = syn::parse2(expanded).unwrap();
+
+        let fns: Vec<_> = file
+            .items
+            .iter()
+            .filter_map(|it| match it {
+                syn::Item::Fn(f) => Some(f),
+                _ => None,
+            })
+            .collect();
+        assert!(fns.iter().any(|f| f.sig.ident == "encode_admin_cmd_host"));
+        assert!(fns.iter().any(|f| f.sig.ident == "admin_cmd_catalog"));
+        assert!(fns.iter().any(|f| f.sig.ident == "admin_cmd_catalog_host"));
+        for f in &fns {
+            assert!(
+                has_cfg_feature(&f.attrs, "\"admin\""),
+                "generated enum fn `{}` is missing #[cfg(feature = \"admin\")]",
+                f.sig.ident
+            );
         }
     }
 }
