@@ -76,7 +76,7 @@ pub async fn can_move_to_doing(
 
 - **Use generated `validate_<model>_host(value)` for direct in-memory validation:** Every non-unit `#[pactum::export]` struct and enum automatically generates `validate_<snake>`, `validate_<snake>_with`, and `validate_<snake>_host` alongside `encode_*` / `decode_*`. Use `validate_<model>_host` when you want normalized/validated models in memory without serializing to JSON or MessagePack.
 - **Prefer borrowed `&str` and primitive `&[T]` on sync functions:** Synchronous `#[pactum::export] pub fn` preserves `&str`, `&[u8]`, and primitive `&[T]` (`bool`, `i8..i64`, `u16..u64`, `isize`, `usize`, `f32`, `f64`) directly in the BoltFFI wrapper so Native hosts avoid allocating a Rust `String` or `Vec<T>`.
-- **Derive `Copy` on primitive-only structs:** Structs with only fixed-width primitives and C-style enums (e.g. `TodoUrgency`, `OkView`, `MessageAck`) cross via direct memory blitting with zero wire encoding — including in `Vec<T>`.
+- **Derive `Copy` on primitive-only structs:** Structs with only fixed-width primitives and C-style enums (e.g. `OkView`, `MessageAck`) cross via direct memory blitting with zero wire encoding — including in `Vec<T>`.
 - **Batch collection work into one FFI call:** If a screen or server job evaluates rules over hundreds of items, export one batch function taking `Vec<Item>` / `&[T]` instead of crossing FFI inside a per-item loop. See [client-boltffi.md](client-boltffi.md) for host/client buffer and memoization rules.
 
 ```rust

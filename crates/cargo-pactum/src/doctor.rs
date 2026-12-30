@@ -331,6 +331,7 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
         if has_wasm {
             let has_wasm_target = Command::new("rustup")
                 .args(["target", "list", "--installed"])
+                .current_dir(dir)
                 .output()
                 .ok()
                 .filter(|o| o.status.success())

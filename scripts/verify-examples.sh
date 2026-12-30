@@ -43,25 +43,26 @@ if ls examples/todos/backend-python/generated/wheelhouse/todos_contract-*.whl >/
 fi
 (cd examples/todos/backend-python && .venv/bin/python - <<'PY'
 import json, os, tempfile
-os.environ["TODOS_DB"] = os.path.join(tempfile.mkdtemp(), "verify.db")
-from fastapi.testclient import TestClient
-import app
-client = TestClient(app.app)
-oa = client.get("/openapi.json")
-assert oa.status_code == 200 and "/api/users" in oa.json()["paths"], oa.text
-ok = client.post("/api/users", content=json.dumps({"email":"Ada@Example.com","displayName":"Ada"}))
-assert ok.status_code == 201 and ok.json()["email"] == "ada@example.com", ok.text
-dup = client.post("/api/users", content=json.dumps({"email":"  ADA@example.com ","displayName":"Ada 2"}))
-assert dup.status_code == 422 and dup.json()["code"] == "EMAIL_TAKEN", dup.text
-bad = client.post(f"/api/users/{ok.json()['id']}/todos", content=json.dumps({"title":"Ship","priority":"high","notes":""}))
-assert bad.status_code == 422 and bad.json()["code"] == "DUE_DATE_REQUIRED", bad.text
-import contract as todos_mod
-assert not hasattr(todos_mod.contract, "encode_create_user_body_client_host"), "client scope should be stripped"
-draft = todos_mod.contract.validate_todo_draft("  Ship ", "high", "2026-12-01", "  notes ")
-assert draft.title == "Ship" and draft.notes == "notes", draft
-urgency = todos_mod.contract.evaluate_todo_urgency("high", "2026-11-01", "2026-11-27", False)
-assert urgency.is_overdue and urgency.score == 100 and urgency.label == "overdue", urgency
-print("todos ok")
+with tempfile.TemporaryDirectory() as tmpdir:
+    os.environ["SQLITE_PATH"] = os.path.join(tmpdir, "verify.db")
+    from fastapi.testclient import TestClient
+    import app
+    client = TestClient(app.app)
+    oa = client.get("/openapi.json")
+    assert oa.status_code == 200 and "/api/users" in oa.json()["paths"], oa.text
+    ok = client.post("/api/users", content=json.dumps({"email":"Ada@Example.com","displayName":"Ada"}))
+    assert ok.status_code == 201 and ok.json()["email"] == "ada@example.com", ok.text
+    dup = client.post("/api/users", content=json.dumps({"email":"  ADA@example.com ","displayName":"Ada 2"}))
+    assert dup.status_code == 422 and dup.json()["code"] == "EMAIL_TAKEN", dup.text
+    bad = client.post(f"/api/users/{ok.json()['id']}/todos", content=json.dumps({"title":"Ship","priority":"high","notes":""}))
+    assert bad.status_code == 422 and bad.json()["code"] == "DUE_DATE_REQUIRED", bad.text
+    import contract as todos_mod
+    assert not hasattr(todos_mod.contract, "encode_create_user_body_client_host"), "client scope should be stripped"
+    draft = todos_mod.contract.validate_todo_draft("  Ship ", "high", "2026-12-01", "  notes ")
+    assert draft.title == "Ship" and draft.notes == "notes", draft
+    urgency = todos_mod.contract.evaluate_todo_urgency("high", "2026-11-01", "2026-11-27", False)
+    assert urgency.is_overdue and urgency.score == 100 and urgency.label == "overdue", urgency
+    print("todos ok")
 PY
 )
 

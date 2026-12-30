@@ -29,7 +29,7 @@ Pure-Rust contracts, `pactum-axum` servers, OpenAPI 3.1 consumers, and zero-WASM
 Scan before editing so nothing legacy is left behind:
 
 ```bash
-git grep -n -E "setup_uniffi|setup_napi|uniffi|napi|ubrn|uniffiInitAsync|PactumBindException|bindings-node|no[-_]format"
+git grep -n -E 'setup_uniffi|setup_napi|uniffi|napi[-_]|"napi"|napi[[:space:]]*=|ubrn|uniffiInitAsync|PactumBindException|bindings-node|no[-_]format'
 ```
 
 Verify required CLIs are installed:
@@ -152,7 +152,7 @@ Delete stale generated UniFFI files (`uniffi/` package directories, `<crate>FFI.
   import * as contract from "../generated/<crate>_node.js";
   await contract.initialized;
   ```
-- Pass `new Uint8Array(buf)` and `contract.HostFormat.Json` / `HostFormat.Binary` to `*_Host(...)` functions.
+- Pass incoming Node `Buffer` payloads directly (`Buffer` already extends `Uint8Array` — avoid `new Uint8Array(buf)` copies) along with `contract.HostFormat.Json` / `HostFormat.Binary` to `*_Host(...)` functions.
 - Match enum variants via `value.tag === "VariantName"` and catch `contract.PactumBindErrorException`.
 - Remove hand-written `*.generated.ts` NAPI mirror interfaces — import types directly from `<crate>_node.js`.
 

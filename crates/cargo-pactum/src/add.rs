@@ -348,9 +348,18 @@ fn add_command(
         src = updated;
     } else {
         let reply_enum_name = format!("{target_enum}Reply");
+        let parsed_fields = parse_field_list(fields);
+        let has_float = parsed_fields
+            .iter()
+            .any(|(_, fty)| contains_float_type(fty));
+        let derives = if has_float {
+            "Debug, Clone, PartialEq, Serialize, Deserialize, Model"
+        } else {
+            "Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model"
+        };
         let enum_snippet = format!(
             "#[export(reply_enum = {reply_enum_name})]\n\
-             #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]\n\
+             #[derive({derives})]\n\
              #[serde(tag = \"command\", rename_all = \"camelCase\")]\n\
              pub enum {target_enum} {{\n\
              {variant_block}\
@@ -604,7 +613,6 @@ fn is_boltffi_copy_primitive(ty: &str) -> bool {
     matches!(
         ty.trim(),
         "bool"
-            | "char"
             | "i8"
             | "i16"
             | "i32"
@@ -620,8 +628,9 @@ fn is_boltffi_copy_primitive(ty: &str) -> bool {
     )
 }
 
-fn is_float_primitive(ty: &str) -> bool {
-    matches!(ty.trim(), "f32" | "f64")
+fn contains_float_type(ty: &str) -> bool {
+    ty.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|tok| matches!(tok, "f32" | "f64"))
 }
 
 fn render_struct(name: &str, fields: Option<&str>) -> String {
@@ -632,7 +641,7 @@ fn render_struct(name: &str, fields: Option<&str>) -> String {
             .all(|(_, fty)| is_boltffi_copy_primitive(fty));
     let has_float = parsed_fields
         .iter()
-        .any(|(_, fty)| is_float_primitive(fty));
+        .any(|(_, fty)| contains_float_type(fty));
     let body = if parsed_fields.is_empty() {
         "    #[norm(trim)]\n    #[check(string(min = 1, max = 120))]\n    pub value: String,\n"
             .to_string()
@@ -970,6 +979,46 @@ mod tests {
 
         let item = render_struct("Item", Some("id:String,qty:u32"));
         assert!(item.contains("#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]"), "got:\n{item}");
+
+        let wrapped_float = render_struct("Score", Some("score:Option<f64>,samples:Vec<f32>"));
+        assert!(
+            wrapped_float.contains("#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]"),
+            "wrapped floats must omit Eq, got:\n{wrapped_float}"
+        );
+
+        let with_char = render_struct("Glyph", Some("ch:char"));
+        assert!(
+            !with_char.contains("Copy"),
+            "char is not a BoltFFI copy primitive, got:\n{with_char}"
+        );
+    }
+
+    #[test]
+    fn add_command_omits_eq_when_new_enum_has_float_fields() {
+        let dir = env::temp_dir().join(format!("pactum-add-float-cmd-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        let lib_rs = dir.join("src/lib.rs");
+        fs::write(
+            &lib_rs,
+            "use serde::{Deserialize, Serialize};\nuse pactum::{export, Model};\n\npactum::contract! {\n    name: \"demo\",\n    models: [],\n}\n",
+        )
+        .unwrap();
+
+        add_command(
+            &lib_rs,
+            "SetReading",
+            "AckView",
+            Some("SensorCmd"),
+            Some("temp:Option<f64>"),
+        )
+        .unwrap();
+        let content = fs::read_to_string(&lib_rs).unwrap();
+        assert!(
+            content.contains("#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]\n#[serde(tag = \"command\", rename_all = \"camelCase\")]\npub enum SensorCmd"),
+            "got:\n{content}"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

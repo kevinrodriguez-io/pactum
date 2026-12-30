@@ -166,7 +166,8 @@ Run `cargo pactum bindgen --all` to regenerate all targets.
 ```diff
 -const command = parseCommand(contract.decodePeerCommand(Buffer.from(data), "json"));
 -if (command.command === "sendMessage") { ... }
-+const command = contract.decodePeerCommandHost(new Uint8Array(data), contract.HostFormat.Json);
++// Node Buffer already extends Uint8Array — pass it directly without wrapping in new Uint8Array(data).
++const command = contract.decodePeerCommandHost(data, contract.HostFormat.Json);
 +if (command.tag === "SendMessage") { ... }
 ```
 
@@ -191,7 +192,7 @@ class SqliteUserStore:
 
 ### 5. Swift / iOS / macOS
 
-- Replace `#include "<crate>FFI.h"` in the bridging header with `#include "Generated/boltffi.h"`.
+- Replace `#include "<crate>FFI.h"` in the bridging header with `#include "Generated/boltffi.h"`, and point Xcode at the generated `<PascalCrate>BoltFFI.swift`.
 - Update enum cases to lowerCamelCase: `.invalid(...)`, `.host(...)`, `.codec(...)`, `.frameTooLarge(...)`.
 
 ### 6. C# / .NET

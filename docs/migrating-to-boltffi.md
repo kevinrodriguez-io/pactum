@@ -279,7 +279,8 @@ Update codec calls, enum tag checks, and error handling:
 ```diff
 -const command = parseCommand(contract.decodePeerCommand(Buffer.from(data), "json"));
 -if (command.command === "sendMessage") { ... }
-+const command = contract.decodePeerCommandHost(new Uint8Array(data), contract.HostFormat.Json);
++// Node Buffer already extends Uint8Array — pass it directly without wrapping in new Uint8Array(data).
++const command = contract.decodePeerCommandHost(data, contract.HostFormat.Json);
 +if (command.tag === "SendMessage") { ... }
 ```
 
@@ -378,7 +379,7 @@ Update codec calls, enum tag checks, and error handling:
    +#include "Generated/boltffi.h"
    ```
 
-   Update your Xcode project file reference from `<crate>.swift` to the generated PascalCase `<Crate>.swift` (and remove old `<crate>FFI.h` / `<crate>FFI.modulemap`).
+   Update your Xcode project file reference from `<crate>.swift` to the generated PascalCase `<PascalCrate>BoltFFI.swift` (e.g. `PeerChatContractBoltFFI.swift`, and remove old `<crate>FFI.h` / `<crate>FFI.modulemap`).
 
 2. **LowerCamelCase enum cases:**
 

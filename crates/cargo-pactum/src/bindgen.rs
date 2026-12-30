@@ -173,9 +173,10 @@ fn resolve_boltffi_config(cfg_path: &Path) -> Result<(PathBuf, Option<PathBuf>),
     ))
 }
 
-fn detect_installed_android_architectures() -> Vec<&'static str> {
+fn detect_installed_android_architectures(dir: &Path) -> Vec<&'static str> {
     let Ok(out) = Command::new("rustup")
         .args(["target", "list", "--installed"])
+        .current_dir(dir)
         .output()
     else {
         return Vec::new();
@@ -198,6 +199,21 @@ fn detect_installed_android_architectures() -> Vec<&'static str> {
     .filter(|(triple, _)| installed.contains(triple))
     .map(|(_, arch)| arch)
     .collect()
+}
+
+fn resolve_effective_out(
+    dir: &Path,
+    lang: &str,
+    out: Option<&Path>,
+    has_config: bool,
+) -> Result<Option<PathBuf>, String> {
+    if let Some(explicit) = out {
+        return make_abs_dir(explicit).map(Some);
+    }
+    if has_config {
+        return Ok(None);
+    }
+    make_abs_dir(&dir.join("generated").join(lang)).map(Some)
 }
 
 fn find_ancestor_node_modules_bins(roots: &[&Path]) -> Vec<PathBuf> {
@@ -501,11 +517,7 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
     }
     let features_arg = boltffi_features.join(",");
 
-    let out = make_abs_dir(
-        &opts
-            .out
-            .unwrap_or_else(|| opts.dir.join("generated").join(lang)),
-    )?;
+    let out = resolve_effective_out(&opts.dir, lang, opts.out.as_deref(), opts.config.is_some())?;
 
     let android_pack_out = if lang == "kotlin" && opts.copy_lib {
         opts.lib_out.as_deref().map(make_abs_dir).transpose()?
@@ -519,6 +531,7 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
             (parent, overlay, None)
         }
         None => {
+            let out_dir = out.as_deref().ok_or("missing output directory")?;
             let id = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
             // Place the temporary `boltffi.toml` directory inside the Cargo workspace
             // (under `target/` when inside the workspace) so `boltffi pack` commands
@@ -536,7 +549,7 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
             fs::create_dir_all(&tmp)
                 .map_err(|e| format!("failed to create temp config dir {}: {e}", tmp.display()))?;
             let android_archs = if android_pack_out.is_some() {
-                detect_installed_android_architectures()
+                detect_installed_android_architectures(&opts.dir)
             } else {
                 Vec::new()
             };
@@ -544,7 +557,7 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
                 &pkg,
                 &lib_name,
                 lang,
-                &out,
+                out_dir,
                 android_pack_out.as_deref(),
                 &android_archs,
                 opts.release,
@@ -558,7 +571,10 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
     let manifest_str = manifest_path
         .to_str()
         .ok_or("non-UTF-8 manifest path")?;
-    let out_str = out.to_str().ok_or("non-UTF-8 output path")?;
+    let out_str = out
+        .as_deref()
+        .map(|p| p.to_str().ok_or("non-UTF-8 output path"))
+        .transpose()?;
 
     let mut cmd = Command::new("boltffi");
     cmd.current_dir(&work_dir).args([
@@ -578,7 +594,11 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
 
     match lang {
         "wasm" => {
-            let bins = find_ancestor_node_modules_bins(&[&out, &opts.dir]);
+            let mut bin_roots: Vec<&Path> = vec![&opts.dir, &work_dir];
+            if let Some(out_dir) = out.as_deref() {
+                bin_roots.insert(0, out_dir);
+            }
+            let bins = find_ancestor_node_modules_bins(&bin_roots);
             if !bins.is_empty() {
                 let mut paths = bins;
                 if let Some(existing) = env::var_os("PATH") {
@@ -604,11 +624,17 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
                     cmd.args(["--python", &py_arg]);
                 }
             } else {
-                cmd.args(["generate", "python", "--output", out_str]);
+                cmd.args(["generate", "python"]);
+                if let Some(out_str) = out_str {
+                    cmd.args(["--output", out_str]);
+                }
             }
         }
         "swift" => {
-            cmd.args(["generate", "swift", "--output", out_str]);
+            cmd.args(["generate", "swift"]);
+            if let Some(out_str) = out_str {
+                cmd.args(["--output", out_str]);
+            }
         }
         "kotlin" => {
             if android_pack_out.is_some() {
@@ -617,14 +643,23 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
                     cmd.arg("--release");
                 }
             } else {
-                cmd.args(["generate", "kotlin", "--output", out_str]);
+                cmd.args(["generate", "kotlin"]);
+                if let Some(out_str) = out_str {
+                    cmd.args(["--output", out_str]);
+                }
             }
         }
         "java" => {
-            cmd.args(["generate", "java", "--output", out_str]);
+            cmd.args(["generate", "java"]);
+            if let Some(out_str) = out_str {
+                cmd.args(["--output", out_str]);
+            }
         }
         "cs" => {
-            cmd.args(["generate", "csharp", "--output", out_str]);
+            cmd.args(["generate", "csharp"]);
+            if let Some(out_str) = out_str {
+                cmd.args(["--output", out_str]);
+            }
         }
         _ => unreachable!(),
     }
@@ -636,12 +671,17 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
         return Err(format!("`boltffi` failed for `{pkg}` ({lang})"));
     }
 
-    if lang == "swift" && out.join("boltffi.h").is_file() {
-        let ffi_mod = format!("{}FFI", lib_name.to_upper_camel_case());
-        let modulemap = format!("module {ffi_mod} {{\n    header \"boltffi.h\"\n    export *\n}}\n");
-        let modulemap_path = out.join("module.modulemap");
-        fs::write(&modulemap_path, modulemap)
-            .map_err(|e| format!("failed to write {}: {e}", modulemap_path.display()))?;
+    if lang == "swift" {
+        if let Some(out_dir) = out.as_deref() {
+            if out_dir.join("boltffi.h").is_file() {
+                let ffi_mod = format!("{}FFI", lib_name.to_upper_camel_case());
+                let modulemap =
+                    format!("module {ffi_mod} {{\n    header \"boltffi.h\"\n    export *\n}}\n");
+                let modulemap_path = out_dir.join("module.modulemap");
+                fs::write(&modulemap_path, modulemap)
+                    .map_err(|e| format!("failed to write {}: {e}", modulemap_path.display()))?;
+            }
+        }
     }
 
     if lang == "cs" && opts.copy_lib {
@@ -668,14 +708,22 @@ fn run_single_bindgen(opts: SingleBindgenOpts) -> Result<i32, String> {
         }
         let profile_dir = target_dir.join(if opts.release { "release" } else { "debug" });
         let cdylib = find_cdylib(&profile_dir, &lib_name)?;
-        let lib_dest_dir = make_abs_dir(opts.lib_out.as_deref().unwrap_or(&out))?;
+        let lib_dest_dir = make_abs_dir(
+            opts.lib_out
+                .as_deref()
+                .or(out.as_deref())
+                .unwrap_or(&work_dir),
+        )?;
         let dest = lib_dest_dir.join(cdylib.file_name().ok_or("missing cdylib file name")?);
         fs::copy(&cdylib, &dest).map_err(|e| {
             format!("failed to copy {} -> {}: {e}", cdylib.display(), dest.display())
         })?;
     }
 
-    println!("generated {lang} bindings (BoltFFI) -> {}", out.display());
+    match out {
+        Some(ref out_dir) => println!("generated {lang} bindings (BoltFFI) -> {}", out_dir.display()),
+        None => println!("generated {lang} bindings (BoltFFI) via {}", work_dir.display()),
+    }
     Ok(0)
 }
 
@@ -868,6 +916,24 @@ mod tests {
         let (dir, overlay) = resolve_boltffi_config(&custom).unwrap();
         assert_eq!(dir, tmp);
         assert_eq!(overlay, Some(custom));
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn config_without_out_skips_default_generated_dir_fallback() {
+        let tmp = env::temp_dir().join(format!("pactum-out-fallback-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let with_cfg = resolve_effective_out(&tmp, "swift", None, true).unwrap();
+        assert_eq!(with_cfg, None);
+        assert!(!tmp.join("generated").exists());
+
+        let without_cfg = resolve_effective_out(&tmp, "swift", None, false).unwrap();
+        let expected = fs::canonicalize(tmp.join("generated").join("swift")).unwrap();
+        assert_eq!(without_cfg, Some(expected));
+        assert!(tmp.join("generated").join("swift").is_dir());
 
         let _ = fs::remove_dir_all(&tmp);
     }

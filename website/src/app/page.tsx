@@ -112,7 +112,7 @@ try {
     id: "wasm",
     label: "Browser & Node WASM",
     filename: "frontend/src/BookingForm.tsx (BoltFFI WASM)",
-    code: `import init, {
+    code: `import {
   Endpoint,
   HostFormat,
   encodeCreateBookingBodyHost,
@@ -126,7 +126,10 @@ const slotsLeft = wipRemaining(doingCount);
 // Normalizes + validates BEFORE bytes leave the browser (or Node.js):
 const bytes = encodeCreateBookingBodyHost(draft, HostFormat.Json);
 const { method, path } = routeOf(Endpoint.CreateBooking);
-await fetch(\`\${api}\${path}\`, { method, body: bytes.slice() });`,
+await fetch(\`\${api}\${path}\`, {
+  method,
+  body: bytes as Uint8Array<ArrayBuffer>,
+});`,
     capabilities: [
       "One BoltFFI package for Browser + Node.js",
       "Local #[norm], #[constraint] & #[export] logic",
