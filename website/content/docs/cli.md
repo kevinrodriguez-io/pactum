@@ -2,7 +2,7 @@
 title: CLI Reference (cargo pactum)
 description: "Complete command reference for cargo-pactum: init, add, bindgen, skill, check, idl, diff, schema, typescript/ts, openapi, and pactum.toml."
 section: Reference
-order: 14
+order: 15
 keywords:
   - cargo-pactum cli reference
   - cargo pactum check zero-io lint
@@ -103,11 +103,13 @@ cargo pactum ts [<idl.json> | -p <crate>] --client [--types-import ./types] [--r
 cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out openapi.json]
 ```
 
-### `skill`: Install the embedded Agent Skill offline
+### `skill`: Install the embedded Agent Skills offline
 
 ```bash
-cargo pactum skill [--dir <path>] [--global] [--claude]
+cargo pactum skill [--dir <path>] [--global] [--claude] [--migration | --all]
 ```
+
+Pass `--migration` to install the BoltFFI `0.33.2` upgrade skill (`pactum-migrate-boltffi`), or `--all` to install both `pactum` and `pactum-migrate-boltffi`.
 
 ## Declarative `pactum.toml`
 

@@ -133,6 +133,7 @@ contract! {
 | File | Use when |
 |---|---|
 | [references/setup-and-adoption.md](references/setup-and-adoption.md) | Greenfield setup, existing Rust/polyglot repos, `Cargo.toml` & BoltFFI target config |
+| [references/migrating-to-boltffi.md](references/migrating-to-boltffi.md) | Upgrading existing `pactum` repos from UniFFI / NAPI-RS / `ubrn` / Go to BoltFFI `0.33.2` (full skill: `pactum-migrate-boltffi`) |
 | [references/existing-rust-cores.md](references/existing-rust-cores.md) | Standardizing existing shared Rust cores (including `rust-domain`, custom FFI, `wasm-bindgen`, `serde` DTO crates) |
 | [references/adding-items.md](references/adding-items.md) | Step-by-step recipes for operations, commands, events, fields, rules & logic |
 | [references/versions.md](references/versions.md) | Pinning BoltFFI vs pure-Rust crates |

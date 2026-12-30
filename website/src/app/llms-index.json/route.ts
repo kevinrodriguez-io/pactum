@@ -67,6 +67,7 @@ export function GET() {
       llmsTxt: "/llms.txt",
       llmsFullTxt: "/llms-full.txt",
       skillMd: "/skill.md",
+      migrateSkillMd: "/migrate-skill.md",
       indexJson: "/llms-index.json",
       wellKnownLlmsTxt: "/.well-known/llms.txt",
       contentNegotiation:
@@ -76,6 +77,8 @@ export function GET() {
       cli: "cargo install cargo-pactum",
       skill: "npx skills add kevinrodriguez-io/pactum",
       skillOffline: "cargo pactum skill",
+      migrateSkill: "npx skills add kevinrodriguez-io/pactum --skill pactum-migrate-boltffi",
+      migrateSkillOffline: "cargo pactum skill --migration",
       tsClient: "npm install pactum-client",
     },
     docs: docs.map((doc) => ({

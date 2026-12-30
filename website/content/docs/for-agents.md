@@ -14,26 +14,32 @@ keywords:
 
 `pactum` is designed so coding agents (Claude Code, Cursor, Codex, Antigravity, Gemini CLI, OpenCode) author contract crates cleanly on the first pass without leaking IO, breaking wire keys, or skewing FFI versions.
 
-## 1. Install the `pactum` Agent Skill
+## 1. Install the `pactum` Agent Skills
 
-Install the canonical skill into your repository (`.agents/skills/pactum/`) or globally:
+Install the canonical authoring skill (`pactum`) and/or the BoltFFI `0.33.2` upgrade skill (`pactum-migrate-boltffi`) into your repository (`.agents/skills/`) or globally:
 
 ```bash
-# Install into the current repository
+# Install into the current repository (includes pactum + pactum-migrate-boltffi)
 npx skills add kevinrodriguez-io/pactum
+
+# Or install only the BoltFFI migration skill
+npx skills add kevinrodriguez-io/pactum --skill pactum-migrate-boltffi
 
 # Or install globally across all projects
 npx skills add kevinrodriguez-io/pactum -g
 ```
 
-Without Node/`npx`, install the exact same embedded skill offline via `cargo-pactum`:
+Without Node/`npx`, install the exact same embedded skills offline via `cargo-pactum`:
 
 ```bash
 # Writes `.agents/skills/pactum/` (add `--claude` for `.claude/skills` symlink)
 cargo pactum skill
 
-# Writes `~/.agents/skills/pactum/`
-cargo pactum skill --global
+# Writes `.agents/skills/pactum-migrate-boltffi/` (BoltFFI upgrade playbook)
+cargo pactum skill --migration
+
+# Writes both skills (add `--global` for `~/.agents/skills/`)
+cargo pactum skill --all
 ```
 
 > **Note:** `cargo pactum init` installs `.agents/skills/pactum/` automatically unless `--no-skill` is passed, and `cargo pactum check` validates skill frontmatter and structure automatically.
@@ -47,7 +53,8 @@ Every page on this documentation site is directly consumable as clean, structure
 | [`/llms.txt`](/llms.txt) | `text/markdown` | Standard `llmstxt.org` index mapping all docs, rules, and skill files |
 | [`/llms-full.txt`](/llms-full.txt) | `text/markdown` | Complete concatenated Markdown documentation corpus in one request |
 | [`/skill.md`](/skill.md) | `text/markdown` | Canonical `SKILL.md` mirrored byte-for-byte from `.agents/skills/pactum/SKILL.md` |
-| [`/skill/references/annotations-model.md`](/skill/references/annotations-model.md) | `text/markdown` | Canonical skill reference files (all 9 files available under `/skill/references/<name>`) |
+| [`/migrate-skill.md`](/migrate-skill.md) | `text/markdown` | BoltFFI `0.33.2` migration skill mirrored byte-for-byte from `.agents/skills/pactum-migrate-boltffi/SKILL.md` |
+| [`/skill/references/annotations-model.md`](/skill/references/annotations-model.md) | `text/markdown` | Canonical skill reference files (all 10 files available under `/skill/references/<name>`) |
 | [`/docs.md`](/docs.md) & `/docs/<slug>.md` | `text/markdown` | Raw Markdown for any individual documentation page (e.g. [`/docs/annotations.md`](/docs/annotations.md)) |
 | [`/llms-index.json`](/llms-index.json) | `application/json` | Structured JSON manifest of all doc pages, headings, word counts, and skill references |
 

@@ -2,7 +2,7 @@
 title: Pinned Versions & Examples
 description: Exact BoltFFI version pinning policy, workspace crate map, and six complete multi-language reference applications.
 section: Reference
-order: 15
+order: 16
 keywords:
   - pactum pinned versions boltffi 0.33.2
   - rust axum fastapi asp.net node.js wasm examples

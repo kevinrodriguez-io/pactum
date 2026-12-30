@@ -2,11 +2,11 @@
 
 This repository contains **pactum**, a transport-free Rust contract and shared business-logic library plus a CLI (`cargo-pactum`) and an agent skill for authoring contracts and pure domain logic.
 
-The skill lives in `.agents/skills/pactum/`. Its `SKILL.md` is the entry point; detailed material is in `references/`. Embedded copies for `cargo pactum init` / `cargo pactum skill` live in `crates/cargo-pactum/embedded-skill/` and must stay byte-for-byte identical to `.agents/skills/pactum/`.
+The skills live in `.agents/skills/pactum/` (contract authoring) and `.agents/skills/pactum-migrate-boltffi/` (BoltFFI `0.33.2` migration). Each skill's `SKILL.md` is the entry point; detailed material lives in `references/`. Embedded copies for `cargo pactum init` / `cargo pactum skill` live in `crates/cargo-pactum/embedded-skill/` and `crates/cargo-pactum/embedded-migrate-skill/` and must stay byte-for-byte identical to `.agents/skills/pactum/` and `.agents/skills/pactum-migrate-boltffi/`.
 
 ## Working in this repo
 
-- The canonical skill content is `.agents/skills/`: edit it there first, then sync `crates/cargo-pactum/embedded-skill/`.
+- The canonical skill content is `.agents/skills/`: edit it there first, then sync `crates/cargo-pactum/embedded-skill/` and `crates/cargo-pactum/embedded-migrate-skill/`.
 - `.claude/skills` is a pointer to `.agents/skills` so Claude Code and Grok can discover the skill. Never edit content through the pointer.
 - `CLAUDE.md` is a one-line import of this file. Keep it that way.
 - `SKILL.md` frontmatter must use only the six Agent Skills spec fields (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). Vendor extensions such as `paths`, `when_to_use`, or `argument-hint` cause hard errors on Anthropic's upload path.

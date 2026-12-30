@@ -4,8 +4,25 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const websiteRoot = path.resolve(__dirname, "..");
-const sourceDir = path.resolve(websiteRoot, "..", ".agents", "skills", "pactum");
-const targetDir = path.resolve(websiteRoot, "content", "skill");
+
+const SKILLS = [
+  {
+    name: "pactum",
+    sourceDir: path.resolve(websiteRoot, "..", ".agents", "skills", "pactum"),
+    targetDir: path.resolve(websiteRoot, "content", "skill"),
+  },
+  {
+    name: "pactum-migrate-boltffi",
+    sourceDir: path.resolve(
+      websiteRoot,
+      "..",
+      ".agents",
+      "skills",
+      "pactum-migrate-boltffi"
+    ),
+    targetDir: path.resolve(websiteRoot, "content", "skill-migrate-boltffi"),
+  },
+];
 
 function copyRecursive(src, dst) {
   fs.mkdirSync(dst, { recursive: true });
@@ -20,15 +37,17 @@ function copyRecursive(src, dst) {
   }
 }
 
-if (fs.existsSync(path.join(sourceDir, "SKILL.md"))) {
-  fs.rmSync(targetDir, { recursive: true, force: true });
-  copyRecursive(sourceDir, targetDir);
-  console.log(`Synced pactum skill from ${sourceDir} -> ${targetDir}`);
-} else if (fs.existsSync(path.join(targetDir, "SKILL.md"))) {
-  console.log(`Using bundled pactum skill at ${targetDir}`);
-} else {
-  console.error(
-    `Error: Neither ${sourceDir}/SKILL.md nor ${targetDir}/SKILL.md exists.`
-  );
-  process.exit(1);
+for (const { name, sourceDir, targetDir } of SKILLS) {
+  if (fs.existsSync(path.join(sourceDir, "SKILL.md"))) {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    copyRecursive(sourceDir, targetDir);
+    console.log(`Synced ${name} skill from ${sourceDir} -> ${targetDir}`);
+  } else if (fs.existsSync(path.join(targetDir, "SKILL.md"))) {
+    console.log(`Using bundled ${name} skill at ${targetDir}`);
+  } else {
+    console.error(
+      `Error: Neither ${sourceDir}/SKILL.md nor ${targetDir}/SKILL.md exists.`
+    );
+    process.exit(1);
+  }
 }

@@ -43,12 +43,20 @@ export interface SearchRecord {
 const CONTENT_DIR = path.join(process.cwd(), "content");
 const DOCS_DIR = path.join(CONTENT_DIR, "docs");
 const SKILL_DIR = path.join(CONTENT_DIR, "skill");
+const MIGRATE_SKILL_DIR = path.join(CONTENT_DIR, "skill-migrate-boltffi");
 const CANONICAL_SKILL_DIR = path.resolve(
   process.cwd(),
   "..",
   ".agents",
   "skills",
   "pactum"
+);
+const CANONICAL_MIGRATE_SKILL_DIR = path.resolve(
+  process.cwd(),
+  "..",
+  ".agents",
+  "skills",
+  "pactum-migrate-boltffi"
 );
 
 export function slugifyHeading(text: string): string {
@@ -198,6 +206,18 @@ export function getSkillMarkdown(): string {
   return fs.readFileSync(path.join(dir, "SKILL.md"), "utf8");
 }
 
+function resolveMigrateSkillDir(): string {
+  if (fs.existsSync(path.join(CANONICAL_MIGRATE_SKILL_DIR, "SKILL.md"))) {
+    return CANONICAL_MIGRATE_SKILL_DIR;
+  }
+  return MIGRATE_SKILL_DIR;
+}
+
+export function getMigrateSkillMarkdown(): string {
+  const dir = resolveMigrateSkillDir();
+  return fs.readFileSync(path.join(dir, "SKILL.md"), "utf8");
+}
+
 export function getSkillReferenceNames(): string[] {
   const refDir = path.join(resolveSkillDir(), "references");
   if (!fs.existsSync(refDir)) return [];
@@ -270,6 +290,7 @@ export function buildLlmsTxt(): string {
     "",
     "- [Complete Documentation Corpus](/llms-full.txt): Single-file concatenated Markdown of all docs and skill instructions",
     "- [Canonical Agent Skill](/skill.md): Byte-for-byte mirror of `.agents/skills/pactum/SKILL.md`",
+    "- [BoltFFI Migration Agent Skill](/migrate-skill.md): Byte-for-byte mirror of `.agents/skills/pactum-migrate-boltffi/SKILL.md`",
     "- [JSON Documentation Index](/llms-index.json): Machine-readable manifest of pages, headings, and skill references",
     "- Content negotiation: Send `Accept: text/markdown` to any `/docs/<slug>` URL to receive raw Markdown directly.",
     "",
@@ -298,10 +319,11 @@ export function buildLlmsTxt(): string {
 export function buildLlmsFullTxt(): string {
   const docs = getAllDocs();
   const skill = getSkillMarkdown();
+  const migrateSkill = getMigrateSkillMarkdown();
   const parts: string[] = [
     `# pactum v${SITE_VERSION}: Complete Documentation Corpus`,
     "",
-    "This file concatenates every documentation page and the canonical `pactum` Agent Skill into a single Markdown document for coding agents and LLM context windows.",
+    "This file concatenates every documentation page and the canonical `pactum` Agent Skills into a single Markdown document for coding agents and LLM context windows.",
     "",
     "---",
     "",
@@ -313,6 +335,13 @@ export function buildLlmsFullTxt(): string {
   }
 
   parts.push("# Canonical Agent Skill (`SKILL.md`)", "", skill.trim(), "");
+  parts.push("---", "");
+  parts.push(
+    "# BoltFFI Migration Agent Skill (`pactum-migrate-boltffi/SKILL.md`)",
+    "",
+    migrateSkill.trim(),
+    ""
+  );
 
   return parts.join("\n");
 }
@@ -370,6 +399,14 @@ export function getSearchIndex(): SearchRecord[] {
       href: "/skill.md",
       group: "Agent Endpoint",
       keywords: "skill claude cursor codex antigravity",
+    },
+    {
+      id: "agent:migrate-skill.md",
+      title: "/migrate-skill.md",
+      description: "BoltFFI 0.33.2 migration Agent Skill (pactum-migrate-boltffi)",
+      href: "/migrate-skill.md",
+      group: "Agent Endpoint",
+      keywords: "migrate boltffi uniffi napi ubrn skill upgrade",
     },
     {
       id: "agent:llms-index.json",

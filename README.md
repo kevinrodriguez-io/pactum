@@ -25,6 +25,8 @@
 
 > **Hard boundary:** Contract and logic crates (`*-contract`, `*-logic`) contain **zero** HTTP routers, WebSocket servers, database drivers, async runtimes, `std::{fs,net,process,env}` or `std::os::*` IO calls, compile-time `include*!` file embeds, `trait Controller`, `fn dispatch`, or `fn/mod ws_channel` definitions (enforced by `cargo pactum check` across default + optional feature dependency trees and `syn` AST inspection).
 
+> **Upgrading from UniFFI / NAPI-RS / `ubrn` / Go?** Follow the [BoltFFI Migration Guide](docs/migrating-to-boltffi.md) or install the dedicated migration skill (`npx skills add kevinrodriguez-io/pactum --skill pactum-migrate-boltffi` or `cargo pactum skill --migration`).
+
 ## Architecture
 
 <div align="center">
@@ -602,8 +604,8 @@ cargo pactum add operation get_item --method GET --path "/api/items/{id}" --resp
 cargo pactum bindgen --lang <python|kotlin|swift|java|cs|wasm> [--features <csv>] [--out <dir>] [--lib-out <dir>] [--python <exe>] [--release]
 cargo pactum bindgen --all [--only <csv>]
 
-# Install the `.agents/skills/pactum/` skill offline
-cargo pactum skill [--dir <path>] [--global] [--claude]
+# Install the `.agents/skills/pactum/` skill offline (`--migration` for BoltFFI upgrade skill, `--all` for both)
+cargo pactum skill [--dir <path>] [--global] [--claude] [--migration | --all]
 
 # Expand globbed workspace members (honoring exclude), check default + optional feature
 # dep trees for banned IO crates (with `[check]` overrides in `pactum.toml`), and AST-check .rs files

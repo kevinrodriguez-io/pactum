@@ -187,6 +187,7 @@ fn custom_lib_rs_path(crate_dir: &Path) -> Option<PathBuf> {
 
 pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     let root = args.dir;
+    let explicit_skill = args.skill.is_some();
     let skill_dir = args
         .skill
         .unwrap_or_else(|| root.join(".agents/skills/pactum"));
@@ -249,6 +250,13 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     if skill_dir.exists() {
         validate_skill_dir(&skill_dir)?;
         println!("ok skill spec: {}", skill_dir.display());
+    }
+    if !explicit_skill {
+        let migrate_skill_dir = root.join(".agents/skills/pactum-migrate-boltffi");
+        if migrate_skill_dir.exists() {
+            validate_skill_dir(&migrate_skill_dir)?;
+            println!("ok skill spec: {}", migrate_skill_dir.display());
+        }
     }
 
     Ok(0)
@@ -896,13 +904,13 @@ mod tests {
 
     #[test]
     fn validates_workspace_skill_spec() {
-        let skill_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
             .parent()
-            .unwrap()
-            .join(".agents/skills/pactum");
-        validate_skill_dir(&skill_dir).unwrap();
+            .unwrap();
+        validate_skill_dir(&repo_root.join(".agents/skills/pactum")).unwrap();
+        validate_skill_dir(&repo_root.join(".agents/skills/pactum-migrate-boltffi")).unwrap();
     }
 
     #[test]
