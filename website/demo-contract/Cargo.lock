@@ -48,18 +48,17 @@ dependencies = [
 
 [[package]]
 name = "pactum"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "pactum-annotations",
  "pactum-core",
  "pactum-macros",
  "serde",
- "serde_json",
 ]
 
 [[package]]
 name = "pactum-annotations"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "async-trait",
  "pactum-annotations-macros",
@@ -68,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-annotations-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "pactum-syntax",
  "proc-macro2",
@@ -77,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "pactum-annotations",
  "rmp-serde",
@@ -88,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "heck",
  "pactum-syntax",
@@ -108,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "pactum-syntax"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "heck",
  "proc-macro2",

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use heck::{ToKebabCase, ToSnakeCase};
 
+use crate::bindgen::{canonical_bindgen_lang, EXPECTED_BOLTFFI_VERSION};
 use crate::skill::install_skill;
 
 const PACTUM_VERSION_REQ: &str = concat!(
@@ -22,7 +23,7 @@ pub(crate) struct InitArgs {
     /// Also scaffold a pure FFI-free `*-logic` crate for shared business logic
     #[arg(long = "with-logic")]
     pub with_logic: bool,
-    /// Extra target setup (e.g. wasm,node,python,swift,kotlin,go,cs)
+    /// Extra target setup (e.g. wasm,python,swift,kotlin,java,cs)
     #[arg(long, value_delimiter = ',')]
     pub targets: Vec<String>,
     /// Skip scaffolding `.agents/skills/pactum/`
@@ -99,24 +100,11 @@ pub(crate) struct InitOptions {
     pub claude: bool,
 }
 
-fn canonical_target_lang(raw: &str) -> Option<&'static str> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "python" | "py" => Some("python"),
-        "swift" | "ios" => Some("swift"),
-        "kotlin" | "kt" | "android" => Some("kotlin"),
-        "go" | "golang" => Some("go"),
-        "cs" | "csharp" | "dotnet" => Some("cs"),
-        "node" | "napi" => Some("node"),
-        "wasm" | "wasm2" => Some("wasm"),
-        _ => None,
-    }
-}
-
 pub(crate) fn validate_targets(targets: &[String]) -> Result<(), String> {
     for raw in targets {
-        if canonical_target_lang(raw).is_none() {
+        if canonical_bindgen_lang(raw).is_none() {
             return Err(format!(
-                "unknown --targets value `{raw}` (expected one of: python, swift, kotlin, go, cs, node, wasm)"
+                "unknown --targets value `{raw}` (expected one of: python, swift, kotlin, java, cs, wasm/ts/node)"
             ));
         }
     }
@@ -147,43 +135,31 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
     let has_wasm = opts
         .targets
         .iter()
-        .any(|t| canonical_target_lang(t) == Some("wasm"));
-    let has_node = opts
-        .targets
-        .iter()
-        .any(|t| canonical_target_lang(t) == Some("node"));
+        .any(|t| canonical_bindgen_lang(t) == Some("wasm"));
 
-    let (contract_rel, logic_rel, node_rel) = match layout {
-        RepoLayout::Empty => (
-            "contract".to_string(),
-            "logic".to_string(),
-            "bindings-node".to_string(),
-        ),
+    let (contract_rel, logic_rel) = match layout {
+        RepoLayout::Empty => ("contract".to_string(), "logic".to_string()),
         RepoLayout::Workspace => {
             if dir.join("crates").is_dir() {
                 (
                     format!("crates/{}-contract", opts.slug),
                     format!("crates/{}-logic", opts.slug),
-                    format!("crates/{}-node", opts.slug),
                 )
             } else {
                 (
                     format!("{}-contract", opts.slug),
                     format!("{}-logic", opts.slug),
-                    format!("{}-node", opts.slug),
                 )
             }
         }
         RepoLayout::SinglePackage => (
             format!("crates/{}-contract", opts.slug),
             format!("crates/{}-logic", opts.slug),
-            format!("crates/{}-node", opts.slug),
         ),
     };
 
     let contract_pkg = format!("{}-contract", opts.slug);
     let logic_pkg = format!("{}-logic", opts.slug);
-    let node_pkg = format!("{}-node", opts.slug);
 
     if dir.join(&contract_rel).join("Cargo.toml").exists() {
         return Err(format!(
@@ -195,12 +171,6 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
         return Err(format!(
             "logic crate already exists at {}",
             dir.join(&logic_rel).display()
-        ));
-    }
-    if has_node && dir.join(&node_rel).join("Cargo.toml").exists() {
-        return Err(format!(
-            "Node NAPI crate already exists at {}",
-            dir.join(&node_rel).display()
         ));
     }
 
@@ -221,24 +191,6 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
     )?;
     new_members.push(contract_rel.clone());
     summary.push(format!("created contract crate: {contract_rel} ({contract_pkg})"));
-
-    if has_node {
-        write_node_crate(&dir.join(&node_rel), &node_pkg, &contract_pkg, &contract_rel, &node_rel)?;
-        new_members.push(node_rel.clone());
-        summary.push(format!("created Node NAPI crate: {node_rel} ({node_pkg})"));
-    }
-
-    if has_wasm {
-        let ubrn_path = dir.join("ubrn.config.yaml");
-        if !ubrn_path.exists() {
-            let ubrn_yaml = format!(
-                "rust:\n  directory: .\n  manifestPath: {contract_rel}/Cargo.toml\nwasm2:\n  features:\n    - uniffi\n  ts: src/generated\n"
-            );
-            fs::write(&ubrn_path, ubrn_yaml)
-                .map_err(|e| format!("failed to write {}: {e}", ubrn_path.display()))?;
-            summary.push("created ubrn.config.yaml for WASM2".to_string());
-        }
-    }
 
     match layout {
         RepoLayout::Empty => {
@@ -292,7 +244,7 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
 
     let pactum_toml_path = dir.join("pactum.toml");
     if !pactum_toml_path.exists() {
-        if let Some(toml) = render_pactum_toml(&contract_pkg, &node_pkg, &node_rel, &opts.targets) {
+        if let Some(toml) = render_pactum_toml(&contract_pkg, &opts.targets) {
             fs::write(&pactum_toml_path, toml)
                 .map_err(|e| format!("failed to write {}: {e}", pactum_toml_path.display()))?;
             summary.push("created pactum.toml (run `cargo pactum bindgen --all`)".to_string());
@@ -309,16 +261,11 @@ pub(crate) fn init_project(opts: &InitOptions) -> Result<Vec<String>, String> {
 }
 
 /// Render a `pactum.toml` with one `[[target]]` per recognised `--targets` entry.
-fn render_pactum_toml(
-    contract_pkg: &str,
-    node_pkg: &str,
-    node_rel: &str,
-    targets: &[String],
-) -> Option<String> {
+fn render_pactum_toml(contract_pkg: &str, targets: &[String]) -> Option<String> {
     let mut blocks: Vec<String> = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
     for raw in targets {
-        let Some(lang) = canonical_target_lang(raw) else {
+        let Some(lang) = canonical_bindgen_lang(raw) else {
             continue;
         };
         if seen.contains(&lang) {
@@ -326,10 +273,9 @@ fn render_pactum_toml(
         }
         seen.push(lang);
         let block = match lang {
-            "node" => format!(
-                "[[target]]\nlang = \"node\"\ncrate = \"{node_pkg}\"\nout = \"{node_rel}\"\n"
+            "wasm" => format!(
+                "[[target]]\nlang = \"wasm\"\ncrate = \"{contract_pkg}\"\nout = \"bindings/wasm\"\nrelease = true\n"
             ),
-            "wasm" => "[[target]]\nlang = \"wasm\"\ndir = \".\"\nrelease = true\n".to_string(),
             other => format!(
                 "[[target]]\nlang = \"{other}\"\ncrate = \"{contract_pkg}\"\nout = \"bindings/{other}\"\n"
             ),
@@ -496,18 +442,13 @@ fn write_contract_crate(
          \n\
          [features]\n\
          default = []\n\
-         uniffi = [\"dep:uniffi\"]\n\
+         boltffi = [\"dep:boltffi\"]\n\
          \n\
          [dependencies]\n\
          {logic_dep_line}\
-         async-trait = \"0.1\"\n\
+         boltffi = {{ version = \"={EXPECTED_BOLTFFI_VERSION}\", optional = true }}\n\
          pactum = \"{PACTUM_VERSION_REQ}\"\n\
-         serde = {{ version = \"1.0\", features = [\"derive\"] }}\n\
-         uniffi = {{ version = \"=0.31.2\", optional = true }}\n\
-         \n\
-         [target.'cfg(target_arch = \"wasm32\")'.dependencies]\n\
-         uniffi = {{ version = \"=0.31.2\", features = [\"wasm-unstable-single-threaded\"] }}\n\
-         uniffi-runtime-wasm = \"=0.31.0-8\"\n"
+         serde = {{ version = \"1.0\", features = [\"derive\"] }}\n"
     );
     fs::write(dir.join("Cargo.toml"), cargo_toml)
         .map_err(|e| format!("failed to write {pkg_name} Cargo.toml: {e}"))?;
@@ -521,8 +462,8 @@ fn write_contract_crate(
          pub mod logic;\n\
          pub use logic::*;\n\
          \n\
-         #[cfg(feature = \"uniffi\")]\n\
-         pactum::setup_uniffi!();\n\
+         #[cfg(feature = \"boltffi\")]\n\
+         pactum::setup_boltffi!();\n\
          \n\
          define_rule! {{\n\
              pub rule display_label: String => [\n\
@@ -532,7 +473,7 @@ fn write_contract_crate(
          }}\n\
          \n\
          #[export]\n\
-         #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]\n\
+         #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]\n\
          #[serde(rename_all = \"camelCase\")]\n\
          pub struct HealthView {{\n\
              pub ok: bool,\n\
@@ -602,67 +543,6 @@ fn write_contract_crate(
     Ok(())
 }
 
-fn write_node_crate(
-    dir: &Path,
-    node_pkg: &str,
-    contract_pkg: &str,
-    contract_rel: &str,
-    node_rel: &str,
-) -> Result<(), String> {
-    fs::create_dir_all(dir.join("src"))
-        .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
-    let rel_contract = relative_path(node_rel, contract_rel);
-    let cargo_toml = format!(
-        "[package]\n\
-         name = \"{node_pkg}\"\n\
-         version = \"0.1.0\"\n\
-         edition = \"2021\"\n\
-         rust-version = \"1.90\"\n\
-         \n\
-         [lib]\n\
-         crate-type = [\"cdylib\"]\n\
-         \n\
-         [dependencies]\n\
-         {contract_pkg} = {{ path = \"{rel_contract}\" }}\n\
-         napi = {{ version = \"=3.16.3\", default-features = false, features = [\"napi6\", \"async\"] }}\n\
-         napi-derive = \"=3.7.2\"\n\
-         pactum = \"{PACTUM_VERSION_REQ}\"\n\
-         serde_json = \"1.0\"\n\
-         \n\
-         [build-dependencies]\n\
-         napi-build = \"=2.7.0\"\n"
-    );
-    fs::write(dir.join("Cargo.toml"), cargo_toml)
-        .map_err(|e| format!("failed to write {node_pkg} Cargo.toml: {e}"))?;
-    fs::write(dir.join("build.rs"), "fn main() {\n    napi_build::setup();\n}\n")
-        .map_err(|e| format!("failed to write {node_pkg} build.rs: {e}"))?;
-
-    let contract_ident = contract_pkg.to_snake_case();
-    let lib_rs = format!(
-        "use {contract_ident} as contract;\n\
-         use napi::bindgen_prelude::*;\n\
-         use napi_derive::napi;\n\
-         \n\
-         pactum::setup_napi!();\n\
-         \n\
-         #[napi]\n\
-         pub fn contract_operations(env: &Env) -> Result<Unknown<'_>> {{\n\
-             let value = serde_json::to_value(contract::contract_operations())\n\
-                 .map_err(|e| Error::from_reason(e.to_string()))?;\n\
-             json_to_napi(env, &value)\n\
-         }}\n\
-         \n\
-         #[napi]\n\
-         pub fn contract_openapi_json() -> Result<String> {{\n\
-             contract::contract_openapi_json().map_err(pactum_err_to_napi)\n\
-         }}\n"
-    );
-    fs::write(dir.join("src/lib.rs"), lib_rs)
-        .map_err(|e| format!("failed to write {node_pkg} src/lib.rs: {e}"))?;
-
-    Ok(())
-}
-
 fn relative_path(from_rel: &str, to_rel: &str) -> String {
     let from_parts: Vec<&str> = from_rel.split('/').filter(|s| !s.is_empty()).collect();
     let to_parts: Vec<&str> = to_rel.split('/').filter(|s| !s.is_empty()).collect();
@@ -707,12 +587,12 @@ mod tests {
         assert!(green.join("Cargo.toml").exists());
         assert!(green.join("contract/Cargo.toml").exists());
         assert!(green.join("logic/Cargo.toml").exists());
-        assert!(green.join("bindings-node/Cargo.toml").exists());
-        assert!(green.join("ubrn.config.yaml").exists());
+        assert!(!green.join("bindings-node").exists());
+        assert!(!green.join("ubrn.config.yaml").exists());
         let cfg = crate::config::load_pactum_config(&green.join("pactum.toml")).unwrap();
         let langs: Vec<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
-        assert_eq!(langs, vec!["wasm", "node"]);
-        assert_eq!(cfg.targets[1].crate_name.as_deref(), Some("billing-node"));
+        assert_eq!(langs, vec!["wasm"]);
+        assert_eq!(cfg.targets[0].crate_name.as_deref(), Some("billing-contract"));
         assert!(green.join("pactum.toml").exists());
         assert!(green.join(".agents/skills/pactum/SKILL.md").exists());
         assert!(green.join(".agents/skills/pactum/references/setup-and-adoption.md").exists());
@@ -770,10 +650,9 @@ mod tests {
                 "python".into(),
                 "swift".into(),
                 "kotlin".into(),
-                "go".into(),
+                "java".into(),
                 "cs".into(),
-                "node".into(),
-                "wasm2".into(),
+                "wasm".into(),
             ],
             install_agent_skill: false,
             claude: false,
@@ -781,7 +660,7 @@ mod tests {
         .unwrap();
         let all_cfg = crate::config::load_pactum_config(&all_dir.join("pactum.toml")).unwrap();
         let langs: Vec<&str> = all_cfg.targets.iter().map(|t| t.lang.as_str()).collect();
-        assert_eq!(langs, vec!["python", "swift", "kotlin", "go", "cs", "node", "wasm"]);
+        assert_eq!(langs, vec!["python", "swift", "kotlin", "java", "cs", "wasm"]);
 
         let _ = fs::remove_dir_all(&base);
     }
@@ -789,19 +668,19 @@ mod tests {
     #[test]
     fn render_pactum_toml_covers_all_languages_and_aliases_and_parses() {
         let targets: Vec<String> = [
-            "py", "ios", "kt", "android", "golang", "dotnet", "NAPI", "wasm2", "python", "bogus",
+            "py", "ios", "kt", "android", "jvm", "dotnet", "node", "ts", "python", "bogus",
         ]
         .into_iter()
         .map(String::from)
         .collect();
-        let toml = render_pactum_toml("shop-contract", "shop-node", "crates/shop-node", &targets).unwrap();
+        let toml = render_pactum_toml("shop-contract", &targets).unwrap();
         let cfg = crate::config::parse_pactum_config(&toml).unwrap();
         let langs: Vec<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
-        assert_eq!(langs, vec!["python", "swift", "kotlin", "go", "cs", "node", "wasm"]);
+        assert_eq!(langs, vec!["python", "swift", "kotlin", "java", "cs", "wasm"]);
         assert_eq!(cfg.targets[0].crate_name.as_deref(), Some("shop-contract"));
-        assert!(cfg.targets[6].release);
-        assert!(render_pactum_toml("a", "b", "c", &[]).is_none());
-        assert!(render_pactum_toml("a", "b", "c", &["bogus".to_string()]).is_none());
+        assert!(cfg.targets[5].release);
+        assert!(render_pactum_toml("a", &[]).is_none());
+        assert!(render_pactum_toml("a", &["bogus".to_string()]).is_none());
     }
 
     #[test]

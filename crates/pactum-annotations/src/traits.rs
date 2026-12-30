@@ -201,8 +201,7 @@ impl<E: IntoAsyncError> AsyncCheckOutcome for Result<bool, E> {
 }
 
 /// Run synchronous + asynchronous checks resolved via a host-implemented capability trait `R`.
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 pub trait AsyncValidate<R: ?Sized + Sync, Scope = ()> {
     async fn validate_async(&self, resolver: &R) -> Result<(), AsyncValidationError> {
         self.validate_async_with(&ValidationContext::default(), resolver)
@@ -317,8 +316,7 @@ macro_rules! impl_noop_model_traits {
                 }
             }
 
-            #[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-            #[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+            #[::async_trait::async_trait]
             impl<R: ?Sized + Sync, S> AsyncValidate<R, S> for $ty {
                 async fn validate_async_with(
                     &self,
@@ -430,8 +428,7 @@ impl<S, T: ScopedValidate<S>> ScopedValidate<S> for Arc<T> {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync + Send> AsyncValidate<R, S> for Arc<T> {
     async fn validate_async_with(
         &self,
@@ -500,8 +497,7 @@ impl<S, T: ScopedValidate<S>, const N: usize> ScopedValidate<S> for [T; N] {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync, const N: usize> AsyncValidate<R, S>
     for [T; N]
 {
@@ -554,8 +550,7 @@ impl<S, T: ScopedValidate<S>> ScopedValidate<S> for Option<T> {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync> AsyncValidate<R, S> for Option<T> {
     async fn validate_async_with(
         &self,
@@ -587,8 +582,7 @@ impl<S, T: ScopedValidate<S>> ScopedValidate<S> for Box<T> {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync> AsyncValidate<R, S> for Box<T> {
     async fn validate_async_with(
         &self,
@@ -639,8 +633,7 @@ impl<S, T: ScopedValidate<S>> ScopedValidate<S> for Vec<T> {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync> AsyncValidate<R, S> for Vec<T> {
     async fn validate_async_with(
         &self,
@@ -705,8 +698,7 @@ impl<S, T: ScopedValidate<S>> ScopedValidate<S> for VecDeque<T> {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync> AsyncValidate<R, S> for VecDeque<T> {
     async fn validate_async_with(
         &self,
@@ -776,8 +768,7 @@ impl<S, T: ScopedValidate<S>> ScopedValidate<S> for BTreeSet<T> {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync> AsyncValidate<R, S> for BTreeSet<T> {
     async fn validate_async_with(
         &self,
@@ -855,8 +846,7 @@ impl<S, T: ScopedValidate<S>, H: BuildHasher> ScopedValidate<S> for HashSet<T, H
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, T: AsyncValidate<R, S> + Sync, H: BuildHasher + Sync> AsyncValidate<R, S>
     for HashSet<T, H>
 {
@@ -925,8 +915,7 @@ impl<S, K: std::fmt::Display, V: ScopedValidate<S>> ScopedValidate<S> for BTreeM
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<R: ?Sized + Sync, S, K: std::fmt::Display + Sync, V: AsyncValidate<R, S> + Sync>
     AsyncValidate<R, S> for BTreeMap<K, V>
 {
@@ -1003,8 +992,7 @@ impl<S, K: std::fmt::Display + Eq + Hash, V: ScopedValidate<S>, H: BuildHasher> 
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), ::async_trait::async_trait)]
-#[cfg_attr(target_arch = "wasm32", ::async_trait::async_trait(?Send))]
+#[::async_trait::async_trait]
 impl<
         R: ?Sized + Sync,
         S,

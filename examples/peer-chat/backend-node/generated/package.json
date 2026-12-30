@@ -1,0 +1,32 @@
+{
+  "name": "peer-chat-contract",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./peer_chat_contract.d.ts",
+      "browser": "./web.js",
+      "node": "./node.js",
+      "default": "./bundler.js"
+    }
+  },
+  "types": "./peer_chat_contract.d.ts",
+  "files": [
+    "bundler.js",
+    "node.js",
+    "peer_chat_contract.d.ts",
+    "peer_chat_contract.js",
+    "peer_chat_contract.js.map",
+    "peer_chat_contract_bg.wasm",
+    "peer_chat_contract_imports.d.ts",
+    "peer_chat_contract_imports.js",
+    "peer_chat_contract_imports.js.map",
+    "peer_chat_contract_node.d.ts",
+    "peer_chat_contract_node.js",
+    "peer_chat_contract_node.js.map",
+    "web.js"
+  ],
+  "dependencies": {
+    "@boltffi/runtime": "*"
+  }
+}

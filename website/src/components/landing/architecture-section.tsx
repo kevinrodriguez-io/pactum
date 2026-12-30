@@ -5,7 +5,7 @@ const GUARANTEES = [
     num: "01",
     title: "Hard zero-IO boundary enforced in CI",
     detail:
-      "`cargo pactum check` inspects default and non-NAPI feature dependency trees plus `syn` ASTs across `*-contract` and `*-logic` crates, banning HTTP routers, DB drivers, async runtimes, `std::{fs,net,process,env}`, `std::os::*`, and `include*!` embeds.",
+      "`cargo pactum check` inspects default and optional feature dependency trees plus `syn` ASTs across `*-contract` and `*-logic` crates, banning HTTP routers, DB drivers, async runtimes, `std::{fs,net,process,env}`, `std::os::*`, and `include*!` embeds.",
   },
   {
     num: "02",
@@ -100,10 +100,10 @@ export function ArchitectureSection() {
                   </p>
                   <ul className="mt-3 space-y-1.5 font-mono text-[12px] text-[var(--ink-secondary)]">
                     <li>Rust: Axum</li>
-                    <li>Python: FastAPI (UniFFI)</li>
-                    <li>Go: net/http (UniFFI)</li>
-                    <li>C#: ASP.NET Core (UniFFI)</li>
-                    <li>Node.js: NAPI-RS</li>
+                    <li>Python: FastAPI (BoltFFI)</li>
+                    <li>Java: JVM (BoltFFI)</li>
+                    <li>C#: ASP.NET Core (BoltFFI)</li>
+                    <li>Node.js: BoltFFI WASM</li>
                   </ul>
                 </div>
 
@@ -115,9 +115,9 @@ export function ArchitectureSection() {
                     Local checks · Shared logic · HTTP/WS
                   </p>
                   <ul className="mt-3 space-y-1.5 font-mono text-[12px] text-[var(--ink-secondary)]">
-                    <li>Browser / React (WASM2)</li>
-                    <li>Swift: iOS / macOS (UniFFI)</li>
-                    <li>Kotlin: Android / JVM (UniFFI)</li>
+                    <li>Browser / React (BoltFFI WASM)</li>
+                    <li>Swift: iOS / macOS (BoltFFI)</li>
+                    <li>Kotlin: Android / JVM (BoltFFI)</li>
                     <li>TypeScript (pactum-client)</li>
                     <li className="text-[var(--muted)]">
                       Zero-WASM: OpenAPI 3.1

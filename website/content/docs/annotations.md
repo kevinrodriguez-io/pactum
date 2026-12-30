@@ -12,7 +12,7 @@ keywords:
   - rust email phone uuid semver hostname validator
 ---
 
-Available directly from `pactum` (or standalone `pactum-annotations` with zero codec or UniFFI dependencies).
+Available directly from `pactum` (or standalone `pactum-annotations` with zero codec or BoltFFI dependencies).
 
 ## Two-Phase Pipeline
 
@@ -61,7 +61,7 @@ Both `encode` and `decode` run the exact same two-phase pipeline before returnin
 
 ## Composable Pipelines (`define_rule!`)
 
-Group normalizers and checks into reusable, composable rules while keeping struct fields plain Rust types (`String`, `i64`, etc.) across UniFFI and NAPI:
+Group normalizers and checks into reusable, composable rules while keeping struct fields plain Rust types (`String`, `i64`, etc.) across BoltFFI:
 
 ```rust
 pactum::define_rule! {

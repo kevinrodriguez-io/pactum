@@ -1,11 +1,10 @@
-use heck::ToSnakeCase;
 use pactum_syntax::scope::parse_scope_config;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
-use syn::{DeriveInput, Error, Ident, Item, Meta, Path, Result, TypeParamBound};
+use syn::{Error, Ident, Item, Meta, Path, Result, TypeParamBound};
 
 mod function;
 mod model;
@@ -140,48 +139,6 @@ pub fn expand(attr: TokenStream, item: Item) -> Result<TokenStream> {
     }
 }
 
-pub fn expand_derive(input: &DeriveInput) -> TokenStream {
-    let vis = &input.vis;
-    let name = &input.ident;
-    let snake = name.unraw().to_string().to_snake_case();
-    let decode_fn = format_ident!("decode_{snake}");
-    let encode_fn = format_ident!("encode_{snake}");
-    let decode_with_fn = format_ident!("decode_{snake}_with");
-    let encode_with_fn = format_ident!("encode_{snake}_with");
-    let max = DEFAULT_MAX_FRAME_BYTES;
-    quote! {
-        #vis fn #decode_fn(
-            bytes: &[u8],
-            format: ::pactum::Format,
-        ) -> ::core::result::Result<#name, ::pactum::Error> {
-            ::pactum::decode::<#name>(bytes, format, #max)
-        }
-
-        #vis fn #encode_fn(
-            value: #name,
-            format: ::pactum::Format,
-        ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
-            ::pactum::encode(value, format, #max)
-        }
-
-        #vis fn #decode_with_fn(
-            bytes: &[u8],
-            format: ::pactum::Format,
-            ctx: &::pactum::ValidationContext,
-        ) -> ::core::result::Result<#name, ::pactum::Error> {
-            ::pactum::decode_with::<#name>(bytes, format, #max, ctx)
-        }
-
-        #vis fn #encode_with_fn(
-            value: #name,
-            format: ::pactum::Format,
-            ctx: &::pactum::ValidationContext,
-        ) -> ::core::result::Result<::std::vec::Vec<u8>, ::pactum::Error> {
-            ::pactum::encode_with(value, format, #max, ctx)
-        }
-    }
-}
-
 pub(crate) fn cfg_for_feature(feature: Option<&str>) -> TokenStream {
     match feature {
         Some(f) => quote! { #[cfg(feature = #f)] },
@@ -296,27 +253,95 @@ mod tests {
     }
 
     #[test]
-    fn newtype_struct_uses_custom_newtype_instead_of_record_derive() {
+    fn newtype_struct_uses_boltffi_custom_type_instead_of_data() {
         let out = expand_ok(quote! {}, quote! { pub struct HostId(pub String); });
-        assert!(out.contains("custom_newtype"), "got: {out}");
-        assert!(!out.contains("uniffi :: Record"), "got: {out}");
+        assert!(out.contains("custom_type"), "got: {out}");
+        assert!(!out.contains("boltffi :: data"), "got: {out}");
     }
 
     #[test]
-    fn named_struct_still_derives_uniffi_record() {
+    fn named_struct_uses_boltffi_data() {
         let out = expand_ok(quote! {}, quote! { pub struct Named { pub name: String } });
-        assert!(out.contains("uniffi :: Record"), "got: {out}");
-        assert!(!out.contains("custom_newtype"), "got: {out}");
+        assert!(out.contains("boltffi :: data"), "got: {out}");
+        assert!(!out.contains("custom_type"), "got: {out}");
     }
 
     #[test]
-    fn fn_with_env_or_same_name_arg_is_hygienic() {
+    fn fn_with_same_name_arg_is_hygienic() {
         let out = expand_ok(
             quote! {},
             quote! { pub fn slug(slug: &str, env: &str) -> String { format!("{slug}-{env}") } },
         );
-        assert!(out.contains("__pactum_env"), "got: {out}");
         assert!(out.contains("super :: slug"), "got: {out}");
+        assert!(out.contains("boltffi :: export"), "got: {out}");
+    }
+
+    #[test]
+    fn sync_fn_preserves_borrowed_str_and_primitive_slices_while_async_lowers_to_owned() {
+        let sync_out = expand_ok(
+            quote! {},
+            quote! {
+                pub fn inspect(text: &str, bytes: &[u8], scores: &[i32], items: &[Item]) -> usize {
+                    text.len() + bytes.len() + scores.len() + items.len()
+                }
+            },
+        );
+        let sync_file: syn::File = syn::parse_str(&sync_out).expect("valid rust");
+        let sync_wrapper = sync_file
+            .items
+            .iter()
+            .find_map(|it| match it {
+                syn::Item::Mod(m) => m.content.as_ref().and_then(|(_, items)| {
+                    items.iter().find_map(|inner| match inner {
+                        syn::Item::Fn(f) => Some(quote!(#f).to_string()),
+                        _ => None,
+                    })
+                }),
+                _ => None,
+            })
+            .expect("boltffi wrapper fn");
+        assert!(sync_wrapper.contains("text : & str"), "got: {sync_wrapper}");
+        assert!(sync_wrapper.contains("bytes : & [u8]"), "got: {sync_wrapper}");
+        assert!(sync_wrapper.contains("scores : & [i32]"), "got: {sync_wrapper}");
+        assert!(
+            sync_wrapper.contains("items : :: std :: vec :: Vec < Item >"),
+            "got: {sync_wrapper}"
+        );
+
+        let async_out = expand_ok(
+            quote! {},
+            quote! {
+                pub async fn inspect_async(text: &str, bytes: &[u8], scores: &[i32]) -> usize {
+                    text.len() + bytes.len() + scores.len()
+                }
+            },
+        );
+        let async_file: syn::File = syn::parse_str(&async_out).expect("valid rust");
+        let async_wrapper = async_file
+            .items
+            .iter()
+            .find_map(|it| match it {
+                syn::Item::Mod(m) => m.content.as_ref().and_then(|(_, items)| {
+                    items.iter().find_map(|inner| match inner {
+                        syn::Item::Fn(f) => Some(quote!(#f).to_string()),
+                        _ => None,
+                    })
+                }),
+                _ => None,
+            })
+            .expect("boltffi async wrapper fn");
+        assert!(
+            async_wrapper.contains("text : :: std :: string :: String"),
+            "got: {async_wrapper}"
+        );
+        assert!(
+            async_wrapper.contains("bytes : :: std :: vec :: Vec < u8 >"),
+            "got: {async_wrapper}"
+        );
+        assert!(
+            async_wrapper.contains("scores : :: std :: vec :: Vec < i32 >"),
+            "got: {async_wrapper}"
+        );
     }
 
     #[test]

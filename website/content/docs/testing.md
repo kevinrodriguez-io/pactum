@@ -14,7 +14,7 @@ keywords:
   - snapshot test typescript openapi rust
 ---
 
-One of the largest practical payoffs of `pactum`'s zero-IO boundary is fast, deterministic testing. Because `*-contract` and `*-logic` crates feature-gate `uniffi` (`default = []`) and ban HTTP servers, databases, and async runtimes, `cargo test` compiles quickly and tests the exact validation rules, codecs, routes, and business logic that ship to Rust, Browser WASM2, Swift, Kotlin, Python, Go, C#, and Node.js, with zero simulators, Docker containers, or network calls.
+One of the largest practical payoffs of `pactum`'s zero-IO boundary is fast, deterministic testing. Because `*-contract` and `*-logic` crates feature-gate `boltffi` (`default = []`) and ban HTTP servers, databases, and async runtimes, `cargo test` compiles quickly and tests the exact validation rules, codecs, routes, and business logic that ship to Rust, Browser & Node.js WASM, Swift, Kotlin, Java, Python, and C#, with zero simulators, Docker containers, or network calls.
 
 ## 1. Wire Round-Trip Tests (`Format::Json` & `Format::Binary`)
 
@@ -251,7 +251,7 @@ Combine unit tests, doctests, scoped feature tests, zero-IO purity checks, and b
 # Run workspace tests, doctests, and scoped feature tests
 cargo test --workspace
 cargo test --doc --workspace
-cargo test -p todos-contract --features server,client
+cargo test -p todos-contract --features boltffi,server,client
 
 # Enforce zero-IO contract boundaries and skill spec
 cargo pactum check

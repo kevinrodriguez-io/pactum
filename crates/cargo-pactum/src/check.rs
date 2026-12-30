@@ -105,7 +105,7 @@ pub(crate) fn effective_banned_crates(cfg: Option<&crate::config::CheckConfig>) 
     banned
 }
 
-pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
+pub(crate) fn extract_optional_features(crate_dir: &Path) -> Vec<String> {
     let Ok(raw) = fs::read_to_string(crate_dir.join("Cargo.toml")) else {
         return Vec::new();
     };
@@ -126,7 +126,7 @@ pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
                     }
                 }
             }
-            if k != "default" && k != "napi" {
+            if k != "default" {
                 out.push(k.to_string());
             }
         }
@@ -139,7 +139,6 @@ pub(crate) fn extract_non_napi_features(crate_dir: &Path) -> Vec<String> {
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if is_opt
-                && dep_key != "napi"
                 && !explicit_dep_refs.contains(dep_key)
                 && !out.iter().any(|existing| existing == dep_key)
             {
@@ -188,6 +187,7 @@ fn custom_lib_rs_path(crate_dir: &Path) -> Option<PathBuf> {
 
 pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     let root = args.dir;
+    let explicit_skill = args.skill.is_some();
     let skill_dir = args
         .skill
         .unwrap_or_else(|| root.join(".agents/skills/pactum"));
@@ -216,7 +216,7 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
                 root.display()
             ));
         };
-        let feats = extract_non_napi_features(&crate_dir);
+        let feats = extract_optional_features(&crate_dir);
         if !feats.is_empty() {
             let joined = feats.join(",");
             check_cargo_tree_args(&root, pkg, &["--features", &joined], &banned_crates)?;
@@ -250,6 +250,13 @@ pub(crate) fn run_check_args(args: CheckArgs) -> Result<i32, String> {
     if skill_dir.exists() {
         validate_skill_dir(&skill_dir)?;
         println!("ok skill spec: {}", skill_dir.display());
+    }
+    if !explicit_skill {
+        let migrate_skill_dir = root.join(".agents/skills/pactum-migrate-boltffi");
+        if migrate_skill_dir.exists() {
+            validate_skill_dir(&migrate_skill_dir)?;
+            println!("ok skill spec: {}", migrate_skill_dir.display());
+        }
     }
 
     Ok(0)
@@ -897,13 +904,13 @@ mod tests {
 
     #[test]
     fn validates_workspace_skill_spec() {
-        let skill_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
             .parent()
-            .unwrap()
-            .join(".agents/skills/pactum");
-        validate_skill_dir(&skill_dir).unwrap();
+            .unwrap();
+        validate_skill_dir(&repo_root.join(".agents/skills/pactum")).unwrap();
+        validate_skill_dir(&repo_root.join(".agents/skills/pactum-migrate-boltffi")).unwrap();
     }
 
     #[test]
@@ -966,18 +973,18 @@ mod tests {
     }
 
     #[test]
-    fn extract_non_napi_features_omits_default_and_napi() {
+    fn extract_optional_features_omits_default() {
         let dir = env::temp_dir().join(format!("pactum-cli-feats-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             dir.join("Cargo.toml"),
-            "[package]\nname = \"demo-contract\"\n\n[features]\ndefault = []\nuniffi = []\nserver = []\nclient = []\nnapi = [\"tokio\"]\n",
+            "[package]\nname = \"demo-contract\"\n\n[features]\ndefault = []\nboltffi = []\nserver = []\nclient = []\n",
         )
         .unwrap();
 
-        let feats = extract_non_napi_features(&dir);
-        assert_eq!(feats, vec!["uniffi", "server", "client"]);
+        let feats = extract_optional_features(&dir);
+        assert_eq!(feats, vec!["boltffi", "server", "client"]);
 
         let _ = fs::remove_dir_all(&dir);
     }

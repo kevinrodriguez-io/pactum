@@ -1,12 +1,13 @@
 import {
-  BoardCommand,
-  BoardServerFrame,
   HostFormat,
   decodeBoardServerFrameHost,
   encodeBoardCommandHost,
+  type BoardServerFrame,
 } from "./generated/kanban_contract.js";
 
 const WS_URL = "ws://127.0.0.1:3106/ws/board";
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
 
 export function connectBoard(
   onFrame: (frame: BoardServerFrame) => void,
@@ -21,8 +22,8 @@ export function connectBoard(
   ws.onmessage = (msg) => {
     const bytes =
       msg.data instanceof ArrayBuffer
-        ? msg.data
-        : new TextEncoder().encode(String(msg.data)).buffer;
+        ? new Uint8Array(msg.data)
+        : utf8Encoder.encode(String(msg.data));
     try {
       onFrame(decodeBoardServerFrameHost(bytes, HostFormat.Json));
     } catch (err) {
@@ -34,20 +35,20 @@ export function connectBoard(
 
 export function sendMoveCard(ws: WebSocket | null, id: bigint, column: string): void {
   const bytes = encodeBoardCommandHost(
-    BoardCommand.MoveCard.new({ id, column }),
+    { tag: "MoveCard", id, column },
     HostFormat.Json,
   );
-  ws?.send(new TextDecoder().decode(bytes));
+  ws?.send(utf8Decoder.decode(bytes));
 }
 
 export function sendAssignCard(
   ws: WebSocket | null,
   id: bigint,
-  assignee: string | undefined,
+  assignee: string | null,
 ): void {
   const bytes = encodeBoardCommandHost(
-    BoardCommand.AssignCard.new({ id, assignee }),
+    { tag: "AssignCard", id, assignee },
     HostFormat.Json,
   );
-  ws?.send(new TextDecoder().decode(bytes));
+  ws?.send(utf8Decoder.decode(bytes));
 }

@@ -6,12 +6,12 @@ order: 6
 keywords:
   - share business logic rust frontend backend
   - share state machine swift kotlin typescript python
-  - pactum export vs uniffi export
+  - pactum export vs boltffi export
   - rust pure domain logic crate
   - live draft validation validate_model
 ---
 
-Contracts define what crosses the wire. **Business logic outside `pactum::contract!`** lets every surface (web, iOS, Android, desktop, CLI, and backend hosts) share any deterministic pure business logic without duplicating and drifting logic in TypeScript, Swift, Kotlin, Python, Go, or C#.
+Contracts define what crosses the wire. **Business logic outside `pactum::contract!`** lets every surface (web, iOS, Android, desktop, CLI, and backend hosts) share any deterministic pure business logic without duplicating and drifting logic in TypeScript, Swift, Kotlin, Java, Python, or C#.
 
 ## Two Complementary Layers
 
@@ -70,23 +70,31 @@ Use `Error::invalid(code, reason)` or `Error::field_invalid(field, code, reason)
 - **Module inside a contract crate (`src/logic.rs`):** Add `pub mod logic; pub use logic::*;` in `src/lib.rs` (see `examples/todos` and `examples/peer-chat`).
 - **Standalone `*-logic` crate:** Put reusable domain rules (`define_rule!`, policy functions, state machines) in a pure FFI-free `*-logic` crate depending only on `pactum`, then expose thin `#[export] pub fn` wrappers in `*-contract` (see `examples/kanban/logic`). `cargo pactum check` validates both `*-contract` and `*-logic` crates automatically.
 
-## Choosing `#[pactum::export]` vs Direct `#[uniffi::export]`
+## Choosing `#[pactum::export]` vs Direct `#[boltffi::export]`
 
-`pactum::setup_uniffi!()` invokes `uniffi::setup_scaffolding!()`, so standard `#[uniffi::export]` works directly alongside `pactum` too:
+`pactum::setup_boltffi!()` invokes `::boltffi::scaffolding!()`, so standard `#[boltffi::export]` works directly alongside `pactum` too:
 
 | Option | Use when | What it handles automatically |
 |---|---|---|
-| **`#[pactum::export]`** *(recommended)* | Node.js NAPI is in scope, you want `Result<T, Error>` / `FieldIssue` bridging, ergonomic `&str`/`&[T]`/`&T` params, or `feature = "uniffi"` gating | Generates `#[cfg(feature = "uniffi")] #[uniffi::export]` + `PactumBindError`/`PactumIssue` mapping **and** `#[cfg(feature = "napi")]` (`*_napi`) wrappers |
-| **Direct `#[uniffi::export]`** (`#[cfg_attr(feature = "uniffi", ::uniffi::export)]`) | UniFFI-only stacks (Swift, Kotlin, Python, Go, C#, Browser WASM2) or stateful `uniffi::Object` / custom `uniffi::Error` types | Native UniFFI scaffolding directly; requires manual NAPI forwarders if Node.js also calls it |
+| **`#[pactum::export]`** *(recommended)* | You want `Result<T, Error>` / `FieldIssue` bridging, ergonomic `&str`/`&[T]`/`&T` params, host-resolved async traits, or `feature = "boltffi"` gating | Generates `#[cfg(feature = "boltffi")] #[::boltffi::export]` + `PactumBindError`/`PactumIssue` mapping across Swift, Kotlin, Java, C#, Python, Browser WASM, and Node.js WASM |
+| **Direct `#[boltffi::export]`** (`#[cfg_attr(feature = "boltffi", ::boltffi::export)]`) | Pure functions without `pactum::Error` or stateful BoltFFI exported objects | Native BoltFFI scaffolding directly |
 
 ## Supported Signatures for `#[pactum::export] pub fn`
 
-| Rust parameter / return | UniFFI / WASM2 host signature | NAPI-RS (`*_napi`) |
+| Rust parameter / return | BoltFFI host signature (Swift / Kotlin / Java / C# / Python / WASM TS) | Crossing behavior |
 |---|---|---|
-| `&str` | `String` | JS `string` |
-| `&[T]` | `Vec<T>` / array | JS array |
-| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / `Option<T>` | JS object / primitive / `null \| undefined` |
-| `()` | `()` / `void` | `undefined` |
-| `T` (`#[export]` struct/enum or primitive) | `T` | JS object / primitive |
-| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / `Vec<PactumIssue>` | JS `{ field, code, reason }` |
-| `Result<T, Error>` | `Result<T, PactumBindError>` | Throws `Error` with JSON `Error` |
+| `&str` | `String` / `string` / `str` | **Zero-alloc borrow** on sync fns (owned `String` on `async fn`) |
+| `&[u8]` / primitive `&[T]` | `Data` / `ByteArray` / `Uint8Array` / `bytes` / typed slice | **Zero-alloc borrow** via `Bytes` / `DirectSlice<T>` on sync fns |
+| `&[NonPrimitive]` / `Vec<T>` | `[T]` / `List<T>` / `T[]` / `Array<T>` / `Sequence[T]` | Direct blit for `Copy` records (`DirectVec`), compact binary wire for complex records |
+| `&MyStruct` / owned `T` / `Option<T>` | `MyStruct` / `T` / nullable (`T?` / `T \| null` / `T \| None`) | Direct C-ABI / packed passing for `Copy` records and C-style enums |
+| `()` | `()` / `void` / `Unit` / `None` | Zero overhead |
+| `T` (`#[export]` struct/enum or primitive) | `T` | Direct for primitives, `Copy` records, and C-style enums |
+| `FieldIssue` / `Vec<FieldIssue>` | `PactumIssue` / list of `PactumIssue` | Structured error issue bridging |
+| `Result<T, Error>` | `Result<T, PactumBindError>` (throws typed `PactumBindError` / `PactumBindErrorException`) | Typed FFI exception with `code`, `reason`, `issues` |
+
+## BoltFFI Performance Best Practices
+
+- **Validate models directly in memory with `validate_<model>_host`:** Every non-unit `#[pactum::export]` struct and enum emits `validate_<snake>`, `validate_<snake>_with`, and `validate_<snake>_host`. Call `validate_<model>_host(value)` when you need normalized, validated data in memory with zero JSON/MessagePack serialization.
+- **Take `&str` and primitive `&[T]` on sync exports:** Synchronous `#[pactum::export] pub fn` keeps `&str`, `&[u8]`, and primitive `&[T]` (`bool`, `i8..i64`, `u16..u64`, `isize`, `usize`, `f32`, `f64`) borrowed across BoltFFI so Native targets skip Rust heap allocations. (`async fn` exports lower borrowed parameters to owned types automatically because Rust futures must hold them across `.await`.)
+- **Derive `Copy` on primitive-only structs:** Fixed-layout structs containing only primitives and C-style enums cross directly by value and via `DirectVec` without wire encoding.
+- **Batch hot list computations:** When rendering or scoring large lists, export one function accepting a collection (`Vec<Item>` or `&[T]`) instead of calling across FFI once per element. See [Client Tracks](/docs/clients) for browser/Node buffer and UI memoization practices.

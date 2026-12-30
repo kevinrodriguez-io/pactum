@@ -1,32 +1,36 @@
 ---
 title: Client Tracks
-description: Choose between Shared Rust Codecs & Logic (UniFFI/WASM2), Zero-WASM Typed TypeScript Client (pactum-client), or OpenAPI 3.1.
+description: Choose between Shared Rust Codecs & Logic (BoltFFI), Zero-WASM Typed TypeScript Client (pactum-client), or OpenAPI 3.1.
 section: Hosts & Clients
 order: 11
 keywords:
   - rust to typescript http websocket client
   - pactum-client npm
   - zero wasm typescript api client rust
-  - react wasm2 uniffi bindings
-  - swift ios kotlin android rust uniffi client
+  - react boltffi wasm bindings
+  - swift ios kotlin android rust boltffi client
   - openapi 3.1 client track
 ---
 
 `pactum` supports three distinct client consumption tracks so each frontend or mobile app chooses the exact trade-off between shared client-side execution and bundle weight.
 
-## Track 1: Shared Rust Codec & Logic (Swift, Kotlin, Browser WASM2)
+## Track 1: Shared Rust Codec & Logic (Swift, Kotlin, Java, Browser & Node.js WASM)
 
-Swift, Kotlin, and Browser WASM2 clients run the exact same Rust normalization, validation, and `#[export] pub fn` business logic locally in memory before bytes leave the device:
+Swift, Kotlin, Java, and Browser/Node.js WASM clients run the exact same Rust normalization, validation, and `#[export] pub fn` business logic locally in memory before bytes leave the device:
 
-1. Build a command or request body using generated native types.
+1. Build a command or request body using generated native types (in TypeScript, tagged enums use a plain `tag` discriminator and `Option<T>` maps to `T | null`).
 2. Encode and validate via `encodePeerCommandHost(...)` (or client-scoped `encodeCreateUserBodyClientHost(...)`).
 3. Send bytes using `URLSession`, `OkHttp`, or `fetch` with `routeOf(Endpoint)` / traversal-safe `formatPath(Endpoint, args)`.
-4. Decode response bytes with `decode*Host(...)`.
-5. Catch structured `PactumBindError::Invalid` (`PactumBindException.Invalid` in Kotlin/C#) to inspect `code`, `reason`, and `issues` (`field`, `code`, `reason`) directly with no JSON parsing required.
+4. Decode response bytes with `decode*Host(...)` (in JS/TS pass `new Uint8Array(await res.arrayBuffer())`).
+5. Catch structured `PactumBindError` / `PactumBindErrorException` to inspect `code`, `reason`, and `issues` (`field`, `code`, `reason`) directly with no JSON parsing required.
 
-**TypeScript (Browser WASM2):**
+**TypeScript (Browser BoltFFI WASM):**
 
 ```ts
+import init, { Endpoint, HostFormat, formatPath, routeOf } from "./generated/todos_contract";
+
+await init(await fetch(new URL("./generated/todos_contract_bg.wasm", import.meta.url)));
+
 const { method, colonPath } = routeOf(Endpoint.ListTodos);
 const path = formatPath(Endpoint.ListTodos, [userId.toString()]);
 const res = await fetch(`${api}${path}`, { method });
@@ -38,7 +42,29 @@ const res = await fetch(`${api}${path}`, { method });
 val (_, method, path, _, status) = routeOf(Endpoint.CREATE_GROUP)
 ```
 
-For split isomorphic builds, pin `uniffi = "=0.31.2"`, configure `wasm2.features: [uniffi, client]` in `ubrn.config.yaml`, and run `cargo pactum bindgen --lang <target> --features client`.
+For split isomorphic builds, pin `boltffi = "=0.33.2"` and run `cargo pactum bindgen --lang <target> --features client`.
+
+### BoltFFI Performance Best Practices
+
+Wire formats (`HostFormat.Json` and `HostFormat.Binary`) exist strictly for **IO edges** (HTTP requests/responses, WebSocket frames, disk, or database storage). Inside your application process, keep calls direct over BoltFFI:
+
+1. **Use direct in-memory calls instead of JSON/MsgPack round-trips.** Call generated `validate<Model>Host(value)` for in-memory model normalization/validation and `#[pactum::export] pub fn` for pure business logic — never serialize to JSON bytes just to cross FFI.
+2. **Validate and encode in one crossing on submit.** `encode*Host(body, format)` runs normalization, validation, and serialization in a single call. Use `validate*Host` or draft helpers for live form hints, then send directly through `encode*Host` on submit instead of validating twice.
+3. **Avoid redundant JS/TS buffer copies and per-frame codec allocations.**
+   - **Browser `fetch`:** BoltFFI's WASM `takeBytes()` already returns a freshly owned `Uint8Array<ArrayBuffer>`. Pass it straight to `fetch` without `.slice()`:
+
+     ```ts
+     const payload = encodeCreateTodoBodyHost(body, HostFormat.Json);
+     await fetch(`${api}${path}`, {
+       method,
+       headers: { "content-type": "application/json" },
+       body: payload as Uint8Array<ArrayBuffer>, // zero extra copy (avoid payload.slice())
+     });
+     ```
+
+   - **WebSockets:** Hoist `const utf8Encoder = new TextEncoder();` and `const utf8Decoder = new TextDecoder();` to module scope rather than allocating per frame. Better yet, use `HostFormat.Binary` (MessagePack) over binary WebSockets so `Uint8Array` / `Data` / `ByteArray` payloads cross with zero UTF-8 conversion.
+4. **Consume decoded typed unions directly — never decode and re-stringify.** Match on `frame.tag` (TS), `switch frame` (Swift), or `when (frame)` (Kotlin) directly rather than calling `JSON.stringify(decode*Host(...))`.
+5. **Memoize or batch UI list work.** Wrap render-time FFI calls in `useMemo` (or platform equivalents) keyed only on the values they depend on so unrelated keystrokes do not re-cross WASM/JNI/Swift FFI. For large lists, export a single batch `#[pactum::export] pub fn` rather than making `N` calls per frame.
 
 ## Track 2: Zero-WASM Typed TypeScript Client (`pactum-client`)
 

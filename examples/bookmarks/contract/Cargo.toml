@@ -11,16 +11,12 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [features]
 default = []
-uniffi = ["dep:uniffi"]
+boltffi = ["dep:boltffi"]
 
 [dependencies]
+boltffi = { workspace = true, optional = true }
 serde = { workspace = true }
-uniffi = { version = "=0.31.2", optional = true }
 pactum = { workspace = true }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-uniffi = { version = "=0.31.2", features = ["wasm-unstable-single-threaded"] }
-uniffi-runtime-wasm = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

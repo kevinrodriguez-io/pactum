@@ -14,7 +14,7 @@ export async function saveBookmark(body: CreateBookmarkBody): Promise<void> {
   const response = await fetch(`${api}${path}`, {
     method,
     headers: { "content-type": "application/json" },
-    body: bytes,
+    body: bytes as Uint8Array<ArrayBuffer>,
   });
   if (!response.ok) throw new Error(await response.text());
 }

@@ -8,6 +8,7 @@
     "test": "tsc --noEmit && tsx src/server.test.ts"
   },
   "dependencies": {
+    "@boltffi/runtime": "0.33.2",
     "express": "^5.1.0",
     "ws": "^8.18.3"
   },

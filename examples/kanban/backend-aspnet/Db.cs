@@ -1,5 +1,5 @@
 using Microsoft.Data.Sqlite;
-using uniffi.kanban_contract;
+using Pactum.KanbanContract;
 
 namespace KanbanBackend;
 

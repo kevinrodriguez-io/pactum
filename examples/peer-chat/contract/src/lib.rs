@@ -6,8 +6,8 @@ use pactum::{contract, define_rule, export, pactum_rule, Model};
 pub mod logic;
 pub use logic::*;
 
-#[cfg(feature = "uniffi")]
-pactum::setup_uniffi!();
+#[cfg(feature = "boltffi")]
+pactum::setup_boltffi!();
 
 define_rule! {
     pub rule message_body: String => [
@@ -85,13 +85,13 @@ pub struct SessionReady {
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct MessageAck {
     pub message_id: i64,
 }
 
 #[export]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Model)]
 pub struct OkView {
     pub ok: bool,
 }

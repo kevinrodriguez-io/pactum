@@ -2,7 +2,7 @@
 title: CLI Reference (cargo pactum)
 description: "Complete command reference for cargo-pactum: init, add, bindgen, skill, check, idl, diff, schema, typescript/ts, openapi, and pactum.toml."
 section: Reference
-order: 14
+order: 15
 keywords:
   - cargo-pactum cli reference
   - cargo pactum check zero-io lint
@@ -19,10 +19,10 @@ Install once via `cargo binstall cargo-pactum` (prebuilt binaries) or `cargo ins
 ### `init`: Scaffold a workspace or add to an existing repo
 
 ```bash
-cargo pactum init [name] [--with-logic] [--targets wasm,node,python,swift,kotlin,go,cs] [--no-skill]
+cargo pactum init [name] [--with-logic] [--targets wasm,python,swift,kotlin,java,cs] [--no-skill]
 ```
 
-- Creates `Cargo.toml`, `contract/`, optional `logic/` (`--with-logic`), `ubrn.config.yaml` (when `wasm` is selected), `bindings-node/` (when `node` is selected), `.agents/skills/pactum/` (unless `--no-skill`), and a ready-to-run `pactum.toml` whenever `--targets` is non-empty.
+- Creates `Cargo.toml`, `contract/`, optional `logic/` (`--with-logic`), `.agents/skills/pactum/` (unless `--no-skill`), and a ready-to-run `pactum.toml` whenever `--targets` is non-empty.
 - Inside an existing Cargo `[workspace]` or `[package]`, adds `crates/<name>-contract` without touching existing crates.
 
 ### `add`: Scaffold contract items
@@ -35,11 +35,11 @@ cargo pactum add command <VariantName> --reply <ReplyType> [--fields "id:String"
 cargo pactum add logic <fn_name>
 ```
 
-### `bindgen`: Build & generate polyglot bindings
+### `bindgen`: Build & generate polyglot BoltFFI bindings
 
 ```bash
 # Single target
-cargo pactum bindgen --lang <python|kotlin|swift|wasm|node|go|cs> [--features <csv>] [--out <dir>] [--lib-out <dir>] [--dir <frontend-dir>] [--release] [--no-format]
+cargo pactum bindgen --lang <python|kotlin|swift|java|cs|wasm> [--features <csv>] [--out <dir>] [--lib-out <dir>] [--python <exe>] [--release]
 
 # Every [[target]] declared in pactum.toml
 cargo pactum bindgen --all [--only <csv>]
@@ -51,7 +51,7 @@ cargo pactum bindgen --all [--only <csv>]
 cargo pactum check [--dir <path>] [--skill <dir>] [-p <crate>]...
 ```
 
-Expands globbed workspace members (honoring `exclude` and optional `pactum.toml` `[check]` overrides), inspects default and non-NAPI feature dependency trees for banned IO/DB/runtime crates, runs `syn` AST checks on `.rs` sources (catching aliased `std::{fs,net,process,env}`, `std::os::*`, `include*!` embeds, `build.rs`, `[lib] path`, `trait Controller`, `fn dispatch`, `fn/mod ws_channel`), and validates `.agents/skills/pactum/` frontmatter.
+Expands globbed workspace members (honoring `exclude` and optional `pactum.toml` `[check]` overrides), inspects default and optional feature dependency trees for banned IO/DB/runtime crates, runs `syn` AST checks on `.rs` sources (catching aliased `std::{fs,net,process,env}`, `std::os::*`, `include*!` embeds, `build.rs`, `[lib] path`, `trait Controller`, `fn dispatch`, `fn/mod ws_channel`), and validates `.agents/skills/pactum/` frontmatter.
 
 ### `doctor`: Diagnose toolchain & workspace health
 
@@ -59,7 +59,7 @@ Expands globbed workspace members (honoring `exclude` and optional `pactum.toml`
 cargo pactum doctor [--dir <path>] [--config <pactum.toml>] [--json]
 ```
 
-Checks Rust MSRV (`>= 1.90.0`), `pactum.toml` validity, discovered `*-contract` / `*-logic` crates, `Cargo.lock` `uniffi` version alignment, target-specific tools (`wasm32-unknown-unknown`, `wasm-opt`, `npx`, `@ubjs/*` versions, `uniffi-bindgen-go`, `uniffi-bindgen-cs`, Node.js `>= 18`), and `.agents/skills/pactum/` spec hygiene.
+Checks Rust MSRV (`>= 1.90.0`), `pactum.toml` validity, discovered `*-contract` / `*-logic` crates, `Cargo.lock` `boltffi` version alignment (`=0.33.2`), `boltffi` CLI version, target-specific tools (`wasm32-unknown-unknown`, `wasm-opt`, `@boltffi/runtime` versions, Node.js `>= 18`), and `.agents/skills/pactum/` spec hygiene.
 
 ### `dev`: Watch contract crates & sync artifacts/bindings
 
@@ -103,11 +103,13 @@ cargo pactum ts [<idl.json> | -p <crate>] --client [--types-import ./types] [--r
 cargo pactum openapi [<idl.json> | -p <crate>] [--routes <routes.json>] [--out openapi.json]
 ```
 
-### `skill`: Install the embedded Agent Skill offline
+### `skill`: Install the embedded Agent Skills offline
 
 ```bash
-cargo pactum skill [--dir <path>] [--global] [--claude]
+cargo pactum skill [--dir <path>] [--global] [--claude] [--migration | --all]
 ```
+
+Pass `--migration` to install the BoltFFI `0.33.2` upgrade skill (`pactum-migrate-boltffi`), or `--all` to install both `pactum` and `pactum-migrate-boltffi`.
 
 ## Declarative `pactum.toml`
 
@@ -122,7 +124,9 @@ out = "examples/todos/backend-python/generated"
 
 [[target]]
 lang = "wasm"
-dir = "examples/todos/frontend-react"
+crate = "todos-contract"
+features = ["client"]
+out = "examples/todos/frontend-react/src/generated"
 release = true
 
 [[artifact]]

@@ -29,7 +29,7 @@ export function GET() {
       "OpenAPI Generator",
       "tRPC",
       "Zod / JSON Schema",
-      "Hand-rolled UniFFI + NAPI-RS",
+      "Hand-rolled FFI + separate Node native addons",
     ],
     problemsSolved: [
       {
@@ -38,7 +38,7 @@ export function GET() {
         docUrl: "/docs/annotations.md",
       },
       {
-        problem: "Business logic drifting across Swift, Kotlin, TypeScript, Python, Go, C#, and Node.js",
+        problem: "Business logic drifting across Swift, Kotlin, Java, TypeScript, Python, C#, and Node.js",
         solution: "Export deterministic calculations, state machines, permissions, parsers, and validate_model via #[pactum::export] pub fn.",
         docUrl: "/docs/business-logic.md",
       },
@@ -48,8 +48,8 @@ export function GET() {
         docUrl: "/docs/hosts.md",
       },
       {
-        problem: "Hand-maintained NAPI-RS #[napi(object)] mirror structs and From boilerplate",
-        solution: "pactum::setup_napi!() and #[pactum::export] generate direct JS object codecs and async adapters automatically.",
+        problem: "Maintaining parallel Browser WASM and native Node.js addon mirror structs",
+        solution: "One BoltFFI WASM/TypeScript package serves both browsers (bundler/web) and Node.js (node.js) with typed discriminated unions and zero mirror structs.",
         docUrl: "/docs/existing-rust-cores.md",
       },
       {
@@ -67,6 +67,7 @@ export function GET() {
       llmsTxt: "/llms.txt",
       llmsFullTxt: "/llms-full.txt",
       skillMd: "/skill.md",
+      migrateSkillMd: "/migrate-skill.md",
       indexJson: "/llms-index.json",
       wellKnownLlmsTxt: "/.well-known/llms.txt",
       contentNegotiation:
@@ -76,6 +77,8 @@ export function GET() {
       cli: "cargo install cargo-pactum",
       skill: "npx skills add kevinrodriguez-io/pactum",
       skillOffline: "cargo pactum skill",
+      migrateSkill: "npx skills add kevinrodriguez-io/pactum --skill pactum-migrate-boltffi",
+      migrateSkillOffline: "cargo pactum skill --migration",
       tsClient: "npm install pactum-client",
     },
     docs: docs.map((doc) => ({

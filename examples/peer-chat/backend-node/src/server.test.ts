@@ -28,6 +28,7 @@ function once(socket: WebSocket): Promise<Record<string, unknown>> {
 }
 
 try {
+  await contract.initialized;
   await wait(400);
   const ada = await connect();
   const bea = await connect();

@@ -1,6 +1,6 @@
 # Annotations (Model & Composable Rules)
 
-Available directly from `pactum` (or standalone `pactum-annotations` with zero codec/UniFFI dependencies).
+Available directly from `pactum` (or standalone `pactum-annotations` with zero codec/BoltFFI dependencies).
 
 ## Traits
 
@@ -82,7 +82,7 @@ pactum::define_rule! {
 }
 ```
 
-Fields stay plain `String` across UniFFI/NAPI, `handle::parse(val)` runs standalone, and `ModelSchema` + JSON Schema receive the full expanded bounds and normalizers.
+Fields stay plain `String` across BoltFFI, `handle::parse(val)` runs standalone, and `ModelSchema` + JSON Schema receive the full expanded bounds and normalizers.
 
 ## `#[constraint(...)]`
 

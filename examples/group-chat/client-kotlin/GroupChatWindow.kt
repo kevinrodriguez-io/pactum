@@ -4,14 +4,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import uniffi.group_chat_contract.GroupCommand
-import uniffi.group_chat_contract.GroupEvent
-import uniffi.group_chat_contract.GroupServerFrame
-import uniffi.group_chat_contract.HostFormat
-import uniffi.group_chat_contract.decodeGroupServerFrameHost
-import uniffi.group_chat_contract.encodeGroupCommandHost
+import pactum.group_chat_contract.GroupCommand
+import pactum.group_chat_contract.GroupEvent
+import pactum.group_chat_contract.GroupServerFrame
+import pactum.group_chat_contract.HostFormat
+import pactum.group_chat_contract.decodeGroupServerFrameHost
+import pactum.group_chat_contract.encodeGroupCommandHost
 
-/** Compose Desktop host using generated `group_chat_contract` UniFFI bindings. */
+/** Compose Desktop host using generated `group_chat_contract` BoltFFI bindings. */
 class GroupSocket(
     base: String,
     slug: String,

@@ -6,8 +6,8 @@ use pactum::{contract, export, Model};
 pub mod logic;
 pub use logic::*;
 
-#[cfg(feature = "uniffi")]
-pactum::setup_uniffi!();
+#[cfg(feature = "boltffi")]
+pactum::setup_boltffi!();
 
 #[export(feature = "server")]
 pub trait UserStore {

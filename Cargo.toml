@@ -10,7 +10,6 @@ members = [
     "crates/pactum-axum",
     "crates/cargo-pactum",
     "examples/peer-chat/contract",
-    "examples/peer-chat/bindings-node",
     "examples/todos/contract",
     "examples/group-chat/contract",
     "examples/group-chat/backend-axum",
@@ -30,10 +29,10 @@ default-members = [
     "crates/pactum-axum",
     "crates/cargo-pactum",
 ]
-exclude = ["uniffi-bindgen", "website/demo-contract"]
+exclude = ["website/demo-contract"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.90"
 license = "Apache-2.0"
@@ -47,28 +46,24 @@ unsafe_op_in_unsafe_fn = "warn"
 all = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
-pactum-syntax = { path = "crates/pactum-syntax", version = "0.7.0" }
-pactum-annotations-macros = { path = "crates/pactum-annotations-macros", version = "0.7.0" }
-pactum-annotations = { path = "crates/pactum-annotations", version = "0.7.0" }
-pactum-core = { path = "crates/pactum-core", version = "0.7.0", default-features = false }
-pactum-macros = { path = "crates/pactum-macros", version = "0.7.0", default-features = false }
-pactum = { path = "crates/pactum", version = "0.7.0" }
-pactum-axum = { path = "crates/pactum-axum", version = "0.7.0" }
+pactum-syntax = { path = "crates/pactum-syntax", version = "0.8.0" }
+pactum-annotations-macros = { path = "crates/pactum-annotations-macros", version = "0.8.0" }
+pactum-annotations = { path = "crates/pactum-annotations", version = "0.8.0" }
+pactum-core = { path = "crates/pactum-core", version = "0.8.0", default-features = false }
+pactum-macros = { path = "crates/pactum-macros", version = "0.8.0", default-features = false }
+pactum = { path = "crates/pactum", version = "0.8.0" }
+pactum-axum = { path = "crates/pactum-axum", version = "0.8.0" }
 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 rmp-serde = "1.3"
 thiserror = "2.0"
 async-trait = "0.1"
-uniffi = { version = "=0.31.2", features = ["cli"] }
+boltffi = "=0.33.2"
 syn = { version = "3.0", features = ["full", "extra-traits"] }
 quote = "1.0"
 proc-macro2 = "1.0"
 heck = "0.5"
-uniffi-runtime-wasm = "=0.31.0-8"
-napi = { version = "=3.16.3", default-features = false, features = ["napi6"] }
-napi-derive = "=3.7.2"
-napi-build = "=2.7.0"
 
 [profile.release]
 opt-level = "z"

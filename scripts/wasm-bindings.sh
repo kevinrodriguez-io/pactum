@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Rebuild the contract wasm staged next to the generated TypeScript.
+# Rebuild the contract BoltFFI WASM + TypeScript package staged in src/generated.
 # dev: cargo's debug profile, so panic traces and names stay in the module.
-# build: the workspace `wasm` profile, then wasm-opt.
+# build: release profile with wasm-opt -Oz via BoltFFI.
 set -euo pipefail
 
 mode="${1:-dev}"
@@ -10,13 +10,18 @@ if [[ "$mode" != "dev" && "$mode" != "build" ]]; then
   exit 1
 fi
 
-if [[ "$mode" == "build" ]]; then
-  npx ubrn build wasm2 --config ubrn.config.yaml --profile wasm
-  shopt -s nullglob
-  for file in src/generated/*.wasm; do
-    wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int "$file" -o "$file.opt"
-    mv "$file.opt" "$file"
-  done
-else
-  npx ubrn build wasm2 --config ubrn.config.yaml
+app_dir="$(pwd)"
+example="$(basename "$(cd .. && pwd)")"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+crate="${example}-contract"
+
+extra_args=()
+if [[ "$example" == "todos" ]]; then
+  extra_args+=(--features client)
 fi
+if [[ "$mode" == "build" ]]; then
+  extra_args+=(--release)
+fi
+
+cargo run --manifest-path "$root/Cargo.toml" -p cargo-pactum -- \
+  bindgen --lang wasm --crate "$crate" --dir "$root" --out "$app_dir/src/generated" "${extra_args[@]}"

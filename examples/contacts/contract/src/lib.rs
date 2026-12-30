@@ -1,4 +1,4 @@
-//! Zero-WASM OpenAPI contact directory contract. No IO, no UniFFI, no WASM.
+//! Zero-WASM OpenAPI contact directory contract. No IO, no BoltFFI, no WASM.
 #![allow(unexpected_cfgs)]
 
 use serde::{Deserialize, Serialize};

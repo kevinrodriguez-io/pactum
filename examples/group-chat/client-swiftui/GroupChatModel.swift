@@ -1,6 +1,6 @@
 import Foundation
 
-/// macOS SwiftUI host using generated `group_chat_contract` UniFFI bindings.
+/// macOS SwiftUI host using generated `group_chat_contract` BoltFFI bindings.
 @MainActor
 final class GroupChatModel: ObservableObject {
     @Published var lines: [String] = []

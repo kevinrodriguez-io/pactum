@@ -14,26 +14,32 @@ keywords:
 
 `pactum` is designed so coding agents (Claude Code, Cursor, Codex, Antigravity, Gemini CLI, OpenCode) author contract crates cleanly on the first pass without leaking IO, breaking wire keys, or skewing FFI versions.
 
-## 1. Install the `pactum` Agent Skill
+## 1. Install the `pactum` Agent Skills
 
-Install the canonical skill into your repository (`.agents/skills/pactum/`) or globally:
+Install the canonical authoring skill (`pactum`) and/or the BoltFFI `0.33.2` upgrade skill (`pactum-migrate-boltffi`) into your repository (`.agents/skills/`) or globally:
 
 ```bash
-# Install into the current repository
+# Install into the current repository (includes pactum + pactum-migrate-boltffi)
 npx skills add kevinrodriguez-io/pactum
+
+# Or install only the BoltFFI migration skill
+npx skills add kevinrodriguez-io/pactum --skill pactum-migrate-boltffi
 
 # Or install globally across all projects
 npx skills add kevinrodriguez-io/pactum -g
 ```
 
-Without Node/`npx`, install the exact same embedded skill offline via `cargo-pactum`:
+Without Node/`npx`, install the exact same embedded skills offline via `cargo-pactum`:
 
 ```bash
 # Writes `.agents/skills/pactum/` (add `--claude` for `.claude/skills` symlink)
 cargo pactum skill
 
-# Writes `~/.agents/skills/pactum/`
-cargo pactum skill --global
+# Writes `.agents/skills/pactum-migrate-boltffi/` (BoltFFI upgrade playbook)
+cargo pactum skill --migration
+
+# Writes both skills (add `--global` for `~/.agents/skills/`)
+cargo pactum skill --all
 ```
 
 > **Note:** `cargo pactum init` installs `.agents/skills/pactum/` automatically unless `--no-skill` is passed, and `cargo pactum check` validates skill frontmatter and structure automatically.
@@ -47,7 +53,8 @@ Every page on this documentation site is directly consumable as clean, structure
 | [`/llms.txt`](/llms.txt) | `text/markdown` | Standard `llmstxt.org` index mapping all docs, rules, and skill files |
 | [`/llms-full.txt`](/llms-full.txt) | `text/markdown` | Complete concatenated Markdown documentation corpus in one request |
 | [`/skill.md`](/skill.md) | `text/markdown` | Canonical `SKILL.md` mirrored byte-for-byte from `.agents/skills/pactum/SKILL.md` |
-| [`/skill/references/annotations-model.md`](/skill/references/annotations-model.md) | `text/markdown` | Canonical skill reference files (all 9 files available under `/skill/references/<name>`) |
+| [`/migrate-skill.md`](/migrate-skill.md) | `text/markdown` | BoltFFI `0.33.2` migration skill mirrored byte-for-byte from `.agents/skills/pactum-migrate-boltffi/SKILL.md` |
+| [`/skill/references/annotations-model.md`](/skill/references/annotations-model.md) | `text/markdown` | Canonical skill reference files (all 10 files available under `/skill/references/<name>`) |
 | [`/docs.md`](/docs.md) & `/docs/<slug>.md` | `text/markdown` | Raw Markdown for any individual documentation page (e.g. [`/docs/annotations.md`](/docs/annotations.md)) |
 | [`/llms-index.json`](/llms-index.json) | `application/json` | Structured JSON manifest of all doc pages, headings, word counts, and skill references |
 
@@ -69,7 +76,7 @@ When working in a `pactum` codebase, agents must uphold these eight invariants:
 2. **Never generate handlers in contract crates.** Author types, `#[norm]`/`#[check]`/`#[constraint]`, `define_rule!`, `#[pactum_rule]`, `#[reply(Type)]`, `pactum::contract!`, `#[pactum::export] pub trait`, and `#[pactum::export] pub [async] fn`. Never add `Controller`, `dispatch`, routers, or `ws_channel`.
 3. **Share business logic in Rust instead of duplicating it.** Put pricing/fee/quota calculations, state machines, permission checks, derived UI state, parsers, live draft validators (`pactum::validate_model`), and host-resolved async logic outside `pactum::contract!`.
 4. **Scope server-only / client-only checks cleanly.** Use `#[check(server(...))]`, `#[check(client(...))]`, and `#[export(scope(server, resolver = ServerDb, feature = "server"))]` with `cargo pactum bindgen --features server|client`.
-5. **Pin FFI crates exactly** (`uniffi = "=0.31.2"`, `uniffi-runtime-wasm = "=0.31.0-8"`, `napi = "=3.16.3"`). Pure-Rust dependencies use SemVer ranges locked by `Cargo.lock`.
+5. **Pin BoltFFI crates and CLI exactly** (`boltffi = "=0.33.2"`, `boltffi_cli` `0.33.2`, `@boltffi/runtime@0.33.2`). Pure-Rust dependencies use SemVer ranges locked by `Cargo.lock`.
 6. **One reply type per command.** Every variant of a WebSocket command enum requires `#[reply(ReplyType)]` (verified at compile time).
 7. **Single `pactum` dependency in contracts & logic crates.** `pactum` re-exports `Model`, `define_rule`, `pactum_rule`, `export`, `async_trait`, `describe`, `contract`, `Error`, `Format`, `validate_model`, `validate_model_scoped`, and `validate_model_async`.
 8. **Export typed `Endpoint` metadata, never router glue.** Annotate HTTP operations with `@ METHOD "/path/{id}" = status` so hosts bind routes from `Endpoint` / `route_of` instead of hardcoding URL strings.
@@ -83,14 +90,14 @@ When working in a `pactum` codebase, agents must uphold these eight invariants:
 cargo pactum schema -p bookings-contract --format agent-tools --out tools.json
 ```
 
-Or call `contract_agent_tools_json()` (plus `*_host` / `*_napi` wrappers) from Rust, Python, Node.js, Go, C#, Swift, or Kotlin.
+Or call `contract_agent_tools_json()` (plus `*_host` wrappers) from Rust, Python, Node.js, Java, C#, Swift, or Kotlin.
 
 ## 5. Copyable Prompt Snippet for Any Coding Agent
 
 Paste this into your agent instructions (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or chat prompt) when onboarding a repository:
 
 ```markdown
-This repository uses `pactum` (v0.7.0) for transport-free Rust contracts and shared pure business logic.
+This repository uses `pactum` (v0.8.0) for transport-free Rust contracts and shared pure business logic.
 Before editing contracts or adding endpoints/commands/rules, read `/skill.md` (or `.agents/skills/pactum/SKILL.md`).
 Keep `*-contract` and `*-logic` crates strictly free of IO, databases, async runtimes, and router/handler glue.
 After every contract edit, run `cargo test --workspace && cargo pactum check` and regenerate bindings with `cargo pactum bindgen`.

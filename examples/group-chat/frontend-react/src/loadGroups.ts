@@ -12,5 +12,5 @@ export async function loadGroups(): Promise<GroupView[]> {
   const { method, path } = routeOf(Endpoint.ListGroups);
   const response = await fetch(`${http}${path}`, { method });
   if (!response.ok) throw new Error(await response.text());
-  return decodeGroupListViewHost(await response.arrayBuffer(), HostFormat.Json).groups;
+  return decodeGroupListViewHost(new Uint8Array(await response.arrayBuffer()), HostFormat.Json).groups;
 }

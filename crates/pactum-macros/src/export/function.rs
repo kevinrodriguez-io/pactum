@@ -55,7 +55,34 @@ fn extract_trait_object_param(ty: &Type) -> Option<(Path, bool)> {
     }
 }
 
-fn lower_ref_param(ty: &Type, arg_ident: &Ident) -> Result<(TokenStream, TokenStream, bool)> {
+fn is_boltffi_primitive(ty: &Type) -> bool {
+    let Type::Path(p) = ty else { return false };
+    let Some(ident) = p.path.get_ident() else {
+        return false;
+    };
+    matches!(
+        ident.to_string().as_str(),
+        "bool"
+            | "i8"
+            | "u8"
+            | "i16"
+            | "u16"
+            | "i32"
+            | "u32"
+            | "i64"
+            | "u64"
+            | "isize"
+            | "usize"
+            | "f32"
+            | "f64"
+    )
+}
+
+fn lower_ref_param(
+    ty: &Type,
+    arg_ident: &Ident,
+    is_async: bool,
+) -> Result<(TokenStream, TokenStream)> {
     match ty {
         Type::Reference(ref_ty) => {
             if ref_ty.mutability.is_some() {
@@ -66,16 +93,24 @@ fn lower_ref_param(ty: &Type, arg_ident: &Ident) -> Result<(TokenStream, TokenSt
             }
             match &*ref_ty.elem {
                 Type::Path(p) if p.path.is_ident("str") => {
-                    Ok((quote!(::std::string::String), quote!(&#arg_ident), true))
+                    if is_async {
+                        Ok((quote!(::std::string::String), quote!(&#arg_ident)))
+                    } else {
+                        Ok((quote!(&str), quote!(#arg_ident)))
+                    }
                 }
                 Type::Slice(slice_ty) => {
                     let elem = &slice_ty.elem;
-                    Ok((quote!(::std::vec::Vec<#elem>), quote!(&#arg_ident), true))
+                    if !is_async && is_boltffi_primitive(elem) {
+                        Ok((quote!(&[#elem]), quote!(#arg_ident)))
+                    } else {
+                        Ok((quote!(::std::vec::Vec<#elem>), quote!(&#arg_ident)))
+                    }
                 }
-                other => Ok((quote!(#other), quote!(&#arg_ident), true)),
+                other => Ok((quote!(#other), quote!(&#arg_ident))),
             }
         }
-        other => Ok((quote!(#other), quote!(#arg_ident), false)),
+        other => Ok((quote!(#other), quote!(#arg_ident))),
     }
 }
 
@@ -99,20 +134,14 @@ pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream>
     }
 
     let cfg = cfg_for_feature(opts.feature.as_deref());
-    let vis = &item.vis;
     let is_async = item.sig.asyncness.is_some();
     let fn_ident = &item.sig.ident;
     let fn_name_str = fn_ident.unraw().to_string();
     let snake = fn_name_str.to_snake_case();
-    let uniffi_fn = format_ident!("__pactum_uniffi_{snake}");
-    let uniffi_mod = format_ident!("__pactum_uniffi_fn_{snake}");
-    let napi_fn = format_ident!("{snake}_napi");
-    let napi_mod = format_ident!("__pactum_napi_fn_{snake}");
+    let boltffi_mod = format_ident!("__pactum_boltffi_fn_{snake}");
 
-    let mut uniffi_params = Vec::new();
-    let mut uniffi_pre_calls = Vec::new();
-    let mut napi_params = Vec::new();
-    let mut napi_decodes = Vec::new();
+    let mut boltffi_params = Vec::new();
+    let mut boltffi_pre_calls = Vec::new();
     let mut call_args = Vec::new();
 
     for input in &item.sig.inputs {
@@ -133,38 +162,28 @@ pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream>
                 let arg_ident = &pat_ident.ident;
 
                 if let Some((trait_path, is_arc)) = extract_trait_object_param(&pat_ty.ty) {
-                    let uniffi_trait = companion_path(&trait_path, "pactum_uniffi");
-                    let from_uniffi = companion_path(&trait_path, "pactum_from_uniffi");
-                    let from_napi = companion_path(&trait_path, "pactum_from_napi");
-
-                    uniffi_params.push(quote! { #arg_ident: ::std::sync::Arc<#uniffi_trait> });
-                    uniffi_pre_calls.push(quote! {
-                        let #arg_ident = #from_uniffi(#arg_ident);
-                    });
-
-                    napi_params.push(quote! { #arg_ident: ::napi::bindgen_prelude::Unknown<'env> });
-                    napi_decodes.push(quote! {
-                        let #arg_ident = #from_napi(__pactum_env, #arg_ident)?;
-                    });
+                    let boltffi_trait = companion_path(&trait_path, "pactum_boltffi");
+                    let from_boltffi = companion_path(&trait_path, "pactum_from_boltffi");
 
                     if is_arc {
+                        boltffi_params.push(quote! { #arg_ident: impl #boltffi_trait + 'static });
+                        boltffi_pre_calls.push(quote! {
+                            let #arg_ident: ::std::sync::Arc<dyn #trait_path> =
+                                ::std::sync::Arc::new(#from_boltffi(#arg_ident));
+                        });
                         call_args.push(quote! { #arg_ident });
                     } else {
-                        call_args.push(quote! { #arg_ident.as_ref() });
+                        boltffi_params.push(quote! { #arg_ident: impl #boltffi_trait });
+                        boltffi_pre_calls.push(quote! {
+                            let #arg_ident = #from_boltffi(#arg_ident);
+                        });
+                        call_args.push(quote! { &#arg_ident });
                     }
                     continue;
                 }
 
-                let (wrapper_ty, call_arg, _) = lower_ref_param(&pat_ty.ty, arg_ident)?;
-                uniffi_params.push(quote! { #arg_ident: #wrapper_ty });
-                napi_params.push(quote! { #arg_ident: ::napi::bindgen_prelude::Unknown<'env> });
-                napi_decodes.push(quote! {
-                    let #arg_ident: #wrapper_ty = {
-                        let __json = crate::napi_to_json(__pactum_env, #arg_ident)?;
-                        ::pactum::__serde_json::from_value(__json)
-                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?
-                    };
-                });
+                let (wrapper_ty, call_arg) = lower_ref_param(&pat_ty.ty, arg_ident, is_async)?;
+                boltffi_params.push(quote! { #arg_ident: #wrapper_ty });
                 call_args.push(call_arg);
             }
         }
@@ -176,33 +195,17 @@ pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream>
         quote! { super::#fn_ident(#(#call_args),*) }
     };
 
-    let (uniffi_ret, uniffi_body, napi_returns_unit, napi_sync_body, napi_async_body) = match &item
-        .sig
-        .output
-    {
+    let (boltffi_ret, boltffi_body) = match &item.sig.output {
         ReturnType::Default => (
             quote! { () },
             quote! {
-                #(#uniffi_pre_calls)*
+                #(#boltffi_pre_calls)*
                 #call_expr;
-            },
-            true,
-            quote! {
-                #(#napi_decodes)*
-                #call_expr;
-                ::core::result::Result::Ok(())
-            },
-            quote! {
-                #(#napi_decodes)*
-                __pactum_env.spawn_future(async move {
-                    #call_expr;
-                    ::core::result::Result::Ok(())
-                })
             },
         ),
         ReturnType::Type(_, ret_ty) => {
             if let Some(ok_ty) = split_pactum_result(ret_ty) {
-                let (u_ok, u_map) = if is_unit_type(&ok_ty) {
+                let (b_ok, b_map) = if is_unit_type(&ok_ty) {
                     (
                         quote! { () },
                         quote! { __res.map_err(crate::PactumBindError::from) },
@@ -231,242 +234,54 @@ pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream>
                         quote! { __res.map_err(crate::PactumBindError::from) },
                     )
                 };
-
-                let (n_unit, n_sync, n_async) = if is_unit_type(&ok_ty) {
-                    (
-                        true,
-                        quote! {
-                            #(#napi_decodes)*
-                            #call_expr.map_err(crate::pactum_err_to_napi)?;
-                            ::core::result::Result::Ok(())
-                        },
-                        quote! {
-                            #(#napi_decodes)*
-                            __pactum_env.spawn_future(async move {
-                                #call_expr.map_err(crate::pactum_err_to_napi)?;
-                                ::core::result::Result::Ok(())
-                            })
-                        },
-                    )
-                } else {
-                    (
-                        false,
-                        quote! {
-                            #(#napi_decodes)*
-                            let __val = #call_expr.map_err(crate::pactum_err_to_napi)?;
-                            let __json = ::pactum::__serde_json::to_value(&__val)
-                                .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                            crate::json_to_napi(__pactum_env, &__json)
-                        },
-                        quote! {
-                            #(#napi_decodes)*
-                            __pactum_env.spawn_future_with_callback(
-                                async move {
-                                    let __val = #call_expr.map_err(crate::pactum_err_to_napi)?;
-                                    ::pactum::__serde_json::to_value(&__val)
-                                        .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                                },
-                                |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
-                            )
-                        },
-                    )
-                };
-
                 (
-                    quote! { ::core::result::Result<#u_ok, crate::PactumBindError> },
+                    quote! { ::core::result::Result<#b_ok, crate::PactumBindError> },
                     quote! {
-                        #(#uniffi_pre_calls)*
+                        #(#boltffi_pre_calls)*
                         let __res = #call_expr;
-                        #u_map
+                        #b_map
                     },
-                    n_unit,
-                    n_sync,
-                    n_async,
                 )
             } else if is_unit_type(ret_ty) {
                 (
                     quote! { () },
                     quote! {
-                        #(#uniffi_pre_calls)*
+                        #(#boltffi_pre_calls)*
                         #call_expr;
-                    },
-                    true,
-                    quote! {
-                        #(#napi_decodes)*
-                        #call_expr;
-                        ::core::result::Result::Ok(())
-                    },
-                    quote! {
-                        #(#napi_decodes)*
-                        __pactum_env.spawn_future(async move {
-                            #call_expr;
-                            ::core::result::Result::Ok(())
-                        })
                     },
                 )
             } else if is_field_issue(ret_ty) {
                 (
                     quote! { crate::PactumIssue },
                     quote! {
-                        #(#uniffi_pre_calls)*
+                        #(#boltffi_pre_calls)*
                         crate::PactumIssue::from(#call_expr)
-                    },
-                    false,
-                    quote! {
-                        #(#napi_decodes)*
-                        let __val = #call_expr;
-                        let __json = ::pactum::__serde_json::to_value(&__val)
-                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                        crate::json_to_napi(__pactum_env, &__json)
-                    },
-                    quote! {
-                        #(#napi_decodes)*
-                        __pactum_env.spawn_future_with_callback(
-                            async move {
-                                let __val = #call_expr;
-                                ::pactum::__serde_json::to_value(&__val)
-                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                            },
-                            |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
-                        )
                     },
                 )
             } else if is_vec_field_issue(ret_ty) {
                 (
                     quote! { ::std::vec::Vec<crate::PactumIssue> },
                     quote! {
-                        #(#uniffi_pre_calls)*
+                        #(#boltffi_pre_calls)*
                         #call_expr
                             .into_iter()
                             .map(crate::PactumIssue::from)
                             .collect()
-                    },
-                    false,
-                    quote! {
-                        #(#napi_decodes)*
-                        let __val = #call_expr;
-                        let __json = ::pactum::__serde_json::to_value(&__val)
-                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                        crate::json_to_napi(__pactum_env, &__json)
-                    },
-                    quote! {
-                        #(#napi_decodes)*
-                        __pactum_env.spawn_future_with_callback(
-                            async move {
-                                let __val = #call_expr;
-                                ::pactum::__serde_json::to_value(&__val)
-                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                            },
-                            |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
-                        )
                     },
                 )
             } else {
                 (
                     quote! { #ret_ty },
                     quote! {
-                        #(#uniffi_pre_calls)*
+                        #(#boltffi_pre_calls)*
                         #call_expr
-                    },
-                    false,
-                    quote! {
-                        #(#napi_decodes)*
-                        let __val = #call_expr;
-                        let __json = ::pactum::__serde_json::to_value(&__val)
-                            .map_err(|err| ::napi::Error::from_reason(err.to_string()))?;
-                        crate::json_to_napi(__pactum_env, &__json)
-                    },
-                    quote! {
-                        #(#napi_decodes)*
-                        __pactum_env.spawn_future_with_callback(
-                            async move {
-                                let __val = #call_expr;
-                                ::pactum::__serde_json::to_value(&__val)
-                                    .map_err(|err| ::napi::Error::from_reason(err.to_string()))
-                            },
-                            |__cb_env, __json| crate::json_to_napi(__cb_env, &__json),
-                        )
                     },
                 )
             }
         }
     };
 
-    let uniffi_fn_item = if is_async {
-        quote! {
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export(name = #fn_name_str)]
-            pub async fn #uniffi_fn(#(#uniffi_params),*) -> #uniffi_ret {
-                #uniffi_body
-            }
-        }
-    } else {
-        quote! {
-            #[cfg(feature = "uniffi")]
-            #[::uniffi::export(name = #fn_name_str)]
-            pub fn #uniffi_fn(#(#uniffi_params),*) -> #uniffi_ret {
-                #uniffi_body
-            }
-        }
-    };
-
-    let napi_fn_item = if is_async {
-        if napi_returns_unit {
-            quote! {
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #napi_fn<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    #(#napi_params),*
-                ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ()>> {
-                    #napi_async_body
-                }
-            }
-        } else {
-            quote! {
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #napi_fn<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    #(#napi_params),*
-                ) -> ::napi::Result<::napi::bindgen_prelude::PromiseRaw<'env, ::napi::bindgen_prelude::Unknown<'env>>> {
-                    #napi_async_body
-                }
-            }
-        }
-    } else {
-        let needs_env = !napi_params.is_empty() || !napi_returns_unit;
-        match (needs_env, napi_returns_unit) {
-            (false, true) => quote! {
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #napi_fn() -> ::napi::Result<()> {
-                    #napi_sync_body
-                }
-            },
-            (true, true) => quote! {
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #napi_fn<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    #(#napi_params),*
-                ) -> ::napi::Result<()> {
-                    #napi_sync_body
-                }
-            },
-            (true, false) => quote! {
-                #[cfg(feature = "napi")]
-                #[::napi_derive::napi]
-                pub fn #napi_fn<'env>(
-                    __pactum_env: &'env ::napi::Env,
-                    #(#napi_params),*
-                ) -> ::napi::Result<::napi::bindgen_prelude::Unknown<'env>> {
-                    #napi_sync_body
-                }
-            },
-            (false, false) => unreachable!("non-unit return always needs env"),
-        }
-    };
+    let async_kw = if is_async { quote!(async) } else { quote!() };
 
     Ok(quote! {
         #cfg
@@ -474,25 +289,17 @@ pub(crate) fn expand_fn(opts: &ExportOpts, item: &ItemFn) -> Result<TokenStream>
 
         #cfg
         #[allow(unexpected_cfgs)]
-        mod #uniffi_mod {
+        #[doc(hidden)]
+        mod #boltffi_mod {
             #[allow(unused_imports)]
             use super::*;
-            #uniffi_fn_item
-        }
-        #cfg
-        #[allow(unused_imports)]
-        #vis use #uniffi_mod::*;
 
-        #cfg
-        #[allow(unexpected_cfgs)]
-        mod #napi_mod {
-            #[allow(unused_imports)]
-            use super::*;
-            #napi_fn_item
+            #[cfg(feature = "boltffi")]
+            #[::boltffi::export]
+            pub #async_kw fn #fn_ident(#(#boltffi_params),*) -> #boltffi_ret {
+                #boltffi_body
+            }
         }
-        #cfg
-        #[allow(unused_imports)]
-        #vis use #napi_mod::*;
     })
 }
 
@@ -548,18 +355,12 @@ pub(crate) fn split_pactum_result(ty: &Type) -> Option<Type> {
     };
     let segs = &err_path.path.segments;
     let is_pactum_err = match segs.len() {
-        1 => matches!(
-            segs[0].ident.to_string().as_str(),
-            "Error" | "PactumError" | "WireError"
-        ),
+        1 => matches!(segs[0].ident.to_string().as_str(), "Error" | "PactumError"),
         _ => {
             segs.first().is_some_and(|first| first.ident == "pactum")
-                && segs.last().is_some_and(|last| {
-                    matches!(
-                        last.ident.to_string().as_str(),
-                        "Error" | "PactumError" | "WireError"
-                    )
-                })
+                && segs
+                    .last()
+                    .is_some_and(|last| matches!(last.ident.to_string().as_str(), "Error" | "PactumError"))
         }
     };
     if is_pactum_err {

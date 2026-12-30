@@ -1,0 +1,4 @@
+module GroupChatContractFFI {
+    header "boltffi.h"
+    export *
+}

@@ -34,13 +34,13 @@ pub(crate) enum Command {
     Init(init::InitArgs),
     /// Add a model, operation, command, rule, or logic function to a contract crate
     Add(add::AddArgs),
-    /// Generate UniFFI, WASM, or Node.js bindings for a contract crate
+    /// Generate BoltFFI bindings (Swift, Kotlin, Java, C#, Python, and WASM/TypeScript for browser & Node.js)
     Bindgen(bindgen::BindgenArgs),
     /// Install the embedded pactum agent skill
     Skill(skill::SkillArgs),
     /// Verify contract/logic crates are IO-free and validate skill metadata
     Check(check::CheckArgs),
-    /// Diagnose Rust, target toolchains, UniFFI alignment, and pactum.toml health
+    /// Diagnose Rust, BoltFFI CLI, target toolchains, and pactum.toml health
     Doctor(doctor::DoctorArgs),
     /// Watch contract/logic crates and incrementally sync check, artifacts, and bindings
     Dev(dev::DevArgs),
@@ -72,24 +72,6 @@ fn exit_code_from_i32(code: i32) -> ExitCode {
 }
 
 pub fn cli_main() -> ExitCode {
-    #[cfg(feature = "bindgen")]
-    if let Ok(mode) = env::var("PACTUM_INTERNAL_UNIFFI") {
-        match mode.as_str() {
-            "main" => {
-                uniffi::uniffi_bindgen_main();
-                return ExitCode::SUCCESS;
-            }
-            "swift" => {
-                uniffi::uniffi_bindgen_swift();
-                return ExitCode::SUCCESS;
-            }
-            other => {
-                eprintln!("error: unknown PACTUM_INTERNAL_UNIFFI mode `{other}`");
-                return ExitCode::FAILURE;
-            }
-        }
-    }
-
     let raw_args: Vec<String> = env::args().collect();
     let bin_is_cargo_subcommand = raw_args
         .first()

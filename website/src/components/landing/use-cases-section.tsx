@@ -14,7 +14,7 @@ export const LANDING_FAQS: FaqEntry[] = [
     question:
       "How do I share validation and business logic between a backend and web/mobile clients without duplicating code?",
     answer:
-      "Put wire models, Zod-style normalization and validation rules (define_rule!, #[norm], #[check], #[constraint]), and pure deterministic functions (#[pactum::export] pub fn) in one zero-IO Rust crate. pactum compiles identical codecs, schemas, and domain functions for Rust, Browser WASM2, Swift, Kotlin, Python, Go, C#, and Node.js.",
+      "Put wire models, Zod-style normalization and validation rules (define_rule!, #[norm], #[check], #[constraint]), and pure deterministic functions (#[pactum::export] pub fn) in one zero-IO Rust crate. pactum compiles identical codecs, schemas, and domain functions via BoltFFI for Rust, Browser & Node.js WASM, Swift, Kotlin, Java, Python, and C#.",
     docHref: "/docs/business-logic",
     docLabel: "Shared Business Logic",
   },
@@ -28,15 +28,15 @@ export const LANDING_FAQS: FaqEntry[] = [
   {
     question: "Do browser or TypeScript clients have to download WebAssembly?",
     answer:
-      "No. Frontends choose per app: use Browser WASM2 for offline client-side validation and shared Rust business logic, or run cargo pactum ts --client with the zero-dependency pactum-client npm package for a zero-WASM typed HTTP and WebSocket client (or consume /openapi.json directly).",
+      "No. Frontends choose per app: use BoltFFI WASM for offline client-side validation and shared Rust business logic, or run cargo pactum ts --client with the zero-dependency pactum-client npm package for a zero-WASM typed HTTP and WebSocket client (or consume /openapi.json directly).",
     docHref: "/docs/clients",
     docLabel: "Client Tracks",
   },
   {
     question:
-      "How does pactum compare to Protobuf/gRPC, OpenAPI Generator, tRPC, or hand-rolled UniFFI/NAPI-RS?",
+      "How does pactum compare to Protobuf/gRPC, OpenAPI Generator, tRPC, or hand-rolled FFI?",
     answer:
-      "Protobuf and OpenAPI Generator emit static DTOs without shared executable business logic or normalization pipelines; tRPC is TypeScript-only; hand-rolled NAPI-RS requires manual #[napi(object)] mirror structs. pactum combines MessagePack + JSON codecs, executable domain logic, typed multi-framework routes, zero-mirror NAPI, and CI breaking-change diffs in one workflow.",
+      "Protobuf and OpenAPI Generator emit static DTOs without shared executable business logic or normalization pipelines; tRPC is TypeScript-only; hand-rolled FFI requires maintaining separate bindings and Node mirror structs. pactum combines MessagePack + JSON codecs, executable domain logic, typed multi-framework routes, unified BoltFFI bindings (including Browser + Node.js from one WASM surface), and CI breaking-change diffs in one workflow.",
     docHref: "/docs/why-pactum",
     docLabel: "Why pactum & Comparisons",
   },
@@ -69,7 +69,7 @@ export function UseCasesSection() {
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink-secondary)] [text-wrap:pretty]">
                 Direct answers on how pactum fits alongside Protobuf, OpenAPI,
-                tRPC, Zod, UniFFI, and NAPI-RS.
+                tRPC, Zod, and custom FFI setups.
               </p>
               <TrackedLink
                 href="/docs/why-pactum"

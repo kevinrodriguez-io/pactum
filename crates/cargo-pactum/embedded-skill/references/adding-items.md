@@ -164,7 +164,7 @@ pub fn validate_product_draft(sku: &str, title: &str, price_cents: i64) -> Resul
 }
 ```
 
-If using a Node.js `bindings-node` NAPI crate, forward the new function with `#[napi]` in `bindings-node/src/lib.rs` (or call `<fn>_napi` if exported directly in a NAPI crate).
+Any `#[export] pub fn` is automatically exposed across Swift, Kotlin, Java, C#, Python, Browser WASM, and Node.js WASM when bindings are regenerated — no separate Node addon wrapper is needed.
 
 ---
 
@@ -180,7 +180,7 @@ cargo pactum diff contract.idl.json new.idl.json
 cargo pactum diff --refine LiveJsonReply contract.idl.json new.idl.json
 
 # 3. Regenerate target bindings
-cargo pactum bindgen --lang wasm --dir frontend --release
+cargo pactum bindgen --lang wasm --out frontend/src/generated --release
 cargo pactum bindgen --lang python --out backend/generated
 cargo pactum bindgen --lang swift --out ios/App/Generated
 cargo pactum bindgen --lang kotlin --out android/app/src/main/java

@@ -1,5 +1,5 @@
 export const SITE_NAME = "pactum";
-export const SITE_VERSION = "0.7.0";
+export const SITE_VERSION = "0.8.0";
 export const SITE_TITLE =
   "pactum: Share Rust Contracts, Validation & Business Logic Across 9 Runtimes";
 export const SITE_TAGLINE =
@@ -18,8 +18,8 @@ export const TARGET_RUNTIMES = [
   "WebAssembly",
   "Swift",
   "Kotlin",
+  "Java",
   "Python",
-  "Go",
   "C#",
   "Node.js",
   "OpenAPI 3.1",
@@ -37,8 +37,8 @@ export const SITE_KEYWORDS = [
   "transport-free rust contracts",
   "rust to typescript api client",
   "pactum-client",
-  "uniffi wasm2 browser bindings",
-  "napi-rs without mirror structs",
+  "boltffi wasm browser node bindings",
+  "unified browser and nodejs wasm rust",
   "messagepack json dual codec rust",
   "openapi 3.1 rust codegen",
   "json schema draft 2020-12 rust",

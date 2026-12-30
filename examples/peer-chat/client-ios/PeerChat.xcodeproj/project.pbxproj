@@ -9,16 +9,16 @@
 /* Begin PBXBuildFile section */
 		B10000000000000000000001 /* PeerChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* PeerChatApp.swift */; };
 		B10000000000000000000002 /* PeerChatModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* PeerChatModel.swift */; };
-		B10000000000000000000003 /* peer_chat_contract.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* peer_chat_contract.swift */; };
+		B10000000000000000000003 /* PeerChatContractBoltFFI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* PeerChatContractBoltFFI.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		F10000000000000000000001 /* PeerChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerChatApp.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* PeerChatModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerChatModel.swift; sourceTree = "<group>"; };
-		F10000000000000000000003 /* peer_chat_contract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = peer_chat_contract.swift; sourceTree = "<group>"; };
+		F10000000000000000000003 /* PeerChatContractBoltFFI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerChatContractBoltFFI.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 /* PeerChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PeerChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000005 /* PeerChat-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "PeerChat-Bridging-Header.h"; sourceTree = "<group>"; };
-		F10000000000000000000006 /* peer_chat_contractFFI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = peer_chat_contractFFI.h; sourceTree = "<group>"; };
+		F10000000000000000000006 /* boltffi.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = boltffi.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,8 +54,8 @@
 		G10000000000000000000003 /* Generated */ = {
 			isa = PBXGroup;
 			children = (
-				F10000000000000000000003 /* peer_chat_contract.swift */,
-				F10000000000000000000006 /* peer_chat_contractFFI.h */,
+				F10000000000000000000003 /* PeerChatContractBoltFFI.swift */,
+				F10000000000000000000006 /* boltffi.h */,
 			);
 			path = Generated;
 			sourceTree = "<group>";
@@ -126,7 +126,7 @@
 			files = (
 				B10000000000000000000001 /* PeerChatApp.swift in Sources */,
 				B10000000000000000000002 /* PeerChatModel.swift in Sources */,
-				B10000000000000000000003 /* peer_chat_contract.swift in Sources */,
+				B10000000000000000000003 /* PeerChatContractBoltFFI.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

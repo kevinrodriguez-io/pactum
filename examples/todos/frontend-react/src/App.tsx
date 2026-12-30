@@ -1,4 +1,4 @@
-import { type SubmitEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useMemo, useState } from "react";
 import { addTodo } from "./addTodo";
 import { addUser } from "./addUser";
 import { failureText } from "./failure";
@@ -46,8 +46,12 @@ export function App() {
     event.preventDefault();
     if (userId == null) return;
     try {
-      const validated = validateTodoDraft(title, priority, due || undefined, "");
-      await addTodo(userId, validated);
+      await addTodo(userId, {
+        title,
+        priority,
+        dueDate: due.trim() ? due : null,
+        notes: "",
+      });
       setError("");
       setTitle("");
       setTodos(await loadTodos(userId));
@@ -57,14 +61,26 @@ export function App() {
   }
 
   const todayYmd = new Date().toISOString().slice(0, 10);
-  let draftHint = "";
-  if (title.trim() || priority === "high" || due.trim()) {
+  const draftHint = useMemo(() => {
+    if (!title.trim() && priority !== "high" && !due.trim()) return "";
     try {
-      validateTodoDraft(title, priority, due || undefined, "");
+      validateTodoDraft(title, priority, due || null, "");
+      return "";
     } catch (err) {
-      draftHint = failureText(err);
+      return failureText(err);
     }
-  }
+  }, [title, priority, due]);
+
+  const urgencyByTodoId = useMemo(
+    () =>
+      new Map(
+        todos.map((todo) => [
+          todo.id,
+          evaluateTodoUrgency(todo.priority, todo.dueDate, todayYmd, todo.completed),
+        ]),
+      ),
+    [todos, todayYmd],
+  );
 
   return (
     <main>
@@ -99,11 +115,12 @@ export function App() {
       {error ? <p>{error}</p> : null}
       <ul>
         {todos.map((todo) => {
-          const urgency = evaluateTodoUrgency(todo.priority, todo.dueDate, todayYmd, todo.completed);
+          const urgency = urgencyByTodoId.get(todo.id);
           return (
             <li key={todo.id.toString()}>
               {todo.title} ({todo.priority}
-              {todo.dueDate ? `, due ${todo.dueDate}` : ""}) — [{urgency.label}: {urgency.score}]
+              {todo.dueDate ? `, due ${todo.dueDate}` : ""})
+              {urgency ? ` — [${urgency.label}: ${urgency.score}]` : ""}
             </li>
           );
         })}

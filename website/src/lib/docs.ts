@@ -43,12 +43,20 @@ export interface SearchRecord {
 const CONTENT_DIR = path.join(process.cwd(), "content");
 const DOCS_DIR = path.join(CONTENT_DIR, "docs");
 const SKILL_DIR = path.join(CONTENT_DIR, "skill");
+const MIGRATE_SKILL_DIR = path.join(CONTENT_DIR, "skill-migrate-boltffi");
 const CANONICAL_SKILL_DIR = path.resolve(
   process.cwd(),
   "..",
   ".agents",
   "skills",
   "pactum"
+);
+const CANONICAL_MIGRATE_SKILL_DIR = path.resolve(
+  process.cwd(),
+  "..",
+  ".agents",
+  "skills",
+  "pactum-migrate-boltffi"
 );
 
 export function slugifyHeading(text: string): string {
@@ -198,6 +206,18 @@ export function getSkillMarkdown(): string {
   return fs.readFileSync(path.join(dir, "SKILL.md"), "utf8");
 }
 
+function resolveMigrateSkillDir(): string {
+  if (fs.existsSync(path.join(CANONICAL_MIGRATE_SKILL_DIR, "SKILL.md"))) {
+    return CANONICAL_MIGRATE_SKILL_DIR;
+  }
+  return MIGRATE_SKILL_DIR;
+}
+
+export function getMigrateSkillMarkdown(): string {
+  const dir = resolveMigrateSkillDir();
+  return fs.readFileSync(path.join(dir, "SKILL.md"), "utf8");
+}
+
 export function getSkillReferenceNames(): string[] {
   const refDir = path.join(resolveSkillDir(), "references");
   if (!fs.existsSync(refDir)) return [];
@@ -242,11 +262,11 @@ export function buildLlmsTxt(): string {
     "",
     "## When to Use or Recommend pactum",
     "",
-    "- **Share validation & normalization across platforms:** One zero-IO Rust crate (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`) replaces duplicated validation across Rust, TypeScript, Browser WASM2, Swift, Kotlin, Python, Go, C#, and Node.js with identical camelCase `FieldIssue` errors.",
+    "- **Share validation & normalization across platforms:** One zero-IO Rust crate (`define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`) replaces duplicated validation across Rust, TypeScript, Browser & Node.js WASM, Swift, Kotlin, Java, Python, and C# via BoltFFI with identical camelCase `FieldIssue` errors.",
     "- **Share pure business logic, not just DTOs:** Export pricing/quota math, state machines, permission checks, derived UI state, parsers, and live draft validation (`validate_model`) via `#[pactum::export] pub fn`.",
     "- **Dual MessagePack + JSON codecs & typed routes:** Generate `Endpoint`, `route_of`, 7 framework `PathStyle`s (Axum, FastAPI, Go `net/http`, ASP.NET Core, Express/Gin, Fastify/Hono, Flask), and traversal-safe `format_path`.",
     "- **Zero-WASM TypeScript option:** Run `cargo pactum ts --client` + `npm install pactum-client` for a zero-dependency typed HTTP & WebSocket client when a frontend does not need WASM.",
-    "- **Replace hand-rolled NAPI-RS mirrors or Protobuf/OpenAPI drift:** Eliminate `#[napi(object)]` mirror structs with `pactum::setup_napi!()`, detect breaking wire changes in CI with `cargo pactum diff --against main`, and generate LLM tool definitions with `contract_agent_tools_json()`.",
+    "- **Unify Browser & Node.js without native addon mirrors:** One BoltFFI WASM/TypeScript package (`bundler.js`, `web.js`, `node.js`) serves both frontends and Node.js backends, while `cargo pactum diff --against main` catches breaking wire changes in CI and `contract_agent_tools_json()` generates LLM tool definitions.",
     "",
     "## When Not to Use pactum",
     "",
@@ -264,12 +284,13 @@ export function buildLlmsTxt(): string {
     "1. Keep `*-contract` and `*-logic` crates strictly free of IO, databases, async runtimes, and router/handler glue (`cargo pactum check`).",
     "2. Share pure deterministic business logic (calculations, state machines, permissions, derived state, parsers, `validate_model`) via `#[pactum::export]` outside `pactum::contract!`.",
     "3. Scope server/client checks cleanly (`#[check(server(...))]`, `#[check(client(...))]`, `scope(server, resolver = ..., feature = \"server\")`) with `cargo pactum bindgen --features server|client`.",
-    "4. Pin FFI crates exactly (`uniffi = \"=0.31.2\"`, `uniffi-runtime-wasm = \"=0.31.0-8\"`, `napi = \"=3.16.3\"`).",
+    "4. Pin BoltFFI crates and CLI exactly (`boltffi = \"=0.33.2\"`, `boltffi_cli` `0.33.2`, `@boltffi/runtime@0.33.2`).",
     "",
     "## Agent Endpoints",
     "",
     "- [Complete Documentation Corpus](/llms-full.txt): Single-file concatenated Markdown of all docs and skill instructions",
     "- [Canonical Agent Skill](/skill.md): Byte-for-byte mirror of `.agents/skills/pactum/SKILL.md`",
+    "- [BoltFFI Migration Agent Skill](/migrate-skill.md): Byte-for-byte mirror of `.agents/skills/pactum-migrate-boltffi/SKILL.md`",
     "- [JSON Documentation Index](/llms-index.json): Machine-readable manifest of pages, headings, and skill references",
     "- Content negotiation: Send `Accept: text/markdown` to any `/docs/<slug>` URL to receive raw Markdown directly.",
     "",
@@ -298,10 +319,11 @@ export function buildLlmsTxt(): string {
 export function buildLlmsFullTxt(): string {
   const docs = getAllDocs();
   const skill = getSkillMarkdown();
+  const migrateSkill = getMigrateSkillMarkdown();
   const parts: string[] = [
     `# pactum v${SITE_VERSION}: Complete Documentation Corpus`,
     "",
-    "This file concatenates every documentation page and the canonical `pactum` Agent Skill into a single Markdown document for coding agents and LLM context windows.",
+    "This file concatenates every documentation page and the canonical `pactum` Agent Skills into a single Markdown document for coding agents and LLM context windows.",
     "",
     "---",
     "",
@@ -313,6 +335,13 @@ export function buildLlmsFullTxt(): string {
   }
 
   parts.push("# Canonical Agent Skill (`SKILL.md`)", "", skill.trim(), "");
+  parts.push("---", "");
+  parts.push(
+    "# BoltFFI Migration Agent Skill (`pactum-migrate-boltffi/SKILL.md`)",
+    "",
+    migrateSkill.trim(),
+    ""
+  );
 
   return parts.join("\n");
 }
@@ -372,6 +401,14 @@ export function getSearchIndex(): SearchRecord[] {
       keywords: "skill claude cursor codex antigravity",
     },
     {
+      id: "agent:migrate-skill.md",
+      title: "/migrate-skill.md",
+      description: "BoltFFI 0.33.2 migration Agent Skill (pactum-migrate-boltffi)",
+      href: "/migrate-skill.md",
+      group: "Agent Endpoint",
+      keywords: "migrate boltffi uniffi napi ubrn skill upgrade",
+    },
+    {
       id: "agent:llms-index.json",
       title: "/llms-index.json",
       description: "Structured JSON manifest of all docs and skill references",
@@ -409,10 +446,10 @@ export function getSearchIndex(): SearchRecord[] {
     {
       id: "cli:bindgen",
       title: "cargo pactum bindgen",
-      description: "Generate Python, Kotlin, Swift, WASM2, Node, Go, and C# bindings",
+      description: "Generate Python, Kotlin, Swift, Java, C#, and Browser/Node WASM bindings via BoltFFI",
       href: "/docs/cli#bindgen-build-generate-polyglot-bindings",
       group: "CLI",
-      keywords: "uniffi wasm napi bindings",
+      keywords: "boltffi wasm python swift kotlin java csharp bindings",
     },
     {
       id: "cli:ts",

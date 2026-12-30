@@ -1,0 +1,32 @@
+{
+  "name": "bookmarks-contract",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./bookmarks_contract.d.ts",
+      "browser": "./web.js",
+      "node": "./node.js",
+      "default": "./bundler.js"
+    }
+  },
+  "types": "./bookmarks_contract.d.ts",
+  "files": [
+    "bookmarks_contract.d.ts",
+    "bookmarks_contract.js",
+    "bookmarks_contract.js.map",
+    "bookmarks_contract_bg.wasm",
+    "bookmarks_contract_imports.d.ts",
+    "bookmarks_contract_imports.js",
+    "bookmarks_contract_imports.js.map",
+    "bookmarks_contract_node.d.ts",
+    "bookmarks_contract_node.js",
+    "bookmarks_contract_node.js.map",
+    "bundler.js",
+    "node.js",
+    "web.js"
+  ],
+  "dependencies": {
+    "@boltffi/runtime": "*"
+  }
+}

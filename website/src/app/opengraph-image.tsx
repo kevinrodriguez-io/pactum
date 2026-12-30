@@ -105,7 +105,7 @@ export default function OpenGraphImage() {
           }}
         >
           <span>
-            Rust · TypeScript · WASM2 · Swift · Kotlin · Python · Go · C# · Node.js
+            Rust · TypeScript · WASM · Swift · Kotlin · Java · Python · C# · Node.js
           </span>
           <span style={{ color: "#F97316" }}>/llms.txt · /skill.md</span>
         </div>

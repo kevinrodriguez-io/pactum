@@ -397,8 +397,7 @@ pub(crate) fn struct_async_impl(
         let (async_impl_generics, _, async_where) = async_generics.split_for_impl();
         return quote! {
             #cfg
-            #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
-            #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+            #[#krate::__async_trait::async_trait]
             impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
                 async fn validate_async_with(
                     &self,
@@ -437,8 +436,7 @@ pub(crate) fn struct_async_impl(
 
     quote! {
         #cfg
-        #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
-        #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+        #[#krate::__async_trait::async_trait]
         impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
             async fn validate_async_with(
                 &self,
@@ -509,8 +507,7 @@ pub(crate) fn enum_async_impl(
         let (async_impl_generics, _, async_where) = async_generics.split_for_impl();
         return quote! {
             #cfg
-            #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
-            #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+            #[#krate::__async_trait::async_trait]
             impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
                 async fn validate_async_with(
                     &self,
@@ -586,8 +583,7 @@ pub(crate) fn enum_async_impl(
     let c_stmts = async_constraint_stmts(constraints, scope_name, krate);
     quote! {
         #cfg
-        #[cfg_attr(not(target_arch = "wasm32"), #krate::__async_trait::async_trait)]
-        #[cfg_attr(target_arch = "wasm32", #krate::__async_trait::async_trait(?Send))]
+        #[#krate::__async_trait::async_trait]
         impl #async_impl_generics #krate::AsyncValidate<__PactumR, #scope_ty> for #name #ty_generics #async_where {
             async fn validate_async_with(
                 &self,

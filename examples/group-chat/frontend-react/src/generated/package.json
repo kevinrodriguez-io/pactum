@@ -1,0 +1,32 @@
+{
+  "name": "group-chat-contract",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./group_chat_contract.d.ts",
+      "browser": "./web.js",
+      "node": "./node.js",
+      "default": "./bundler.js"
+    }
+  },
+  "types": "./group_chat_contract.d.ts",
+  "files": [
+    "bundler.js",
+    "group_chat_contract.d.ts",
+    "group_chat_contract.js",
+    "group_chat_contract.js.map",
+    "group_chat_contract_bg.wasm",
+    "group_chat_contract_imports.d.ts",
+    "group_chat_contract_imports.js",
+    "group_chat_contract_imports.js.map",
+    "group_chat_contract_node.d.ts",
+    "group_chat_contract_node.js",
+    "group_chat_contract_node.js.map",
+    "node.js",
+    "web.js"
+  ],
+  "dependencies": {
+    "@boltffi/runtime": "*"
+  }
+}

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+### Changed (Breaking for FFI Targets)
+- **Migrated polyglot FFI backend to BoltFFI `0.33.2`:** Replaced UniFFI (`=0.31.2`), NAPI-RS, `ubrn` (`wasm2`), `uniffi-bindgen`, `uniffi-bindgen-cs`, and `uniffi-bindgen-go` with a single pinned BoltFFI `0.33.2` toolchain covering Swift, Kotlin (direct JNI, no JNA), Java, C#, Python (CPython C-extension wheels), and unified Browser + Node.js WASM (`bundler`, `web`, `nodejs`). See [docs/migrating-to-boltffi.md](docs/migrating-to-boltffi.md) and the `pactum-migrate-boltffi` Agent Skill (`cargo pactum skill --migration`).
+  - Replaced `pactum::setup_uniffi!()` and `pactum::setup_napi!()` with `pactum::setup_boltffi!()`, removed `pactum`'s obsolete `serde_json` / `__serde_json` NAPI re-export, and removed the unused pre-BoltFFI `#[derive(PactumExport)]` macro.
+  - Primitive-only `#[pactum::export]` structs now derive `Copy` for BoltFFI zero-copy direct struct passing (`cargo pactum add` derives `Copy` automatically on primitive-only models/replies and omits `Eq` when float fields are present).
+  - `cargo pactum bindgen` now drives `boltffi` directly (`--lib-out` triggers `boltffi pack android` for Kotlin and copies the compiled cdylib for C#; `--config` supports `boltffi.toml` and sibling `--overlay` files); removed `--lang go`, `--lang napi`, and `TargetConfig::no_format`.
+  - Replaced `examples/bookmarks/backend-go` with a zero-dependency Node.js HTTP + SQLite server (`examples/bookmarks/backend-node/server.mjs`) reusing the generated BoltFFI WASM package from `examples/bookmarks/frontend-react`.
+
+### Added
+- **Direct in-memory `validate_<model>` / `validate_<model>_host` & zero-alloc borrowed FFI params:** Every `#[pactum::export]` struct and enum now emits `validate_<snake>`, `validate_<snake>_with`, and `validate_<snake>_host` for direct in-memory normalization and validation with zero JSON/MessagePack serialization. Synchronous `#[pactum::export] pub fn` wrappers now preserve borrowed `&str`, `&[u8]`, and primitive `&[T]` parameters directly for BoltFFI zero-alloc borrowing (while keeping owned `String`/`Vec<T>` lowering on `async fn`), accompanied by new **BoltFFI Performance Best Practices** guidance in the docs and `pactum` Agent Skill.
+- **Human & Agent BoltFFI migration guides:** Added [docs/migrating-to-boltffi.md](docs/migrating-to-boltffi.md), the dedicated `.agents/skills/pactum-migrate-boltffi/` Agent Skill (`cargo pactum skill --migration` / `cargo pactum skill --all`), and `references/migrating-to-boltffi.md` in the `pactum` skill.
+- **Host `@boltffi/runtime` verification in `cargo pactum doctor`:** Discovers host `package.json` files from `out`-only WASM targets (skipping generated `out/package.json`) across all WASM aliases (`wasm`, `ts`, `typescript`, `node`, `nodejs`).
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

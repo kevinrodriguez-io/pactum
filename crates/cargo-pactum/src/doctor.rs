@@ -6,13 +6,11 @@ use std::process::Command;
 use clap::Args;
 use serde::Serialize;
 
-use crate::bindgen::which_in_path;
+use crate::bindgen::{canonical_bindgen_lang, which_in_path, EXPECTED_BOLTFFI_VERSION};
 use crate::check::{discover_pactum_crates, validate_skill_dir};
-use crate::config::{load_pactum_config, PactumConfig};
+use crate::config::{load_pactum_config, PactumConfig, TargetConfig};
 
 const MIN_RUSTC: (u32, u32, u32) = (1, 90, 0);
-const EXPECTED_UNIFFI: &str = "0.31.2";
-const EXPECTED_UBJS: &str = "0.31.0-8";
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct DoctorArgs {
@@ -125,6 +123,39 @@ pub(crate) fn parse_cargo_lock_versions(lock_text: &str, pkg: &str) -> Vec<Strin
     out
 }
 
+fn find_host_package_json(base_dir: &Path, target: &TargetConfig) -> Option<PathBuf> {
+    let resolve = |p: &Path| {
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            base_dir.join(p)
+        }
+    };
+    let start = if let Some(dir) = target.dir.as_deref() {
+        resolve(dir)
+    } else if let Some(out) = target.out.as_deref() {
+        let resolved_out = resolve(out);
+        // Skip `out/package.json` itself — BoltFFI generates a package.json inside `out`
+        // with `"@boltffi/runtime": "*"`. Walk ancestors starting from `out.parent()`.
+        resolved_out
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or(resolved_out)
+    } else {
+        base_dir.to_path_buf()
+    };
+    for ancestor in start.ancestors() {
+        let candidate = ancestor.join("package.json");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        if ancestor == base_dir {
+            break;
+        }
+    }
+    None
+}
+
 pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> DoctorReport {
     let mut checks = Vec::new();
 
@@ -235,29 +266,29 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
         },
     }
 
-    // 4. Cargo.lock uniffi version alignment
+    // 4. Cargo.lock boltffi version alignment
     let lock_path = dir.join("Cargo.lock");
     if let Ok(lock_text) = fs::read_to_string(&lock_path) {
-        let uniffi_versions = parse_cargo_lock_versions(&lock_text, "uniffi");
-        if uniffi_versions.is_empty() {
+        let boltffi_versions = parse_cargo_lock_versions(&lock_text, "boltffi");
+        if boltffi_versions.is_empty() {
             checks.push(DoctorCheck::pass(
-                "uniffi",
+                "boltffi",
                 "not in Cargo.lock (pure-Rust / OpenAPI-only workspace)",
             ));
-        } else if uniffi_versions.len() == 1 && uniffi_versions[0] == EXPECTED_UNIFFI {
+        } else if boltffi_versions.len() == 1 && boltffi_versions[0] == EXPECTED_BOLTFFI_VERSION {
             checks.push(DoctorCheck::pass(
-                "uniffi",
-                format!("Cargo.lock matches embedded bindgen version {EXPECTED_UNIFFI}"),
+                "boltffi",
+                format!("Cargo.lock matches pinned BoltFFI version {EXPECTED_BOLTFFI_VERSION}"),
             ));
         } else {
             checks.push(DoctorCheck::warn(
-                "uniffi",
+                "boltffi",
                 format!(
-                    "Cargo.lock has uniffi [{}], expected {EXPECTED_UNIFFI} for built-in bindgen",
-                    uniffi_versions.join(", ")
+                    "Cargo.lock has boltffi [{}], expected {EXPECTED_BOLTFFI_VERSION}",
+                    boltffi_versions.join(", ")
                 ),
                 Some(format!(
-                    "Pin `uniffi = \"={EXPECTED_UNIFFI}\"` in Cargo.toml to match cargo-pactum"
+                    "Pin `boltffi = \"={EXPECTED_BOLTFFI_VERSION}\"` in Cargo.toml to match boltffi CLI"
                 )),
             ));
         }
@@ -267,9 +298,40 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
     if let Some(cfg) = &parsed_cfg {
         let langs: BTreeSet<&str> = cfg.targets.iter().map(|t| t.lang.as_str()).collect();
 
-        if langs.contains("wasm") || langs.contains("wasm2") {
+        if !langs.is_empty() {
+            match Command::new("boltffi").arg("--version").output() {
+                Ok(out) if out.status.success() => {
+                    let ver = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if ver.contains(EXPECTED_BOLTFFI_VERSION) {
+                        checks.push(DoctorCheck::pass("tool:boltffi", ver));
+                    } else {
+                        checks.push(DoctorCheck::warn(
+                            "tool:boltffi",
+                            format!("found `{ver}`, expected `boltffi {EXPECTED_BOLTFFI_VERSION}`"),
+                            Some(format!(
+                                "cargo install boltffi_cli --version {EXPECTED_BOLTFFI_VERSION} --force"
+                            )),
+                        ));
+                    }
+                }
+                _ => checks.push(DoctorCheck::fail(
+                    "tool:boltffi",
+                    "boltffi CLI not found on PATH",
+                    Some(format!(
+                        "cargo install boltffi_cli --version {EXPECTED_BOLTFFI_VERSION}"
+                    )),
+                )),
+            }
+        }
+
+        let has_wasm = cfg
+            .targets
+            .iter()
+            .any(|t| canonical_bindgen_lang(&t.lang) == Some("wasm"));
+        if has_wasm {
             let has_wasm_target = Command::new("rustup")
                 .args(["target", "list", "--installed"])
+                .current_dir(dir)
                 .output()
                 .ok()
                 .filter(|o| o.status.success())
@@ -301,106 +363,6 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                 ));
             }
 
-            if which_in_path("npx") {
-                checks.push(DoctorCheck::pass("tool:npx", "npx found on PATH"));
-            } else {
-                checks.push(DoctorCheck::fail(
-                    "tool:npx",
-                    "npx not found on PATH (required for `wasm` target)",
-                    Some("Install Node.js 18+ from https://nodejs.org".to_string()),
-                ));
-            }
-
-            for t in cfg
-                .targets
-                .iter()
-                .filter(|t| t.lang == "wasm" || t.lang == "wasm2")
-            {
-                let target_dir = t
-                    .dir
-                    .as_deref()
-                    .map(|p| if p.is_absolute() { p.to_path_buf() } else { base_dir.join(p) })
-                    .unwrap_or_else(|| base_dir.to_path_buf());
-                let ubrn_cfg = t
-                    .config
-                    .as_deref()
-                    .map(|p| if p.is_absolute() { p.to_path_buf() } else { target_dir.join(p) })
-                    .unwrap_or_else(|| target_dir.join("ubrn.config.yaml"));
-                if !ubrn_cfg.exists() {
-                    checks.push(DoctorCheck::warn(
-                        format!("wasm:{}", target_dir.display()),
-                        format!("missing {}", ubrn_cfg.display()),
-                        None,
-                    ));
-                }
-                let pkg_json = target_dir.join("package.json");
-                if let Ok(raw_pkg) = fs::read_to_string(&pkg_json) {
-                    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw_pkg) {
-                        for dep_name in ["@ubjs/core", "@ubjs/wasm", "uniffi-bindgen-react-native"] {
-                            let ver = val
-                                .get("dependencies")
-                                .and_then(|d| d.get(dep_name))
-                                .or_else(|| val.get("devDependencies").and_then(|d| d.get(dep_name)))
-                                .and_then(|v| v.as_str());
-                            if let Some(v) = ver {
-                                if !v.contains(EXPECTED_UBJS) {
-                                    checks.push(DoctorCheck::warn(
-                                        format!("wasm:{dep_name}"),
-                                        format!(
-                                            "{} has `{dep_name}` = `{v}` (expected `{EXPECTED_UBJS}`)",
-                                            pkg_json.display()
-                                        ),
-                                        Some(format!("Pin `{dep_name}` to `{EXPECTED_UBJS}`")),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if langs.contains("go") {
-            let local_wrapper = dir.join("uniffi-bindgen/Cargo.toml").exists();
-            if which_in_path("uniffi-bindgen-go") || local_wrapper {
-                checks.push(DoctorCheck::pass(
-                    "tool:uniffi-bindgen-go",
-                    if which_in_path("uniffi-bindgen-go") {
-                        "uniffi-bindgen-go found on PATH"
-                    } else {
-                        "workspace uniffi-bindgen/Cargo.toml available"
-                    },
-                ));
-            } else {
-                checks.push(DoctorCheck::fail(
-                    "tool:uniffi-bindgen-go",
-                    "uniffi-bindgen-go not found on PATH",
-                    Some("cargo install --git https://github.com/NordSecurity/uniffi-bindgen-go --tag v0.7.1+v0.31.0".to_string()),
-                ));
-            }
-        }
-
-        if langs.contains("cs") || langs.contains("csharp") {
-            let local_wrapper = dir.join("uniffi-bindgen/Cargo.toml").exists();
-            if which_in_path("uniffi-bindgen-cs") || local_wrapper {
-                checks.push(DoctorCheck::pass(
-                    "tool:uniffi-bindgen-cs",
-                    if which_in_path("uniffi-bindgen-cs") {
-                        "uniffi-bindgen-cs found on PATH"
-                    } else {
-                        "workspace uniffi-bindgen/Cargo.toml available"
-                    },
-                ));
-            } else {
-                checks.push(DoctorCheck::fail(
-                    "tool:uniffi-bindgen-cs",
-                    "uniffi-bindgen-cs not found on PATH",
-                    Some("cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0".to_string()),
-                ));
-            }
-        }
-
-        if langs.contains("node") || langs.contains("napi") {
             match Command::new("node").arg("--version").output() {
                 Ok(out) if out.status.success() => {
                     let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -424,24 +386,95 @@ pub(crate) fn build_doctor_report(dir: &Path, cfg_override: Option<&Path>) -> Do
                         }
                     }
                 }
-                _ => checks.push(DoctorCheck::fail(
+                _ => checks.push(DoctorCheck::warn(
                     "tool:node",
-                    "node not found on PATH (required for `node` target)",
+                    "node not found on PATH (recommended for WASM/TypeScript & Node.js targets)",
                     Some("Install Node.js 18+ from https://nodejs.org".to_string()),
                 )),
+            }
+
+            let mut pkg_jsons = BTreeSet::new();
+            for t in cfg
+                .targets
+                .iter()
+                .filter(|t| canonical_bindgen_lang(&t.lang) == Some("wasm"))
+            {
+                if let Some(pkg_json) = find_host_package_json(base_dir, t) {
+                    pkg_jsons.insert(pkg_json);
+                }
+            }
+            let mut runtime_matched = 0usize;
+            let mut runtime_warnings = 0usize;
+            for pkg_json in pkg_jsons {
+                if let Ok(raw_pkg) = fs::read_to_string(&pkg_json) {
+                    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw_pkg) {
+                        let ver = val
+                            .get("dependencies")
+                            .and_then(|d| d.get("@boltffi/runtime"))
+                            .or_else(|| {
+                                val.get("devDependencies")
+                                    .and_then(|d| d.get("@boltffi/runtime"))
+                            })
+                            .and_then(|v| v.as_str());
+                        match ver {
+                            Some(v) if v.contains(EXPECTED_BOLTFFI_VERSION) => {
+                                runtime_matched += 1;
+                            }
+                            Some(v) => {
+                                runtime_warnings += 1;
+                                checks.push(DoctorCheck::warn(
+                                    "wasm:@boltffi/runtime",
+                                    format!(
+                                        "{} has `@boltffi/runtime` = `{v}` (expected `{EXPECTED_BOLTFFI_VERSION}`)",
+                                        pkg_json.display()
+                                    ),
+                                    Some(format!(
+                                        "Pin `@boltffi/runtime` to `{EXPECTED_BOLTFFI_VERSION}`"
+                                    )),
+                                ));
+                            }
+                            None => {
+                                runtime_warnings += 1;
+                                checks.push(DoctorCheck::warn(
+                                    "wasm:@boltffi/runtime",
+                                    format!(
+                                        "{} does not list `@boltffi/runtime`",
+                                        pkg_json.display()
+                                    ),
+                                    Some(format!(
+                                        "Add `\"@boltffi/runtime\": \"{EXPECTED_BOLTFFI_VERSION}\"` to dependencies"
+                                    )),
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            if runtime_matched > 0 && runtime_warnings == 0 {
+                checks.push(DoctorCheck::pass(
+                    "wasm:@boltffi/runtime",
+                    format!(
+                        "{runtime_matched} package.json file(s) pin `@boltffi/runtime` {EXPECTED_BOLTFFI_VERSION}"
+                    ),
+                ));
             }
         }
     }
 
     // 6. Agent skill validation
-    let skill_dir = dir.join(".agents/skills/pactum");
-    if skill_dir.exists() {
-        match validate_skill_dir(&skill_dir) {
-            Ok(()) => checks.push(DoctorCheck::pass(
-                "skill",
-                format!("valid Agent Skills spec at {}", skill_dir.display()),
-            )),
-            Err(err) => checks.push(DoctorCheck::fail("skill", err, None)),
+    for (label, rel) in [
+        ("skill", ".agents/skills/pactum"),
+        ("skill:migrate", ".agents/skills/pactum-migrate-boltffi"),
+    ] {
+        let skill_dir = dir.join(rel);
+        if skill_dir.exists() {
+            match validate_skill_dir(&skill_dir) {
+                Ok(()) => checks.push(DoctorCheck::pass(
+                    label,
+                    format!("valid Agent Skills spec at {}", skill_dir.display()),
+                )),
+                Err(err) => checks.push(DoctorCheck::fail(label, err, None)),
+            }
         }
     }
 
@@ -491,19 +524,19 @@ mod tests {
     }
 
     #[test]
-    fn parses_cargo_lock_uniffi_versions() {
+    fn parses_cargo_lock_boltffi_versions() {
         let lock = r#"
 [[package]]
 name = "serde"
 version = "1.0.229"
 
 [[package]]
-name = "uniffi"
-version = "0.31.2"
+name = "boltffi"
+version = "0.33.2"
 "#;
         assert_eq!(
-            parse_cargo_lock_versions(lock, "uniffi"),
-            vec!["0.31.2".to_string()]
+            parse_cargo_lock_versions(lock, "boltffi"),
+            vec!["0.33.2".to_string()]
         );
         assert!(parse_cargo_lock_versions(lock, "nonexistent").is_empty());
     }
@@ -524,8 +557,65 @@ version = "0.31.2"
             report.checks.iter().any(|c| c.name == "pactum.toml" && c.status == "pass"),
             "expected pactum.toml pass: {report:?}"
         );
+        assert!(
+            report
+                .checks
+                .iter()
+                .any(|c| c.name == "wasm:@boltffi/runtime" && c.status == "pass"),
+            "expected wasm:@boltffi/runtime pass across workspace examples: {report:?}"
+        );
         let serialized = serde_json::to_string(&report).unwrap();
         let val: serde_json::Value = serde_json::from_str(&serialized).unwrap();
         assert!(val["checks"].is_array());
+    }
+
+    #[test]
+    fn doctor_checks_host_package_json_for_out_only_and_nodejs_targets() {
+        let tmp = std::env::temp_dir().join(format!("pactum-doctor-wasm-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("app/src/generated")).unwrap();
+        // Generated BoltFFI package.json inside `out` must be skipped
+        fs::write(
+            tmp.join("app/src/generated/package.json"),
+            r#"{"dependencies":{"@boltffi/runtime":"*"}}"#,
+        )
+        .unwrap();
+        // Host package.json with a stale @boltffi/runtime pin must trigger a warning
+        fs::write(
+            tmp.join("app/package.json"),
+            r#"{"dependencies":{"@boltffi/runtime":"0.30.0"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("pactum.toml"),
+            "[[target]]\nlang = \"nodejs\"\nout = \"app/src/generated\"\n",
+        )
+        .unwrap();
+
+        let report = build_doctor_report(&tmp, None);
+        assert!(
+            report
+                .checks
+                .iter()
+                .any(|c| c.name == "wasm:@boltffi/runtime" && c.status == "warn" && c.detail.contains("0.30.0")),
+            "expected stale @boltffi/runtime warning for nodejs out-only target: {report:?}"
+        );
+
+        // Pinning the expected version turns it into a pass
+        fs::write(
+            tmp.join("app/package.json"),
+            format!(r#"{{"dependencies":{{"@boltffi/runtime":"{EXPECTED_BOLTFFI_VERSION}"}}}}"#),
+        )
+        .unwrap();
+        let report_ok = build_doctor_report(&tmp, None);
+        assert!(
+            report_ok
+                .checks
+                .iter()
+                .any(|c| c.name == "wasm:@boltffi/runtime" && c.status == "pass"),
+            "expected @boltffi/runtime pass after pinning: {report_ok:?}"
+        );
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

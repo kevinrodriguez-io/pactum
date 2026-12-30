@@ -1,0 +1,4 @@
+module PeerChatContractFFI {
+    header "boltffi.h"
+    export *
+}
