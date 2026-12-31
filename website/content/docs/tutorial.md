@@ -16,7 +16,7 @@ This walkthrough takes a brand-new repository from `cargo pactum init` to a test
 
 ```bash
 cargo binstall cargo-pactum
-cargo pactum init notes-app --with-logic
+cargo pactum init notes-app --dir notes-app --with-logic
 cd notes-app
 ```
 

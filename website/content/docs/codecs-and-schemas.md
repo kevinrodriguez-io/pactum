@@ -122,7 +122,7 @@ Excerpts from [`examples/contacts`](https://github.com/kevinrodriguez-io/pactum/
         },
         "responses": {
           "201": { "description": "ContactView", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactView" } } } },
-          "422": { "description": "Validation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WireErrorResponse" } } } }
+          "422": { "description": "Validation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PactumErrorResponse" } } } }
         }
       }
     }

@@ -115,20 +115,38 @@
           "code": {
             "type": "string"
           },
-          "reason": {
-            "type": "string"
-          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/FieldIssue"
             },
             "type": "array"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "required": [
           "code",
-          "reason",
-          "issues"
+          "reason"
+        ],
+        "type": "object"
+      },
+      "FieldIssue": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "reason"
         ],
         "type": "object"
       },
@@ -148,14 +166,14 @@
           "code": {
             "type": "string"
           },
-          "reason": {
-            "type": "string"
-          },
           "issues": {
             "items": {
-              "$ref": "#/components/schemas/WireIssue"
+              "$ref": "#/components/schemas/PactumIssue"
             },
             "type": "array"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "required": [
@@ -234,7 +252,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WireErrorResponse"
+                  "$ref": "#/components/schemas/PactumErrorResponse"
                 }
               }
             },

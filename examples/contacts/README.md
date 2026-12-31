@@ -21,8 +21,9 @@ Demonstrates **zero-WASM consumption** backed by a compile-time typed Rust Axum 
 2. Regenerate or test the typed TypeScript client:
    ```bash
    cd examples/contacts/client-ts
+   npm install
    npm run generate
-   npm test
+   CONTACTS_URL=http://127.0.0.1:3105 npm test
    ```
 3. Verify the full end-to-end integration suite from the repo root:
    ```bash

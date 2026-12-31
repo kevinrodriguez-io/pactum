@@ -78,7 +78,7 @@ class SqliteUserStore:
 - For intentional, audited exceptions in a custom workspace crate, configure `[check]` in `pactum.toml` (`allow_io_crates = [...]`).
 
 ### `check` skips a non-standard crate name (e.g., `core/`)
-**Fix:** Pass `-p core` (`cargo pactum check -p core`) or list `crates = ["core"]` under `[check]` in `pactum.toml`.
+**Fix:** Pass `-p core` (`cargo pactum check -p core`) or list `crates = ["core", "my-app-contract"]` under `[check]` in `pactum.toml`. Note that when `[check].crates` is non-empty (and no `-p` flags are passed), it **replaces** auto-discovery of `*-contract` / `*-logic` crates, so include every crate you want checked.
 
 ## WASM & `pactum-client` Pitfalls
 

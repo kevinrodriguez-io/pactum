@@ -65,10 +65,10 @@ Every `#[export]` model and `contract!` emits symmetric codecs (`Format::Json` &
 
 ```json
 {
-  "code": "INVALID_WINDOW",
-  "reason": "end time must be after start time",
+  "code": "ANY_FAILED",
+  "reason": "did not match any allowed check",
   "issues": [
-    { "field": "reachAt", "code": "ANY_FAILED", "reason": "must satisfy at least one rule" },
+    { "field": "reachAt", "code": "ANY_FAILED", "reason": "did not match any allowed check" },
     { "field": "endAtMs", "code": "INVALID_WINDOW", "reason": "end time must be after start time" }
   ]
 }
@@ -95,7 +95,7 @@ Every `#[export]` model and `contract!` emits symmetric codecs (`Format::Json` &
 cargo binstall cargo-pactum
 
 # 2. Scaffold a zero-IO workspace + pure logic crate + pactum.toml + Agent Skill
-cargo pactum init my-app --with-logic --targets wasm
+cargo pactum init my-app --dir my-app --with-logic --targets wasm
 
 # 3. Verify round-trip tests and zero-IO isolation
 cd my-app && cargo test --workspace && cargo pactum check

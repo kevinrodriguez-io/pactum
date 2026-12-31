@@ -1,5 +1,7 @@
 <!-- Generated from website/content/docs/ via `node website/scripts/sync-docs.mjs`. Do not edit directly. -->
 
+# Migrating from 0.7 to 0.8 (BoltFFI 0.33.2)
+
 This guide walks through upgrading an existing `pactum` repository from the multi-backend FFI stack (**UniFFI `0.31.2` + NAPI-RS + `ubrn` / `wasm2` + `uniffi-bindgen-cs` + `uniffi-bindgen-go`**) to the unified **[BoltFFI `0.33.2`](https://github.com/boltffi/boltffi)** toolchain.
 
 > **Using a coding agent?** Install the dedicated migration skill so Claude Code, Cursor, Codex, Antigravity, or Gemini CLI executes this checklist automatically:

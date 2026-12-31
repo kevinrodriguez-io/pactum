@@ -178,7 +178,7 @@ Keys accept both `snake_case` and `kebab-case` (e.g., `lib_out` / `lib-out`):
 
 | Key | Type | Description |
 |---|---|---|
-| `crates` | string[] | Explicit package names to check (in addition to auto-discovered `*-contract` / `*-logic`) |
+| `crates` | string[] | Explicit package names to check (when non-empty and no `-p` flags are passed, **replaces** auto-discovery of `*-contract` / `*-logic`) |
 | `extra_banned_io_crates` | string[] | Additional crate names forbidden in dependency trees |
 | `allow_io_crates` | string[] | Audited crate names exempted from the default ban list |
 
@@ -186,7 +186,8 @@ Keys accept both `snake_case` and `kebab-case` (e.g., `lib_out` / `lib-out`):
 
 - **Banned crates** (checked across default + optional feature trees): `tokio`, `axum`, `hyper`, `hyper-util`, `reqwest`, `rusqlite`, `sqlx`, `mio`, `tonic`, `actix-web`, `warp`, `async-std`, `smol`, `diesel`, `sea-orm`, `postgres`, `tokio-postgres`, `redis`, `ureq`, `poem`, `rocket`, `salvo`, `tower-http`, `pactum-axum`.
 - **Banned `std` modules (`syn` AST):** `std::fs`, `std::net`, `std::process`, `std::env`, and `std::os::{unix,windows,fd,wasi,linux,macos}` (catches aliased imports).
-- **Banned macros & files:** `include!`, `include_str!`, `include_bytes!`, `build.rs`, custom `[lib] path`, and handler definitions (`trait Controller`, `fn dispatch`, `fn/mod ws_channel`).
+- **Banned macros & handler definitions (`syn` AST):** `include!`, `include_str!`, `include_bytes!`, `trait Controller`, `fn dispatch`, and `fn/mod ws_channel`.
+- **Scanned source files:** In addition to `src/`, `build.rs` and custom `[lib] path` files (if present) are scanned with the same AST checker (their presence alone is allowed).
 
 ## GitHub Action (PR Contract Governance)
 

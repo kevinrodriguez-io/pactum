@@ -19,13 +19,17 @@ const SYNCED_DOCS = [
 ];
 
 function stripFrontmatterAndRewriteLinks(raw) {
-  const match = raw.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]*)$/);
-  const body = (match ? match[1] : raw).trimStart();
+  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+  const frontmatter = match ? match[1] : "";
+  const body = (match ? match[2] : raw).trimStart();
+  const titleMatch = frontmatter.match(/^title:\s*(.+?)\s*$/m);
+  const title = titleMatch ? titleMatch[1].replace(/^["']|["']$/g, "") : null;
+  const heading = title ? `# ${title}\n\n` : "";
   const rewritten = body.replace(
     /\]\((\/docs(?:\/[a-z0-9-]+)?(?:#[a-z0-9-]+)?)\)/g,
     (_, target) => `](${SITE_URL}${target})`
   );
-  return `<!-- Generated from website/content/docs/ via \`node website/scripts/sync-docs.mjs\`. Do not edit directly. -->\n\n${rewritten.trimEnd()}\n`;
+  return `<!-- Generated from website/content/docs/ via \`node website/scripts/sync-docs.mjs\`. Do not edit directly. -->\n\n${heading}${rewritten.trimEnd()}\n`;
 }
 
 const checkOnly = process.argv.includes("--check");

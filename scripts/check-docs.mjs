@@ -82,25 +82,49 @@ for (const file of fs.readdirSync(docsDir).filter((f) => f.endsWith(".md")).sort
   }
 }
 
+const SITE_ORIGIN = "https://pactum.kevinrodriguez.io";
+
+function stripFencedCode(markdown) {
+  const out = [];
+  let inFence = false;
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence) out.push(rawLine);
+  }
+  return out.join("\n");
+}
+
+function checkSiteDocsLink(label, urlPath) {
+  const [route, anchor] = urlPath.split("#", 2);
+  if (route.endsWith(".md")) return;
+  if (!docHeadings.has(route)) {
+    fail(`${label}: missing route \`${urlPath}\``);
+  } else if (anchor && !docHeadings.get(route).has(anchor)) {
+    fail(`${label}: broken anchor \`${urlPath}\``);
+  }
+}
+
 // 2. Check internal /docs links and anchors in website/content/docs/*.md
 for (const file of fs.readdirSync(docsDir).filter((f) => f.endsWith(".md")).sort()) {
   const raw = fs.readFileSync(path.join(docsDir, file), "utf8");
   const { body } = stripFrontmatter(raw);
+  const prose = stripFencedCode(body);
   const ownRoute = file === "index.md" ? "/docs" : `/docs/${file.replace(/\.md$/, "")}`;
 
-  for (const m of body.matchAll(/\]\((\/docs[^)#\s]*)(#[^)\s]+)?\)/g)) {
-    const route = m[1];
-    const anchor = m[2]?.slice(1);
-    if (route.endsWith(".md")) continue;
-    if (!docHeadings.has(route)) {
-      fail(`website/content/docs/${file}: missing route \`${route}\``);
-    } else if (anchor && !docHeadings.get(route).has(anchor)) {
-      fail(`website/content/docs/${file}: broken anchor \`${route}#${anchor}\``);
-    }
+  for (const m of prose.matchAll(/\]\((\/docs[^)#\s]*(?:#[^)\s]+)?)\)/g)) {
+    checkSiteDocsLink(`website/content/docs/${file}`, m[1]);
+  }
+
+  for (const m of prose.matchAll(/\]\(https:\/\/pactum\.kevinrodriguez\.io(\/docs[^)#\s]*(?:#[^)\s]+)?)\)/g)) {
+    checkSiteDocsLink(`website/content/docs/${file}`, m[1]);
   }
 
   // Same-page #anchor links
-  for (const m of body.matchAll(/\]\((#[a-z0-9-]+)\)/g)) {
+  for (const m of prose.matchAll(/\]\((#[a-z0-9-]+)\)/g)) {
     const anchor = m[1].slice(1);
     if (!docHeadings.get(ownRoute).has(anchor)) {
       fail(`website/content/docs/${file}: broken same-page anchor \`#${anchor}\``);
@@ -113,16 +137,11 @@ const docsTsPath = path.join(repoRoot, "website", "src", "lib", "docs.ts");
 const docsTs = fs.readFileSync(docsTsPath, "utf8");
 for (const m of docsTs.matchAll(/href:\s*"([^"]+)"/g)) {
   const href = m[1];
-  if (!href.startsWith("/docs") || !href.includes("#")) continue;
-  const [route, anchor] = href.split("#", 2);
-  if (!docHeadings.has(route)) {
-    fail(`website/src/lib/docs.ts: missing route \`${href}\``);
-  } else if (!docHeadings.get(route).has(anchor)) {
-    fail(`website/src/lib/docs.ts: broken anchor \`${href}\``);
-  }
+  if (!href.startsWith("/docs")) continue;
+  checkSiteDocsLink("website/src/lib/docs.ts", href);
 }
 
-// 4. Check relative links in root, docs, crates, packages, and top-level example READMEs
+// 4. Check relative links and site /docs URLs in root, docs, crates, packages, and top-level example READMEs
 function collectMarkdownFiles() {
   const files = [
     "README.md",
@@ -151,10 +170,16 @@ function collectMarkdownFiles() {
 for (const file of collectMarkdownFiles()) {
   const rel = path.relative(repoRoot, file);
   const content = fs.readFileSync(file, "utf8");
+  const prose = stripFencedCode(content);
   const selfHeadings = extractHeadings(content);
-  for (const m of content.matchAll(/\]\(([^)#\s]+)?(#[^)\s]+)?\)/g)) {
+  for (const m of prose.matchAll(/\]\(([^)#\s]+)?(#[^)\s]+)?\)/g)) {
     const target = m[1] ?? "";
     const anchor = m[2]?.slice(1);
+    if (target.startsWith(`${SITE_ORIGIN}/docs`)) {
+      const urlPath = `${target.slice(SITE_ORIGIN.length)}${anchor ? `#${anchor}` : ""}`;
+      checkSiteDocsLink(rel, urlPath);
+      continue;
+    }
     if (
       target.startsWith("http://") ||
       target.startsWith("https://") ||

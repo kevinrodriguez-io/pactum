@@ -37,13 +37,13 @@ Each entry in `issues` is a `FieldIssue { field, code, reason }`:
 
 ```json
 {
-  "code": "INVALID_WINDOW",
-  "reason": "end time must be after start time",
+  "code": "ANY_FAILED",
+  "reason": "did not match any allowed check",
   "issues": [
     {
       "field": "reachAt",
       "code": "ANY_FAILED",
-      "reason": "must satisfy at least one rule"
+      "reason": "did not match any allowed check"
     },
     {
       "field": "endAtMs",

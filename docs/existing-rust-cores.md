@@ -1,5 +1,7 @@
 <!-- Generated from website/content/docs/ via `node website/scripts/sync-docs.mjs`. Do not edit directly. -->
 
+# Migrating Existing Rust Cores
+
 If you already built an application around a pure, zero-IO shared Rust core (especially using [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain), hand-rolled FFI bindings, a `wasm-bindgen` domain crate, or a `serde` DTO crate), you do **not** need a rewrite to adopt `pactum`.
 
 Both architectures share the same foundational discipline:
