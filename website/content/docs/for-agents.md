@@ -2,7 +2,7 @@
 title: For Coding Agents
 description: Machine-readable endpoints, the canonical Agent Skill, content negotiation, and pactum's built-in LLM tool schema generator.
 section: Start
-order: 4
+order: 5
 keywords:
   - pactum agent skill
   - llms.txt rust documentation

@@ -1,4 +1,4 @@
-# Standardizing Existing Shared Rust Cores onto `pactum`
+<!-- Generated from website/content/docs/ via `node website/scripts/sync-docs.mjs`. Do not edit directly. -->
 
 If you already built an application around a pure, zero-IO shared Rust core (especially using [`kevinrodriguez-io/rust-domain`](https://github.com/kevinrodriguez-io/rust-domain), hand-rolled FFI bindings, a `wasm-bindgen` domain crate, or a `serde` DTO crate), you do **not** need a rewrite to adopt `pactum`.
 
@@ -195,4 +195,4 @@ Do **not** undo these mobile and server host invariants during standardization:
 5. **Consolidate JS/TS:** Replace custom Node addons or browser wrappers with `cargo pactum bindgen --lang wasm`.
 6. **Lock in CI:** Run `cargo test --workspace`, `cargo pactum check -p <crate>`, and `cargo pactum diff old.idl.json new.idl.json`.
 
-See also [README.md](../README.md) for the full feature overview and CLI reference.
+See also the [CLI Reference](https://pactum.kevinrodriguez.io/docs/cli) and [Quick Start & Setup](https://pactum.kevinrodriguez.io/docs/getting-started).

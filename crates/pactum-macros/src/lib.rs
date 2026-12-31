@@ -1,4 +1,20 @@
-//! Proc-macros for pactum contract exports, composable rules, and catalogs.
+//! Proc-macros for `pactum` contract exports, composable rules, and catalogs.
+//!
+//! Re-exported through the facade crate [`pactum`](https://docs.rs/pactum); prefer depending on
+//! `pactum` directly instead of `pactum-macros`.
+//!
+//! # Provided Macros
+//!
+//! - `#[derive(Model)]` / `#[derive(PactumModel)]`: generates `Normalize`, `Validate`,
+//!   `ScopedValidate`, `AsyncValidate`, and `DescribeModel` from `#[norm]`, `#[check]`, and
+//!   `#[constraint]`.
+//! - `define_rule!` / `#[pactum_rule]`: defines reusable composable normalization + validation rules.
+//! - `#[export]`: generates codec/validation helpers (`encode_*`, `decode_*`, `validate_*`, and
+//!   feature-gated BoltFFI `*_host` wrappers) on structs, enums, functions, and async resolver traits.
+//! - `contract!`: emits typed `Endpoint` routes, `ops::*` markers, `route_of` / `format_path`,
+//!   and IDL / JSON Schema / OpenAPI 3.1 / Agent Tools / TypeScript renderers.
+//!
+//! Documentation: <https://pactum.kevinrodriguez.io/docs/annotations>.
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};

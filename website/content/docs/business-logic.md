@@ -2,7 +2,7 @@
 title: Shared Business Logic
 description: Export pure calculations, state machines, permissions, derived view state, parsers, and draft validation from Rust to every client and server surface.
 section: Core Concepts
-order: 6
+order: 7
 keywords:
   - share business logic rust frontend backend
   - share state machine swift kotlin typescript python

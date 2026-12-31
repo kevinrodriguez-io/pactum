@@ -2,7 +2,7 @@
 title: Backend Hosts & Typed Routing
 description: Bind HTTP and WebSocket routes idiomatically in Rust, Python, C#, Java, and Node.js using Endpoint, route_of, and PactumPathStyle.
 section: Hosts & Clients
-order: 10
+order: 12
 keywords:
   - typed route descriptors rust axum
   - python fastapi rust boltffi c-extension
@@ -68,7 +68,7 @@ async fn create_contact(
 }
 ```
 
-You can also bind routes manually with `Endpoint::*.path()` and `Endpoint::*.route()` when using another Rust web framework.
+You can also bind routes manually with `Endpoint::*.path()` and `Endpoint::*.route()` when using another Rust web framework. See [Rust Axum Host Adapter (`pactum-axum`)](/docs/pactum-axum) for the complete extractor, RFC 9110 negotiation, and `PactumError` reference.
 
 ## Python (FastAPI & Flask via BoltFFI C-extension wheel)
 
@@ -141,6 +141,16 @@ socket.send(utf8Decoder.decode(outBytes));
 ```
 
 > **Node.js zero-copy tip:** Incoming `http.IncomingMessage` / `ws` `Buffer` chunks already extend `Uint8Array` — pass them directly to `decode*Host` without wrapping in `new Uint8Array(buf)`. For binary WebSocket or internal RPC protocols, `HostFormat.Binary` skips UTF-8 encoding/decoding completely.
+
+## Java (JVM via BoltFFI direct JNI)
+
+Generate direct JNI bindings with:
+
+```bash
+cargo pactum bindgen --lang java --crate my-contract --out backend/java/generated
+```
+
+Generated classes live in package `pactum.<crate>` with static entry class `<PascalCrate>`. Async `#[export]` operations bridge to `CompletableFuture`. *(Note: the repository does not yet include a standalone runnable Java server example; see [C#](#c-aspnet-core-boltffi) and [Kotlin](/docs/clients) for the closest JVM / BoltFFI host and client patterns.)*
 
 ## WebSocket Host Loop (Rust)
 

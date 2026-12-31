@@ -1,5 +1,26 @@
 //! Pactum codecs, errors, correlated envelopes, and contract catalog primitives.
 //!
+//! This crate stays strictly free of IO, async runtimes, and HTTP frameworks.
+//!
+//! # Modules
+//!
+//! - [`catalog`]: `ContractCatalog`, `Operation`, `OperationSpec`, `RouteMeta`, and frame limits.
+//! - [`codec`]: Symmetric `encode` / `decode` (sync, scoped, and host-resolved async) over `Format::Json` and `Format::Binary` (MessagePack).
+//! - [`envelope`]: Opt-in correlated WebSocket envelopes (`ClientEnvelope`, `ServerEnvelope`).
+//! - [`error`]: `Error` (`FrameTooLarge`, `Codec`, `Invalid`, `Host`).
+//! - [`path`]: Compile-time/runtime route template parsing and 7 `PathStyle` renderers.
+//! - [`peek`]: Bounded streaming pre-decode inspection (`peek_string_field`).
+//! - `idl`, `json_schema`, `typescript` (`feature = "json"`): IDL JSON, JSON Schema Draft 2020-12, OpenAPI 3.1, Agent Tools, `.d.ts`, and `pactum-client` codegen.
+//!
+//! # Feature Flags
+//!
+//! | Feature | Default | Enables |
+//! |---|---|---|
+//! | `json` | Yes | `serde_json` JSON codec + IDL / JSON Schema / OpenAPI 3.1 / TypeScript renderers |
+//! | `msgpack` | Yes | `rmp-serde` MessagePack named-map codec (`Format::Binary`) |
+//!
+//! See the full guide at <https://pactum.kevinrodriguez.io/docs/codecs-and-schemas>.
+//!
 //! ```rust
 //! use pactum_core::{parse_path_template, render_owned_segments, OperationSpec, PathStyle};
 //!

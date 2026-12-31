@@ -2,7 +2,7 @@
 title: Models, Rules & Validation
 description: Two-phase Normalize and Validate pipelines, composable define_rule! blocks, #[check] catalog, #[constraint] invariants, and exact serde wire-key fidelity.
 section: Core Concepts
-order: 5
+order: 6
 keywords:
   - rust validation library
   - zod for rust define_rule

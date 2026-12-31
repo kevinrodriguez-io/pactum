@@ -58,7 +58,7 @@ bash scripts/publish.sh --from cargo-pactum
 
 1. **Tag & push:**
    ```bash
-   git tag v0.1.0
+   git tag v0.8.0
    git push origin main --tags
    ```
 

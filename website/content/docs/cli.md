@@ -1,8 +1,8 @@
 ---
 title: CLI Reference (cargo pactum)
-description: "Complete command reference for cargo-pactum: init, add, bindgen, skill, check, idl, diff, schema, typescript/ts, openapi, and pactum.toml."
+description: "Complete command reference for cargo-pactum: init, add, bindgen, skill, check, doctor, dev, idl, diff, schema, typescript/ts, openapi, pactum.toml, and purity rules."
 section: Reference
-order: 15
+order: 18
 keywords:
   - cargo-pactum cli reference
   - cargo pactum check zero-io lint
@@ -141,6 +141,52 @@ crates = ["todos-contract", "kanban-logic"]
 extra_banned_io_crates = ["surf"]
 allow_io_crates = []
 ```
+
+### Complete `pactum.toml` Schema
+
+Keys accept both `snake_case` and `kebab-case` (e.g., `lib_out` / `lib-out`):
+
+#### `[[target]]`
+
+| Key | Type | Required | Description |
+|---|---|---|---|
+| `lang` | string | Yes | `python`, `kotlin`, `swift`, `java`, `cs`, or `wasm` (alias: `ts`, `typescript`, `node`, `nodejs`) |
+| `crate` | string | No | Cargo package name (aliases: `crate_name`, `crate-name`) |
+| `out` | path | No | Output directory for generated bindings |
+| `lib_out` | path | No | Native library output dir (Kotlin `jniLibs` via `boltffi pack android`; C# `native/` copy) |
+| `dir` | path | No | Working / project directory override |
+| `config` | path | No | Path to `boltffi.toml` (or sibling overlay file) |
+| `features` | string[] | No | Cargo features to enable (e.g., `["server"]` or `["client"]`) |
+| `release` | bool | No | Build in release mode (default `false`) |
+| `no_copy_lib` | bool | No | Generate binding sources only without copying/packing native libs |
+| `python` | string | No | Python executable path for `boltffi pack python` |
+
+#### `[[artifact]]`
+
+| Key | Type | Required | Description |
+|---|---|---|---|
+| `kind` | string | Yes | `idl`, `json-schema`, `openapi`, `agent-tools`, `typescript` (`ts`), or `typescript-client` (`ts-client`) |
+| `out` | path | Yes | Output file path |
+| `crate` | string | No | Cargo package name (aliases: `crate_name`, `crate-name`) |
+| `dir` | path | No | Workspace directory override |
+| `features` | string[] | No | Cargo features for IDL extraction |
+| `types_import` | string | No | Custom types import specifier for `typescript-client` |
+| `runtime_import` | string | No | Override `pactum-client` import specifier |
+| `routes` | path | No | Optional routes JSON path for `openapi` |
+
+#### `[check]`
+
+| Key | Type | Description |
+|---|---|---|
+| `crates` | string[] | Explicit package names to check (in addition to auto-discovered `*-contract` / `*-logic`) |
+| `extra_banned_io_crates` | string[] | Additional crate names forbidden in dependency trees |
+| `allow_io_crates` | string[] | Audited crate names exempted from the default ban list |
+
+### Default `cargo pactum check` Purity Rules
+
+- **Banned crates** (checked across default + optional feature trees): `tokio`, `axum`, `hyper`, `hyper-util`, `reqwest`, `rusqlite`, `sqlx`, `mio`, `tonic`, `actix-web`, `warp`, `async-std`, `smol`, `diesel`, `sea-orm`, `postgres`, `tokio-postgres`, `redis`, `ureq`, `poem`, `rocket`, `salvo`, `tower-http`, `pactum-axum`.
+- **Banned `std` modules (`syn` AST):** `std::fs`, `std::net`, `std::process`, `std::env`, and `std::os::{unix,windows,fd,wasi,linux,macos}` (catches aliased imports).
+- **Banned macros & files:** `include!`, `include_str!`, `include_bytes!`, `build.rs`, custom `[lib] path`, and handler definitions (`trait Controller`, `fn dispatch`, `fn/mod ws_channel`).
 
 ## GitHub Action (PR Contract Governance)
 
