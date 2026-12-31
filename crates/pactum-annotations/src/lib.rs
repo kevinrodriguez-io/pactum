@@ -1,7 +1,17 @@
 //! Declarative field normalization and validation for pactum contracts.
 //!
-//! This crate is IO-free. Hosts and codecs call `Normalize` and `Validate` around
-//! serialization; they do not live here.
+//! This crate is IO-free and has zero codec or BoltFFI dependencies. Hosts and codecs call
+//! [`Normalize`], [`Validate`], [`ScopedValidate`], and [`AsyncValidate`] around serialization;
+//! they do not live here.
+//!
+//! # Key Exports
+//!
+//! - **Normalizers:** [`trim`], [`lowercase`], [`uppercase`], [`strip_whitespace`], [`clamp_i64`], [`clamp_f64`], [`ClampNum`].
+//! - **Format & shape checks:** [`check_email`], [`check_phone_e164`], [`check_phone_locale`], [`check_uuid`], [`check_url`], [`check_slug`], [`check_charset`], [`check_hostname`], [`check_ip`], [`check_ipv4`], [`check_ipv6`], [`check_semver`], [`check_hex`], [`check_ymd`], [`check_rfc3339`].
+//! - **Errors & context:** [`FieldIssue`], [`HostError`], [`AsyncValidationError`], [`ValidationContext`], [`CivilDate`].
+//!
+//! Full rule and error-code reference: <https://pactum.kevinrodriguez.io/docs/annotations>
+//! and <https://pactum.kevinrodriguez.io/docs/errors>.
 //!
 //! ```rust
 //! use pactum_annotations::{trim, check_email};

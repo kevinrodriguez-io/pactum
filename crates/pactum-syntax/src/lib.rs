@@ -1,4 +1,12 @@
-//! Shared macro expansion engine for `pactum-annotations-macros` and `pactum-macros`.
+//! Shared `syn`/`quote` macro expansion engine for `pactum-annotations-macros` and `pactum-macros`.
+//!
+//! Internal implementation crate providing:
+//! - `#[derive(Model)]` parsing, serde wire-name fidelity, schema emission, and validation expansion.
+//! - `define_rule!` and `#[pactum_rule]` expansion.
+//! - `scope(...)` parsing shared by `#[derive(Model)]` and `#[pactum::export]`.
+//!
+//! Most users should depend on [`pactum`](https://docs.rs/pactum) rather than this crate directly.
+//! See <https://pactum.kevinrodriguez.io/docs>.
 
 use proc_macro2::TokenStream;
 use syn::{DeriveInput, ItemFn, Result};

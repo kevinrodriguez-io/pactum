@@ -47,7 +47,7 @@ cargo pactum skill
 Use this when your repo has Python, Node.js, ASP.NET Core, Java, React/TS, Swift, or Kotlin apps with no `Cargo.toml` yet:
 
 ```bash
-cargo pactum init my-app --with-logic --targets wasm
+cargo pactum init my-app --dir my-app --with-logic --targets wasm
 ```
 
 This creates a clean zero-IO workspace alongside your existing backend and clients:

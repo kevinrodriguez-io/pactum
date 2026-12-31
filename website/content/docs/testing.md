@@ -2,7 +2,7 @@
 title: Testing in Rust
 description: "Test wire round-trips (JSON & MessagePack), normalization, FieldIssue wire keys, pure business logic, scoped async resolvers, routes, and schema snapshots offline with cargo test."
 section: Core Concepts
-order: 9
+order: 11
 keywords:
   - rust contract testing
   - cargo test without database or tokio

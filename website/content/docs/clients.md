@@ -2,7 +2,7 @@
 title: Client Tracks
 description: Choose between Shared Rust Codecs & Logic (BoltFFI), Zero-WASM Typed TypeScript Client (pactum-client), or OpenAPI 3.1.
 section: Hosts & Clients
-order: 11
+order: 14
 keywords:
   - rust to typescript http websocket client
   - pactum-client npm
@@ -36,11 +36,50 @@ const path = formatPath(Endpoint.ListTodos, [userId.toString()]);
 const res = await fetch(`${api}${path}`, { method });
 ```
 
-**Kotlin (Android / JVM):**
+**Swift (iOS / macOS — excerpt from `examples/group-chat/client-swiftui/GroupChatModel.swift`):**
+
+```swift
+do {
+    let bytes = try encodeGroupCommandHost(value: command, format: .json)
+    let text = String(decoding: bytes, as: UTF8.self)
+    task?.send(.string(text)) { _ in }
+} catch let error as PactumBindError {
+    lines.append("validation error: \(error)")
+}
+
+guard let frame = try? decodeGroupServerFrameHost(bytes: data, format: .json) else { return nil }
+switch frame {
+case .joined(_, let member): return "\(member) joined"
+case .ack(_, let messageId): return "ack #\(messageId)"
+case .ok: return "ok"
+case .event(let event): /* switch on GroupEvent */
+case .error(_, let reason): return "error: \(reason)"
+}
+```
+
+**Kotlin (Android / JVM — excerpt from `examples/group-chat/client-kotlin/GroupChatWindow.kt`):**
 
 ```kotlin
-val (_, method, path, _, status) = routeOf(Endpoint.CREATE_GROUP)
+import pactum.group_chat_contract.GroupCommand
+import pactum.group_chat_contract.GroupServerFrame
+import pactum.group_chat_contract.HostFormat
+import pactum.group_chat_contract.decodeGroupServerFrameHost
+import pactum.group_chat_contract.encodeGroupCommandHost
+
+fun send(command: GroupCommand) {
+    val text = encodeGroupCommandHost(command, HostFormat.JSON).toString(Charsets.UTF_8)
+    socket.send(text)
+}
+
+override fun onMessage(webSocket: WebSocket, text: String) {
+    val frame = runCatching {
+        decodeGroupServerFrameHost(text.toByteArray(Charsets.UTF_8), HostFormat.JSON)
+    }.getOrNull()
+    onLine(frame?.let(::describe) ?: text)
+}
 ```
+
+For typed HTTP route binding in Kotlin, call `val (_, method, path, _, status) = routeOf(Endpoint.CREATE_GROUP)`.
 
 For split isomorphic builds, pin `boltffi = "=0.33.2"` and run `cargo pactum bindgen --lang <target> --features client`.
 

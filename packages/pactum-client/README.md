@@ -69,6 +69,20 @@ const ws = createWsClient({
 const unsub = ws.onEvent((event) => console.log(event));
 ```
 
+## API Summary
+
+| Export | Kind | Purpose |
+|---|---|---|
+| `bindHttpClient` / `resolveHttpTransport` | function | Wire generated HTTP specs (`CONTRACT_ROUTES`) to a transport |
+| `createFetchTransport` | function | Default `fetch` transport (`HeadersInit`, `RequestInit`, `credentials`) |
+| `PactumHttpError` | class | Typed HTTP error carrying `status` and parsed `PactumErrorBody` (`code`, `reason`, `issues`) |
+| `bindWsClient` / `createWsSession` / `createWsEventSession` | function | Correlated request/reply WebSocket client with `timeoutMs`, `AbortSignal`, and event listeners |
+| `createWebSocketTransport` | function | Default browser `WebSocket` / Node `ws` transport with connect-time queuing & FIFO binary decoding |
+| `PactumWsError` | class | Structured WebSocket error (`code`, `reason`, `issues`) |
+| `encodePathParam` / `encodeWildcard` / `normalizeHeaders` | function | Traversal-safe URL encoding and header normalization helpers |
+
+See the full guide at <https://pactum.kevinrodriguez.io/docs/clients>.
+
 ## Development
 
 ```bash

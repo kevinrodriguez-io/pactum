@@ -2,7 +2,7 @@
 title: Scoped & Async Validation
 description: Declare host-resolved async interfaces and split server/client validation scopes while keeping contract crates 100% IO-free and Tokio-free.
 section: Core Concepts
-order: 7
+order: 8
 keywords:
   - host-resolved async validation rust
   - server client scoped validation rust
@@ -95,3 +95,75 @@ cargo pactum bindgen --lang kotlin --features client --out android/app/src/main/
 ```
 
 Passing `--features client` guarantees client `.wasm` and mobile bundles never compile server traits or schemas.
+
+## 5. Using Multiple Async Resolvers
+
+Each `AsyncValidate<R, Scope>` call takes a single `&R` resolver for one scope, and `pactum` supports three multi-resolver patterns depending on whether you target pure Rust or polyglot BoltFFI:
+
+1. **One resolver per scope on a model (Rust & BoltFFI):** Attach a different resolver trait to each scope (`server`, `client`, or custom scopes like `billing`); each scope generates its own `validate_*_<scope>_async[_host]` and `decode_*_<scope>_async[_host]` entry points.
+2. **Multiple trait bounds in one scope (`resolver = A + B`, pure Rust):** `#[pactum(scope(..., resolver = A + B))]` (or unscoped `#[pactum(resolver = A + B)]`) binds a single `&R` implementing all traits in one validation pass (for example, an Axum `AppState` via `PactumAsync<AppState, Server, CheckoutBody>` or `OpInputAsync`).
+3. **Multiple independent resolver parameters in `#[export] pub async fn` (Rust & BoltFFI):** Pass separate `&dyn Trait` / `Arc<dyn Trait>` arguments; each is bridged as its own BoltFFI callback trait.
+
+```rust
+#[export(feature = "server")]
+pub trait BillingStore {
+    async fn coupon_valid(&self, code: &str) -> Result<bool, pactum::Error>;
+}
+
+#[export(feature = "client")]
+pub trait ClientCache {
+    async fn seen_recently(&self, handle: &str) -> Result<bool, pactum::Error>;
+}
+
+pub struct Billing;
+
+// 1. Multiple scopes on one model (Rust & BoltFFI): one resolver trait per scope.
+#[export(
+    scope(server, resolver = UserStore, feature = "server"),
+    scope(client, resolver = ClientCache, feature = "client"),
+    scope(billing, scope_type = Billing, resolver = BillingStore, feature = "server")
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[serde(rename_all = "camelCase")]
+pub struct SignupBody {
+    #[norm(trim, lowercase)]
+    #[check(email, resolve(server::email_available, code = "EMAIL_TAKEN", reason = "email taken"))]
+    pub email: String,
+    #[check(resolve(client::seen_recently, code = "RECENT_HANDLE", reason = "already queued locally"))]
+    pub handle: String,
+    #[check(resolve(billing::coupon_valid, code = "INVALID_COUPON", reason = "coupon expired"))]
+    pub coupon: String,
+}
+
+// 2. Multiple traits in a single scope (pure Rust / Axum): `A + B` on `#[pactum(...)]`.
+#[export]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Model)]
+#[pactum(scope(server, resolver = UserStore + BillingStore, feature = "server"))]
+#[serde(rename_all = "camelCase")]
+pub struct CheckoutBody {
+    #[norm(trim, lowercase)]
+    #[check(email, resolve(server::email_available, code = "EMAIL_TAKEN", reason = "email taken"))]
+    pub email: String,
+    #[check(resolve(server::coupon_valid, code = "INVALID_COUPON", reason = "coupon expired"))]
+    pub coupon: String,
+}
+
+// 3. Multiple independent resolvers over BoltFFI: `#[export] pub async fn`.
+#[export(feature = "server")]
+pub async fn check_checkout(
+    body: CheckoutBody,
+    users: &dyn UserStore,
+    billing: &dyn BillingStore,
+) -> Result<CheckoutBody, pactum::Error> {
+    let body = pactum::validate_model(body)?;
+    if !users.email_available(&body.email).await? {
+        return Err(pactum::Error::field_invalid("email", "EMAIL_TAKEN", "email taken"));
+    }
+    if !billing.coupon_valid(&body.coupon).await? {
+        return Err(pactum::Error::field_invalid("coupon", "INVALID_COUPON", "coupon expired"));
+    }
+    Ok(body)
+}
+```
+
+> **BoltFFI note:** `#[export(scope(..., resolver = ...))]` accepts a single trait path per scope (rejecting `A + B`) because BoltFFI bridges one callback trait per `*_async_host` wrapper. If a non-Rust host needs multiple async lookups inside one `validate_*_async_host` / `decode_*_async_host` call, define a single `#[export] pub trait` declaring those methods directly (supertrait methods are not forwarded across BoltFFI), or orchestrate separate `&dyn Trait` resolvers in an `#[export] pub async fn` as shown above.

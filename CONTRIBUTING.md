@@ -5,7 +5,7 @@ Thank you for helping improve `pactum`!
 ## Development Prerequisites
 
 - **Rust `1.90+`** (`rustup toolchain install 1.90.0` or newer stable toolchain) with `clippy` and `wasm32-unknown-unknown` target when working on BoltFFI WASM.
-- Optional bindgen tooling for cross-language examples: see [README.md](README.md#1-prerequisites-by-target).
+- Optional bindgen tooling for cross-language examples: see [Quick Start & Setup (Prerequisites by Target)](https://pactum.kevinrodriguez.io/docs/getting-started#prerequisites-by-target).
 
 ## Repository Boundaries
 
@@ -25,6 +25,6 @@ cargo test --doc --workspace
 cargo test -p todos-contract --features boltffi,server,client
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p cargo-pactum -- check
-RUSTDOCFLAGS="-D warnings" cargo doc -p pactum -p pactum-core -p pactum-annotations -p pactum-syntax -p pactum-macros -p pactum-annotations-macros --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc -p pactum -p pactum-core -p pactum-annotations -p pactum-syntax -p pactum-macros -p pactum-annotations-macros -p pactum-axum --no-deps
 bash scripts/publish.sh --dry-run --offline
 ```

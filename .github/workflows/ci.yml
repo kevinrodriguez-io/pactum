@@ -14,6 +14,17 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  docs-check:
+    name: Docs links, sync & version parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check docs links, anchors, sync & versions
+        run: node scripts/check-docs.mjs
+
   rust-test-and-lint:
     name: Rust test, clippy, check & doc
     runs-on: ubuntu-latest
