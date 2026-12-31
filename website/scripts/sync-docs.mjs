@@ -5,7 +5,16 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const websiteRoot = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(websiteRoot, "..");
-const SITE_URL = "https://pactum.kevinrodriguez.io";
+const GITHUB_DOCS_BLOB =
+  "https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs";
+
+function siteDocsPathToRepoUrl(target) {
+  const hashIndex = target.indexOf("#");
+  const route = hashIndex === -1 ? target : target.slice(0, hashIndex);
+  const anchor = hashIndex === -1 ? "" : target.slice(hashIndex);
+  const slug = route === "/docs" ? "index" : route.slice("/docs/".length);
+  return `${GITHUB_DOCS_BLOB}/${slug}.md${anchor}`;
+}
 
 const SYNCED_DOCS = [
   {
@@ -27,7 +36,7 @@ function stripFrontmatterAndRewriteLinks(raw) {
   const heading = title ? `# ${title}\n\n` : "";
   const rewritten = body.replace(
     /\]\((\/docs(?:\/[a-z0-9-]+)?(?:#[a-z0-9-]+)?)\)/g,
-    (_, target) => `](${SITE_URL}${target})`
+    (_, target) => `](${siteDocsPathToRepoUrl(target)})`
   );
   return `<!-- Generated from website/content/docs/ via \`node website/scripts/sync-docs.mjs\`. Do not edit directly. -->\n\n${heading}${rewritten.trimEnd()}\n`;
 }

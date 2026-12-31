@@ -5,7 +5,7 @@ Thank you for helping improve `pactum`!
 ## Development Prerequisites
 
 - **Rust `1.90+`** (`rustup toolchain install 1.90.0` or newer stable toolchain) with `clippy` and `wasm32-unknown-unknown` target when working on BoltFFI WASM.
-- Optional bindgen tooling for cross-language examples: see [Quick Start & Setup (Prerequisites by Target)](https://pactum.kevinrodriguez.io/docs/getting-started#prerequisites-by-target).
+- Optional bindgen tooling for cross-language examples: see [Quick Start & Setup (Prerequisites by Target)](website/content/docs/getting-started.md#prerequisites-by-target).
 
 ## Repository Boundaries
 

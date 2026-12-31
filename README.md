@@ -15,7 +15,7 @@
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-6ba539?style=flat-square&logo=openapiinitiative&logoColor=white)](https://spec.openapis.org/oas/v3.1.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square)](https://github.com/kevinrodriguez-io/pactum/blob/main/LICENSE)
 
-**[Documentation](https://pactum.kevinrodriguez.io/docs)** · **[Interactive Playground](https://pactum.kevinrodriguez.io)** · **[Agent Index (`/llms.txt`)](https://pactum.kevinrodriguez.io/llms.txt)** · **[API Reference (`docs.rs`)](https://docs.rs/pactum)** · **[Examples](https://github.com/kevinrodriguez-io/pactum/tree/main/examples)**
+**[Documentation](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/index.md)** · **[Interactive Playground](https://github.com/kevinrodriguez-io/pactum/tree/main/website)** · **[Agent Index (`/llms.txt`)](https://github.com/kevinrodriguez-io/pactum/blob/main/README.md)** · **[API Reference (`docs.rs`)](https://docs.rs/pactum)** · **[Examples](https://github.com/kevinrodriguez-io/pactum/tree/main/examples)**
 
 </div>
 
@@ -82,9 +82,9 @@ Every `#[export]` model and `contract!` emits symmetric codecs (`Format::Json` &
 
 | If you want to… | Start here |
 |---|---|
-| **Build a polyglot app with shared Rust logic** (Swift, Kotlin, Java, C#, Python, Browser & Node.js WASM) | [Quick Start & Setup](https://pactum.kevinrodriguez.io/docs/getting-started) · [Shared Business Logic](https://pactum.kevinrodriguez.io/docs/business-logic) |
-| **Use Rust + Axum with compile-time typed routes** (`pactum-axum`) | [Axum Host Adapter](https://pactum.kevinrodriguez.io/docs/pactum-axum) |
-| **Consume from TypeScript with zero WASM** (`pactum-client` / OpenAPI 3.1) | [Client Tracks](https://pactum.kevinrodriguez.io/docs/clients) · [`pactum-client`](https://www.npmjs.com/package/pactum-client) |
+| **Build a polyglot app with shared Rust logic** (Swift, Kotlin, Java, C#, Python, Browser & Node.js WASM) | [Quick Start & Setup](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/getting-started.md) · [Shared Business Logic](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/business-logic.md) |
+| **Use Rust + Axum with compile-time typed routes** (`pactum-axum`) | [Axum Host Adapter](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/pactum-axum.md) |
+| **Consume from TypeScript with zero WASM** (`pactum-client` / OpenAPI 3.1) | [Client Tracks](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/clients.md) · [`pactum-client`](https://www.npmjs.com/package/pactum-client) |
 | **Adopt incrementally in an existing Rust core** (`rust-domain`, `serde` DTOs, `wasm-bindgen`) | [Existing Rust Cores](https://github.com/kevinrodriguez-io/pactum/blob/main/docs/existing-rust-cores.md) |
 | **Upgrade from UniFFI / NAPI-RS / `ubrn` / Go** | [BoltFFI Migration Guide](https://github.com/kevinrodriguez-io/pactum/blob/main/docs/migrating-to-boltffi.md) · `cargo pactum skill --migration` |
 
@@ -160,24 +160,24 @@ npx skills add kevinrodriguez-io/pactum       # or add `-g` for global install
 cargo pactum skill --all                      # offline equivalent embedded in the CLI
 ```
 
-Machine-readable docs are served at [`/llms.txt`](https://pactum.kevinrodriguez.io/llms.txt), [`/llms-full.txt`](https://pactum.kevinrodriguez.io/llms-full.txt), [`/skill.md`](https://pactum.kevinrodriguez.io/skill.md), and `Accept: text/markdown` on any `/docs/<slug>` URL.
+Documentation Markdown lives in [`website/content/docs`](https://github.com/kevinrodriguez-io/pactum/tree/main/website/content/docs). The canonical Agent Skill is [`SKILL.md`](https://github.com/kevinrodriguez-io/pactum/blob/main/.agents/skills/pactum/SKILL.md).
 
 ## Documentation Map
 
 | Guide | What it covers |
 |---|---|
-| [Why pactum & Comparisons](https://pactum.kevinrodriguez.io/docs/why-pactum) | Trade-offs vs Protobuf/gRPC, OpenAPI Generator, tRPC, and Zod |
-| [End-to-End Tutorial](https://pactum.kevinrodriguez.io/docs/tutorial) | Build a full contract, host, client, test, and diff in 10 minutes |
-| [Models, Rules & Validation](https://pactum.kevinrodriguez.io/docs/annotations) | `define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`, serde wire-key fidelity |
-| [Shared Business Logic](https://pactum.kevinrodriguez.io/docs/business-logic) | Pure exports, state machines, draft validation, BoltFFI performance |
-| [Scoped & Async Validation](https://pactum.kevinrodriguez.io/docs/scopes-and-async) | `server`/`client` scopes, host resolver traits, multiple resolvers |
-| [Codecs, Envelopes & Schemas](https://pactum.kevinrodriguez.io/docs/codecs-and-schemas) | MessagePack/JSON, WS envelopes, real OpenAPI/JSON Schema/`.d.ts` outputs |
-| [Error Reference](https://pactum.kevinrodriguez.io/docs/errors) | `Error`, `PactumBindError`, all built-in error codes, cross-language catches |
-| [Backend Hosts & Routing](https://pactum.kevinrodriguez.io/docs/hosts) · [`pactum-axum`](https://pactum.kevinrodriguez.io/docs/pactum-axum) | `Endpoint`, 7 `PathStyle`s, Axum, Python, C#, Node.js, Java |
-| [Client Tracks](https://pactum.kevinrodriguez.io/docs/clients) | BoltFFI (Swift/Kotlin/WASM), zero-WASM `pactum-client`, OpenAPI 3.1 |
-| [Testing in Rust](https://pactum.kevinrodriguez.io/docs/testing) | Round-trips, `ValidationContext`, mock async resolvers, schema snapshots |
-| [CLI & `pactum.toml` Reference](https://pactum.kevinrodriguez.io/docs/cli) | Every subcommand, full `pactum.toml` schema, banned IO crates & AST rules |
-| [Troubleshooting & Pitfalls](https://pactum.kevinrodriguez.io/docs/troubleshooting) | Common serde, BoltFFI, scoping, and WASM gotchas and fixes |
+| [Why pactum & Comparisons](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/why-pactum.md) | Trade-offs vs Protobuf/gRPC, OpenAPI Generator, tRPC, and Zod |
+| [End-to-End Tutorial](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/tutorial.md) | Build a full contract, host, client, test, and diff in 10 minutes |
+| [Models, Rules & Validation](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/annotations.md) | `define_rule!`, `#[norm]`, `#[check]`, `#[constraint]`, serde wire-key fidelity |
+| [Shared Business Logic](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/business-logic.md) | Pure exports, state machines, draft validation, BoltFFI performance |
+| [Scoped & Async Validation](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/scopes-and-async.md) | `server`/`client` scopes, host resolver traits, multiple resolvers |
+| [Codecs, Envelopes & Schemas](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/codecs-and-schemas.md) | MessagePack/JSON, WS envelopes, real OpenAPI/JSON Schema/`.d.ts` outputs |
+| [Error Reference](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/errors.md) | `Error`, `PactumBindError`, all built-in error codes, cross-language catches |
+| [Backend Hosts & Routing](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/hosts.md) · [`pactum-axum`](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/pactum-axum.md) | `Endpoint`, 7 `PathStyle`s, Axum, Python, C#, Node.js, Java |
+| [Client Tracks](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/clients.md) | BoltFFI (Swift/Kotlin/WASM), zero-WASM `pactum-client`, OpenAPI 3.1 |
+| [Testing in Rust](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/testing.md) | Round-trips, `ValidationContext`, mock async resolvers, schema snapshots |
+| [CLI & `pactum.toml` Reference](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/cli.md) | Every subcommand, full `pactum.toml` schema, banned IO crates & AST rules |
+| [Troubleshooting & Pitfalls](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/troubleshooting.md) | Common serde, BoltFFI, scoping, and WASM gotchas and fixes |
 
 ## Crates & Examples
 

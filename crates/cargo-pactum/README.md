@@ -27,7 +27,7 @@ cargo install cargo-pactum
 | `openapi` | Render OpenAPI 3.1 JSON |
 | `skill` | Install embedded `pactum` / `pactum-migrate-boltffi` Agent Skills offline |
 
-Full CLI & `pactum.toml` reference: <https://pactum.kevinrodriguez.io/docs/cli>.
+Full CLI & `pactum.toml` reference: <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/cli.md>.
 
 ## License
 

@@ -24,7 +24,7 @@ let router = Router::new()
     .pactum_openapi("/openapi.json", contract_openapi_json);
 ```
 
-Full documentation: <https://pactum.kevinrodriguez.io/docs/pactum-axum> · [API Reference (`docs.rs`)](https://docs.rs/pactum-axum) · [Runnable example](https://github.com/kevinrodriguez-io/pactum/tree/main/examples/contacts/backend-axum).
+Full documentation: <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/pactum-axum.md> · [API Reference (`docs.rs`)](https://docs.rs/pactum-axum) · [Runnable example](https://github.com/kevinrodriguez-io/pactum/tree/main/examples/contacts/backend-axum).
 
 ## License
 

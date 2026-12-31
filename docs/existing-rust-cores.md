@@ -197,4 +197,4 @@ Do **not** undo these mobile and server host invariants during standardization:
 5. **Consolidate JS/TS:** Replace custom Node addons or browser wrappers with `cargo pactum bindgen --lang wasm`.
 6. **Lock in CI:** Run `cargo test --workspace`, `cargo pactum check -p <crate>`, and `cargo pactum diff old.idl.json new.idl.json`.
 
-See also the [CLI Reference](https://pactum.kevinrodriguez.io/docs/cli) and [Quick Start & Setup](https://pactum.kevinrodriguez.io/docs/getting-started).
+See also the [CLI Reference](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/cli.md) and [Quick Start & Setup](https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/getting-started.md).
