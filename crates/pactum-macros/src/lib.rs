@@ -14,7 +14,7 @@
 //! - `contract!`: emits typed `Endpoint` routes, `ops::*` markers, `route_of` / `format_path`,
 //!   and IDL / JSON Schema / OpenAPI 3.1 / Agent Tools / TypeScript renderers.
 //!
-//! Documentation: <https://pactum.kevinrodriguez.io/docs/annotations>.
+//! Documentation: <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/annotations.md>.
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};

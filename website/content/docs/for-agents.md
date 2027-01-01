@@ -63,7 +63,7 @@ Every page on this documentation site is directly consumable as clean, structure
 Any agent fetching `/docs` or `/docs/<slug>` with `Accept: text/markdown` automatically receives the raw Markdown document (`Content-Type: text/markdown; charset=utf-8`, `Vary: Accept`) without needing to append `.md`:
 
 ```bash
-curl -H "Accept: text/markdown" https://pactum.kevinrodriguez.io/docs/annotations
+curl -L https://raw.githubusercontent.com/kevinrodriguez-io/pactum/main/website/content/docs/annotations.md
 ```
 
 Every HTML documentation page also advertises its Markdown counterpart via `<link rel="alternate" type="text/markdown" href="/docs/<slug>.md" />` in `<head>`.

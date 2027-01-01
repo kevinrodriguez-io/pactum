@@ -10,8 +10,8 @@
 //! - **Format & shape checks:** [`check_email`], [`check_phone_e164`], [`check_phone_locale`], [`check_uuid`], [`check_url`], [`check_slug`], [`check_charset`], [`check_hostname`], [`check_ip`], [`check_ipv4`], [`check_ipv6`], [`check_semver`], [`check_hex`], [`check_ymd`], [`check_rfc3339`].
 //! - **Errors & context:** [`FieldIssue`], [`HostError`], [`AsyncValidationError`], [`ValidationContext`], [`CivilDate`].
 //!
-//! Full rule and error-code reference: <https://pactum.kevinrodriguez.io/docs/annotations>
-//! and <https://pactum.kevinrodriguez.io/docs/errors>.
+//! Full rule and error-code reference: <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/annotations.md>
+//! and <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/errors.md>.
 //!
 //! ```rust
 //! use pactum_annotations::{trim, check_email};

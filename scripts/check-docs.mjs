@@ -82,7 +82,18 @@ for (const file of fs.readdirSync(docsDir).filter((f) => f.endsWith(".md")).sort
   }
 }
 
-const SITE_ORIGIN = "https://pactum.kevinrodriguez.io";
+const GITHUB_DOCS_BLOB =
+  "https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/";
+
+function githubDocsUrlToSitePath(target) {
+  if (!target.startsWith(GITHUB_DOCS_BLOB)) return null;
+  const rest = target.slice(GITHUB_DOCS_BLOB.length);
+  const [file, anchor] = rest.split("#", 2);
+  if (!file.endsWith(".md")) return null;
+  const stem = file.slice(0, -3);
+  const route = stem === "index" ? "/docs" : `/docs/${stem}`;
+  return anchor ? `${route}#${anchor}` : route;
+}
 
 function stripFencedCode(markdown) {
   const out = [];
@@ -119,8 +130,11 @@ for (const file of fs.readdirSync(docsDir).filter((f) => f.endsWith(".md")).sort
     checkSiteDocsLink(`website/content/docs/${file}`, m[1]);
   }
 
-  for (const m of prose.matchAll(/\]\(https:\/\/pactum\.kevinrodriguez\.io(\/docs[^)#\s]*(?:#[^)\s]+)?)\)/g)) {
-    checkSiteDocsLink(`website/content/docs/${file}`, m[1]);
+  for (const m of prose.matchAll(
+    /\]\((https:\/\/github\.com\/kevinrodriguez-io\/pactum\/blob\/main\/website\/content\/docs\/[^)\s]+)\)/g
+  )) {
+    const sitePath = githubDocsUrlToSitePath(m[1]);
+    if (sitePath) checkSiteDocsLink(`website/content/docs/${file}`, sitePath);
   }
 
   // Same-page #anchor links
@@ -175,9 +189,11 @@ for (const file of collectMarkdownFiles()) {
   for (const m of prose.matchAll(/\]\(([^)#\s]+)?(#[^)\s]+)?\)/g)) {
     const target = m[1] ?? "";
     const anchor = m[2]?.slice(1);
-    if (target.startsWith(`${SITE_ORIGIN}/docs`)) {
-      const urlPath = `${target.slice(SITE_ORIGIN.length)}${anchor ? `#${anchor}` : ""}`;
-      checkSiteDocsLink(rel, urlPath);
+    const githubDocsPath = githubDocsUrlToSitePath(
+      `${target}${anchor ? `#${anchor}` : ""}`
+    );
+    if (githubDocsPath) {
+      checkSiteDocsLink(rel, githubDocsPath);
       continue;
     }
     if (

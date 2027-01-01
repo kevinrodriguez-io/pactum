@@ -6,7 +6,7 @@
 //! - `scope(...)` parsing shared by `#[derive(Model)]` and `#[pactum::export]`.
 //!
 //! Most users should depend on [`pactum`](https://docs.rs/pactum) rather than this crate directly.
-//! See <https://pactum.kevinrodriguez.io/docs>.
+//! See <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/index.md>.
 
 use proc_macro2::TokenStream;
 use syn::{DeriveInput, ItemFn, Result};

@@ -4,9 +4,12 @@ export const SITE_TITLE =
   "pactum: Share Rust Contracts, Validation & Business Logic Across 9 Runtimes";
 export const SITE_TAGLINE =
   "Define Zod-style validation, pure business logic, MessagePack/JSON codecs, typed routes, and OpenAPI 3.1 once in zero-IO Rust, then ship to 9 runtimes.";
+// Public origin for canonical URLs, sitemap, and Open Graph tags.
+// TODO: set NEXT_PUBLIC_SITE_URL to the deployed docs origin when one exists.
+// Until then, local Next.js (`http://localhost:3000`) is the fallback.
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-  "https://pactum.kevinrodriguez.io";
+  "http://localhost:3000";
 
 export const GITHUB_URL = "https://github.com/kevinrodriguez-io/pactum";
 export const CRATES_URL = "https://crates.io/crates/pactum";

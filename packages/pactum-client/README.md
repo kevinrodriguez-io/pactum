@@ -81,7 +81,7 @@ const unsub = ws.onEvent((event) => console.log(event));
 | `PactumWsError` | class | Structured WebSocket error (`code`, `reason`, `issues`) |
 | `encodePathParam` / `encodeWildcard` / `normalizeHeaders` | function | Traversal-safe URL encoding and header normalization helpers |
 
-See the full guide at <https://pactum.kevinrodriguez.io/docs/clients>.
+See the full guide at <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/clients.md>.
 
 ## Development
 

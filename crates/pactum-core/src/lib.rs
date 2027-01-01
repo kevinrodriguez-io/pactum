@@ -19,7 +19,7 @@
 //! | `json` | Yes | `serde_json` JSON codec + IDL / JSON Schema / OpenAPI 3.1 / TypeScript renderers |
 //! | `msgpack` | Yes | `rmp-serde` MessagePack named-map codec (`Format::Binary`) |
 //!
-//! See the full guide at <https://pactum.kevinrodriguez.io/docs/codecs-and-schemas>.
+//! See the full guide at <https://github.com/kevinrodriguez-io/pactum/blob/main/website/content/docs/codecs-and-schemas.md>.
 //!
 //! ```rust
 //! use pactum_core::{parse_path_template, render_owned_segments, OperationSpec, PathStyle};
